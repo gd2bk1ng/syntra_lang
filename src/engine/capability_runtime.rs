@@ -410,11 +410,13 @@ impl CapabilityLedger {
 
         let next_version = self.next_version()?;
 
+        // Every fallible lookup has completed in the preflight phase. The
+        // mutation phase therefore contains no recoverable failure path.
         for plan in &planned {
             let instance = self
                 .instances
                 .get_mut(&plan.capability)
-                .ok_or(CapabilityRuntimeError::RegistryInvariantViolation)?;
+                .expect("preflighted capability instance");
             instance.owner = plan.destination_owner;
             instance.state = CapabilityInstanceState::InTransit { transfer: plan.id };
 
@@ -494,17 +496,19 @@ impl CapabilityLedger {
         }
 
         let next_version = self.next_version()?;
+        // Both the instance and optional transfer were validated above.
+        // Do not introduce a fallible operation after the first mutation.
         let instance = self
             .instances
             .get_mut(&capability)
-            .ok_or(CapabilityRuntimeError::RegistryInvariantViolation)?;
+            .expect("preflighted capability instance");
         instance.state = CapabilityInstanceState::Consumed;
 
         if let Some(transfer) = active_transfer {
             let transfer_record = self
                 .transfers
                 .get_mut(&transfer)
-                .ok_or(CapabilityRuntimeError::RegistryInvariantViolation)?;
+                .expect("preflighted active transfer");
             transfer_record.state = CapabilityTransferState::Consumed;
         }
 
@@ -799,10 +803,12 @@ impl CapabilityLedger {
                 .transfers
                 .get(transfer_id)
                 .ok_or(CapabilityRuntimeError::RegistryInvariantViolation)?;
+            // The complete mutation set was preflighted above; these lookups
+            // cannot fail without violating an internal invariant.
             let instance = self
                 .instances
                 .get_mut(&record.capability)
-                .ok_or(CapabilityRuntimeError::RegistryInvariantViolation)?;
+                .expect("preflighted capability instance");
 
             if let Some(staged) = staged_returns.iter().find(|item| item.transfer == *transfer_id) {
                 if let Some(parent_transfer) = record.parent_transfer {
@@ -818,7 +824,7 @@ impl CapabilityLedger {
                 let record = self
                     .transfers
                     .get_mut(transfer_id)
-                    .ok_or(CapabilityRuntimeError::RegistryInvariantViolation)?;
+                    .expect("preflighted transfer");
                 record.state = CapabilityTransferState::Returned;
                 record.returned_at = Some(staged.returned_at);
             } else {
@@ -826,7 +832,7 @@ impl CapabilityLedger {
                 let record = self
                     .transfers
                     .get_mut(transfer_id)
-                    .ok_or(CapabilityRuntimeError::RegistryInvariantViolation)?;
+                    .expect("preflighted transfer");
                 record.state = CapabilityTransferState::Consumed;
             }
         }
