@@ -21,14 +21,14 @@ use crate::verify::{SemanticVerifier, VerifiedProgram};
 #[derive(Debug, PartialEq)]
 pub enum PipelineError<'src> {
     /// Lexing failed before a token stream could be constructed.
-    Lex(LexError<'src>),
+    Lex { source: &'src str, error: LexError<'src> },
     /// Parsing failed before a complete raw program could be constructed.
     Parse {
         diagnostic: Diagnostic<'src>,
         error: ParseError<'src>,
     },
     /// The parser produced an AST whose structural invariants are invalid.
-    Invariants(AstInvariantReport<'src>),
+    Invariants { source: &'src str, report: AstInvariantReport<'src> },
     /// Semantic verification rejected the structurally validated program.
     Semantic(Vec<Diagnostic<'src>>),
 }
@@ -72,7 +72,7 @@ impl<'src> PipelineError<'src> {
 /// This is the canonical high-level API for compiler clients. It never exposes
 /// an unvalidated AST as an intermediate result.
 pub fn compile_source<'src>(source: &'src str) -> Result<VerifiedProgram<'src>, PipelineError<'src>> {
-    let tokens = Lexer::new(source).tokenize().map_err(PipelineError::Lex)?;
+    let tokens = Lexer::new(source).tokenize().map_err(|error| PipelineError::Lex { source, error })?;
     let mut parser = Parser::new(&tokens);
     let program = parser.parse_program().map_err(|error| PipelineError::Parse {
         diagnostic: DiagnosticEngine::parse_error(source, error.clone()),
@@ -80,7 +80,7 @@ pub fn compile_source<'src>(source: &'src str) -> Result<VerifiedProgram<'src>, 
     })?;
 
     let validated =
-        validate_program_invariants(program, source).map_err(PipelineError::Invariants)?;
+        validate_program_invariants(program, source).map_err(|report| PipelineError::Invariants { source, report })?;
 
     SemanticVerifier::new(source)
         .verify(validated)
@@ -126,7 +126,7 @@ pub fn validate_source<'src>(source: &'src str) -> Result<ValidatedProgram<'src>
         diagnostic: DiagnosticEngine::parse_error(source, error.clone()),
         error,
     })?;
-    validate_program_invariants(program, source).map_err(PipelineError::Invariants)
+    validate_program_invariants(program, source).map_err(|report| PipelineError::Invariants { source, report })
 }
 
 #[cfg(test)]
