@@ -1019,9 +1019,7 @@ impl CapabilityLedger {
                                     cursor = self
                                         .transfers
                                         .get(&parent_id)
-                                        .ok_or(
-                                            CapabilityRuntimeError::RegistryInvariantViolation,
-                                        )?
+                                        .ok_or(CapabilityRuntimeError::RegistryInvariantViolation)?
                                         .parent_transfer;
                                 }
                                 if found {
