@@ -1,6 +1,8 @@
 # SyntraLang Architecture
 
-Status: **integrated foundational architecture — pre-alpha; current branch verification pending**
+Status: **integrated foundational architecture — pre-alpha; source checkpoint verified**
+
+Verification checkpoint: `de131804545a373378e0f8fab829bd0a65815efb` passed `cargo fmt --all -- --check`, `cargo check --all-targets`, `cargo test --all-targets` (200 passed, 0 failed), and `cargo clippy --all-targets --all-features -- -D warnings` on the maintainer's 8 GB fanless Linux rig using rustc/cargo 1.99.1. GitHub Actions run #350 passed on the same commit. This does not constitute production-readiness or security certification.
 
 ## Purpose and separation
 
