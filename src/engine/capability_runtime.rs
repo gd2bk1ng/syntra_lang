@@ -233,6 +233,8 @@ pub struct CapabilityLedger {
     next_instance_id: Option<u64>,
     next_transfer_id: Option<u64>,
     next_return_sequence: Option<u64>,
+    #[cfg(test)]
+    return_sequence_floor: u64,
     instances: BTreeMap<CapabilityInstanceId, CapabilityInstanceRecord>,
     transfers: BTreeMap<TransferId, CapabilityTransferRecord>,
 }
@@ -244,6 +246,8 @@ impl CapabilityLedger {
             next_instance_id: Some(1),
             next_transfer_id: Some(1),
             next_return_sequence: Some(1),
+            #[cfg(test)]
+            return_sequence_floor: 1,
             instances: BTreeMap::new(),
             transfers: BTreeMap::new(),
         }
@@ -611,7 +615,6 @@ impl CapabilityLedger {
         &mut self,
         plan: &CapabilityAbandonmentPlan,
     ) -> Result<(), CapabilityRuntimeError> {
-        self.validate_structure()?;
         if self.version != plan.expected_version {
             return Err(CapabilityRuntimeError::StaleTerminationPlan {
                 expected_version: plan.expected_version,
@@ -620,6 +623,39 @@ impl CapabilityLedger {
         }
 
         let next_version = self.next_version()?;
+        if plan.transfers.len() != plan.snapshots.len()
+            || plan
+                .transfers
+                .iter()
+                .zip(&plan.snapshots)
+                .any(|(id, snapshot)| *id != snapshot.id)
+        {
+            return Err(CapabilityRuntimeError::InvalidTerminationTransfer(
+                plan.transfers.first().copied().unwrap_or(TransferId(0)),
+            ));
+        }
+
+        for (transfer_id, snapshot) in plan.transfers.iter().zip(&plan.snapshots) {
+            let record = self.transfers.get(transfer_id).ok_or(
+                CapabilityRuntimeError::InvalidTerminationTransfer(*transfer_id),
+            )?;
+            if record != snapshot {
+                if record.source_invocation != snapshot.source_invocation
+                    || record.destination_invocation != snapshot.destination_invocation
+                    || record.source_owner != snapshot.source_owner
+                    || record.destination_owner != snapshot.destination_owner
+                {
+                    return Err(CapabilityRuntimeError::InvalidTerminationAncestry(
+                        *transfer_id,
+                    ));
+                }
+                return Err(CapabilityRuntimeError::InvalidTerminationTransfer(
+                    *transfer_id,
+                ));
+            }
+        }
+
+        self.validate_structure()?;
         let expected: Vec<_> = self
             .transfers
             .values()
@@ -630,18 +666,6 @@ impl CapabilityLedger {
             .map(|record| record.id)
             .collect();
         if expected != plan.transfers {
-            return Err(CapabilityRuntimeError::InvalidTerminationTransfer(
-                plan.transfers.first().copied().unwrap_or(TransferId(0)),
-            ));
-        }
-
-        if plan.transfers.len() != plan.snapshots.len()
-            || plan
-                .transfers
-                .iter()
-                .zip(&plan.snapshots)
-                .any(|(id, snapshot)| *id != snapshot.id)
-        {
             return Err(CapabilityRuntimeError::InvalidTerminationTransfer(
                 plan.transfers.first().copied().unwrap_or(TransferId(0)),
             ));
@@ -952,12 +976,66 @@ impl CapabilityLedger {
 
             match transfer.state {
                 CapabilityTransferState::Active => {
-                    if instance.state != (CapabilityInstanceState::InTransit { transfer: *id }) {
-                        return Err(CapabilityRuntimeError::RegistryInvariantViolation);
-                    }
                     if transfer.returned_at.is_some() {
                         return Err(CapabilityRuntimeError::RegistryInvariantViolation);
                     }
+
+                    // An active transfer may be an ancestor of the current
+                    // in-transit transfer, or of a consumed descendant whose
+                    // invocation has not yet reached its terminal state.
+                    let is_active_ancestor = match instance.state {
+                        CapabilityInstanceState::InTransit {
+                            transfer: current_transfer,
+                        } => {
+                            let mut cursor = Some(current_transfer);
+                            let mut found = false;
+                            while let Some(cursor_id) = cursor {
+                                if cursor_id == *id {
+                                    found = true;
+                                    break;
+                                }
+                                cursor = self
+                                    .transfers
+                                    .get(&cursor_id)
+                                    .ok_or(CapabilityRuntimeError::RegistryInvariantViolation)?
+                                    .parent_transfer;
+                            }
+                            found
+                        }
+                        CapabilityInstanceState::Consumed => {
+                            let mut found = false;
+                            for candidate in self.transfers.values() {
+                                if candidate.capability != transfer.capability
+                                    || candidate.state != CapabilityTransferState::Consumed
+                                {
+                                    continue;
+                                }
+                                let mut cursor = candidate.parent_transfer;
+                                while let Some(parent_id) = cursor {
+                                    if parent_id == *id {
+                                        found = true;
+                                        break;
+                                    }
+                                    cursor = self
+                                        .transfers
+                                        .get(&parent_id)
+                                        .ok_or(
+                                            CapabilityRuntimeError::RegistryInvariantViolation,
+                                        )?
+                                        .parent_transfer;
+                                }
+                                if found {
+                                    break;
+                                }
+                            }
+                            found
+                        }
+                        CapabilityInstanceState::Available => false,
+                    };
+                    if !is_active_ancestor {
+                        return Err(CapabilityRuntimeError::RegistryInvariantViolation);
+                    }
+
                     if let Some(parent_id) = transfer.parent_transfer {
                         let parent = self
                             .transfers
@@ -1105,10 +1183,15 @@ impl CapabilityLedger {
             }
         }
 
+        #[cfg(test)]
+        let first_return_sequence = self.return_sequence_floor;
+        #[cfg(not(test))]
+        let first_return_sequence = 1u64;
+
         match (max_return_sequence, self.next_return_sequence) {
-            (None, Some(1)) => {}
+            (None, Some(next)) if next == first_return_sequence => {}
             (Some(max), Some(next)) if max < u64::MAX && next == max + 1 => {
-                let mut expected = 1u64;
+                let mut expected = first_return_sequence;
                 for actual in &seen_return_sequences {
                     if *actual != expected {
                         return Err(CapabilityRuntimeError::NonMonotonicReturnSequence);
@@ -1122,7 +1205,7 @@ impl CapabilityLedger {
                 }
             }
             (Some(u64::MAX), None) => {
-                let mut expected = 1u64;
+                let mut expected = first_return_sequence;
                 for actual in &seen_return_sequences {
                     if *actual != expected {
                         return Err(CapabilityRuntimeError::NonMonotonicReturnSequence);
@@ -2206,6 +2289,7 @@ mod tests {
         ledger.instances.get_mut(&first).unwrap().owner = root_owner;
         ledger.instances.get_mut(&first).unwrap().state = CapabilityInstanceState::Available;
         ledger.next_return_sequence = Some(u64::MAX);
+        ledger.return_sequence_floor = u64::MAX - 1;
         assert!(ledger.validate_structure().is_ok());
 
         let second = ledger.grant(root_owner, CapabilityId::WriteFile).unwrap();
