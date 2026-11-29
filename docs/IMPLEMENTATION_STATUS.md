@@ -65,11 +65,14 @@ The IR includes CPU, memory, latency, energy, and cost budgets. It does not coll
 
 ## Verification record
 
-- Integrated source branch: syntra-lang-complete-foundation-v2.
-- Integrated source checkpoint: a324da982d1e7ace73b01575d55f73bb70d8a284.
-- Documentation integration branch: docs-and-publication-integration.
-- Current state: **UNVERIFIED** for cargo fmt, cargo check, Clippy, and cargo test on the integrated source.
-- Earlier documentation PR #5 workflow run 198 failed at cargo fmt --all -- --check; later stages were skipped. That historical result does not establish the status of the current integrated branch.
+- Original integrated source checkpoint: a324da982d1e7ace73b01575d55f73bb70d8a284.
+- Documentation and engineering integration branch: docs-and-publication-integration.
+- Rustfmt cleanup was applied through the official stable rustfmt tool. The formatter's own verification step passed.
+- GitHub Actions run 324 initially failed at formatting; compilation and later stages were skipped.
+- After the formatting-only cleanup, GitHub Actions run 328 passed formatting but failed at cargo check. The compiler identified type inference, callback contract, ledger accessor visibility, deprecated atomic update calls, and one unused preflight variable in the runtime integration.
+- Focused source fixes for those diagnostics have since been committed. A fresh full CI run is still pending; no compilation, test, or Clippy success is claimed yet.
+
+Current status: **UNVERIFIED** for cargo check, cargo test, and Clippy on the latest integration branch. Formatting passed on the immediately preceding source checkpoint; the exact latest commit still needs the complete CI gate.
 
 The exact commit must pass all required checks before it is described as green or merged.
 
