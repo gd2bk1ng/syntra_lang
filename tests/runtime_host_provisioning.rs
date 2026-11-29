@@ -59,7 +59,6 @@ fn foreign_host_manager_is_rejected_without_mutation() {
     );
 }
 
-
 #[test]
 fn host_manager_cannot_grant_to_non_executing_or_foreign_invocations() {
     let (mut coordinator, manager) =
