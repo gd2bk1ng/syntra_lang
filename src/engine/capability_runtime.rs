@@ -199,11 +199,7 @@ pub(crate) struct CapabilityTerminationPlan {
     snapshots: Vec<CapabilityTransferRecord>,
 }
 
-impl CapabilityTerminationPlan {
-    pub(crate) fn transfers(&self) -> &[TransferId] {
-        &self.transfers
-    }
-}
+impl CapabilityTerminationPlan {}
 
 /// Independent staged plan for abandonment. Unlike return plans, committing
 /// this plan never allocates or writes a return chronology sequence.
@@ -252,6 +248,7 @@ impl CapabilityLedger {
         self.version
     }
 
+    #[cfg(test)]
     pub(crate) const fn next_return_sequence(&self) -> Option<u64> {
         self.next_return_sequence
     }
