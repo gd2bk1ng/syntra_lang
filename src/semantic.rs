@@ -9,7 +9,7 @@
 //! callable declarations. It does not invent syntax for concepts that are not
 //! yet represented by the parser.
 
-use crate::ast::{Expression, GovernanceMember, GoalMember, IntentValue, UncertaintyMember};
+use crate::ast::{Expression, GoalMember, GovernanceMember, IntentValue, UncertaintyMember};
 use crate::tokens::Span;
 use crate::verify::VerifiedProgram;
 
@@ -35,11 +35,15 @@ impl<'src> SemanticProgram<'src> {
                     callables.push(SemanticCallable {
                         name: function.name,
                         kind: CallableKind::Function,
-                        parameters: function.params.iter().map(|parameter| SemanticParameter {
-                            name: parameter.name,
-                            type_name: parameter.ty.name,
-                            span: parameter.span,
-                        }).collect(),
+                        parameters: function
+                            .params
+                            .iter()
+                            .map(|parameter| SemanticParameter {
+                                name: parameter.name,
+                                type_name: parameter.ty.name,
+                                span: parameter.span,
+                            })
+                            .collect(),
                         return_type: function.return_type.as_ref().map(|ty| ty.name),
                         span: function.span,
                     });
@@ -48,11 +52,15 @@ impl<'src> SemanticProgram<'src> {
                     callables.push(SemanticCallable {
                         name: rule.name,
                         kind: CallableKind::Rule,
-                        parameters: rule.params.iter().map(|parameter| SemanticParameter {
-                            name: parameter.name,
-                            type_name: parameter.ty.name,
-                            span: parameter.span,
-                        }).collect(),
+                        parameters: rule
+                            .params
+                            .iter()
+                            .map(|parameter| SemanticParameter {
+                                name: parameter.name,
+                                type_name: parameter.ty.name,
+                                span: parameter.span,
+                            })
+                            .collect(),
                         return_type: rule.return_type.as_ref().map(|ty| ty.name),
                         span: rule.span,
                     });
@@ -161,9 +169,15 @@ impl<'src> SemanticGoal<'src> {
         for member in &goal.members {
             match member {
                 GoalMember::Description { value, .. } => semantic.description = Some(value),
-                GoalMember::Priority { value, .. } => semantic.priority = Some(SemanticExpression::from_ast(value, source)),
-                GoalMember::Condition { value, .. } => semantic.condition = Some(SemanticExpression::from_ast(value, source)),
-                GoalMember::Target { value, .. } => semantic.target = Some(SemanticExpression::from_ast(value, source)),
+                GoalMember::Priority { value, .. } => {
+                    semantic.priority = Some(SemanticExpression::from_ast(value, source))
+                }
+                GoalMember::Condition { value, .. } => {
+                    semantic.condition = Some(SemanticExpression::from_ast(value, source))
+                }
+                GoalMember::Target { value, .. } => {
+                    semantic.target = Some(SemanticExpression::from_ast(value, source))
+                }
             }
         }
 
@@ -191,11 +205,15 @@ impl<'src> SemanticUncertainty<'src> {
 
         for member in &value.members {
             match member {
-                UncertaintyMember::Confidence { value, .. } => result.confidence = Some(SemanticExpression::from_ast(value, source)),
+                UncertaintyMember::Confidence { value, .. } => {
+                    result.confidence = Some(SemanticExpression::from_ast(value, source))
+                }
                 UncertaintyMember::Assumption { value, span } => {
                     result.assumptions.push(SemanticText { value, span: *span });
                 }
-                UncertaintyMember::Evidence { value, .. } => result.evidence.push(SemanticExpression::from_ast(value, source)),
+                UncertaintyMember::Evidence { value, .. } => result
+                    .evidence
+                    .push(SemanticExpression::from_ast(value, source)),
                 UncertaintyMember::Source { value, span } => {
                     result.sources.push(SemanticText { value, span: *span });
                 }
@@ -230,7 +248,9 @@ impl<'src> SemanticGovernance<'src> {
                     result.policies.push(SemanticText { value, span: *span });
                 }
                 GovernanceMember::Constraint { value, .. } => {
-                    result.constraints.push(SemanticExpression::from_ast(value, source));
+                    result
+                        .constraints
+                        .push(SemanticExpression::from_ast(value, source));
                 }
             }
         }
@@ -249,7 +269,10 @@ impl<'src> SemanticExpression<'src> {
     fn from_ast(expression: &Expression<'src>, source: &'src str) -> Self {
         let span = expression_span(expression);
         let expression_source = source.get(span.start..span.end).unwrap_or("");
-        Self { source: expression_source, span }
+        Self {
+            source: expression_source,
+            span,
+        }
     }
 }
 
@@ -262,7 +285,7 @@ pub struct SemanticText<'src> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{compile_source, PipelineError};
+    use crate::{PipelineError, compile_source};
 
     #[test]
     fn semantic_model_can_only_be_built_from_verified_program() {

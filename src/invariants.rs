@@ -37,7 +37,10 @@ pub fn validate_program_invariants<'src>(
     program: Program<'src>,
     source: &'src str,
 ) -> Result<ValidatedProgram<'src>, AstInvariantReport<'src>> {
-    let mut validator = Validator { source, errors: Vec::new() };
+    let mut validator = Validator {
+        source,
+        errors: Vec::new(),
+    };
 
     validator.check_span(program.span, "program", false);
     validator.validate_source_provenance(&program);
@@ -68,12 +71,18 @@ impl<'src> Validator<'src> {
         if self.errors.is_empty() {
             Ok(())
         } else {
-            Err(AstInvariantReport { errors: self.errors })
+            Err(AstInvariantReport {
+                errors: self.errors,
+            })
         }
     }
 
     fn error(&mut self, kind: AstInvariantKind, span: Span, message: impl Into<Cow<'src, str>>) {
-        self.errors.push(AstInvariantError { kind, span, message: message.into() });
+        self.errors.push(AstInvariantError {
+            kind,
+            span,
+            message: message.into(),
+        });
     }
 
     fn check_span(&mut self, span: Span, label: &str, non_empty: bool) {
@@ -95,7 +104,10 @@ impl<'src> Validator<'src> {
             self.error(
                 AstInvariantKind::Utf8BoundaryViolation,
                 span,
-                format!("{label} span {}..{} is not aligned to UTF-8 character boundaries", span.start, span.end),
+                format!(
+                    "{label} span {}..{} is not aligned to UTF-8 character boundaries",
+                    span.start, span.end
+                ),
             );
         }
 
@@ -108,7 +120,13 @@ impl<'src> Validator<'src> {
         }
     }
 
-    fn check_containment(&mut self, parent: Span, child: Span, child_label: &str, parent_label: &str) {
+    fn check_containment(
+        &mut self,
+        parent: Span,
+        child: Span,
+        child_label: &str,
+        parent_label: &str,
+    ) {
         if child.start < parent.start || child.end > parent.end {
             self.error(
                 AstInvariantKind::ContainmentViolation,
@@ -193,7 +211,12 @@ impl<'src> Validator<'src> {
     fn validate_parameter(&mut self, parameter: &Parameter<'src>) {
         self.check_span(parameter.span, "parameter", true);
         self.validate_type_ref(&parameter.ty);
-        self.check_containment(parameter.span, parameter.ty.span, "parameter type", "parameter");
+        self.check_containment(
+            parameter.span,
+            parameter.ty.span,
+            "parameter type",
+            "parameter",
+        );
     }
 
     fn validate_type_ref(&mut self, type_ref: &TypeRef<'src>) {
@@ -240,7 +263,12 @@ impl<'src> Validator<'src> {
             }
             IntentValue::Uncertainty(uncertainty) => {
                 self.validate_uncertainty(uncertainty);
-                self.check_containment(parent_span, uncertainty.span, "uncertainty", "intent member");
+                self.check_containment(
+                    parent_span,
+                    uncertainty.span,
+                    "uncertainty",
+                    "intent member",
+                );
             }
             IntentValue::Governance(governance) => {
                 self.validate_governance(governance);
@@ -299,7 +327,12 @@ impl<'src> Validator<'src> {
                 UncertaintyMember::Confidence { value, .. }
                 | UncertaintyMember::Evidence { value, .. } => {
                     self.validate_expression(value);
-                    self.check_containment(span, value.span(), "uncertainty expression", "uncertainty member");
+                    self.check_containment(
+                        span,
+                        value.span(),
+                        "uncertainty expression",
+                        "uncertainty member",
+                    );
                 }
                 UncertaintyMember::Assumption { .. } | UncertaintyMember::Source { .. } => {}
             }
@@ -319,7 +352,12 @@ impl<'src> Validator<'src> {
             self.check_sibling_order(previous, span, "governance members");
             if let GovernanceMember::Constraint { value, .. } = member {
                 self.validate_expression(value);
-                self.check_containment(span, value.span(), "governance expression", "governance member");
+                self.check_containment(
+                    span,
+                    value.span(),
+                    "governance expression",
+                    "governance member",
+                );
             }
             previous = Some(span);
         }
@@ -350,11 +388,21 @@ impl<'src> Validator<'src> {
             }
             Statement::Return { value, span } => {
                 self.validate_expression(value);
-                self.check_containment(*span, value.span(), "return expression", "return statement");
+                self.check_containment(
+                    *span,
+                    value.span(),
+                    "return expression",
+                    "return statement",
+                );
             }
             Statement::Expression { expression, span } => {
                 self.validate_expression(expression);
-                self.check_containment(*span, expression.span(), "expression", "expression statement");
+                self.check_containment(
+                    *span,
+                    expression.span(),
+                    "expression",
+                    "expression statement",
+                );
             }
             Statement::Backtrack { body, span } => {
                 self.validate_block(body);
@@ -398,7 +446,10 @@ impl<'src> Validator<'src> {
             self.error(
                 AstInvariantKind::SourceProvenanceViolation,
                 enclosing,
-                format!("{label} source range {start}..{end} is outside enclosing span {}..{}", enclosing.start, enclosing.end),
+                format!(
+                    "{label} source range {start}..{end} is outside enclosing span {}..{}",
+                    enclosing.start, enclosing.end
+                ),
             );
         }
     }
@@ -412,7 +463,9 @@ impl<'src> Validator<'src> {
                         self.check_source_text(parameter.name, parameter.span, "parameter name");
                         self.validate_type_text(&parameter.ty);
                     }
-                    if let Some(return_type) = &function.return_type { self.validate_type_text(return_type); }
+                    if let Some(return_type) = &function.return_type {
+                        self.validate_type_text(return_type);
+                    }
                     self.validate_block_text(&function.body);
                 }
                 Declaration::Rule(rule) => {
@@ -421,7 +474,9 @@ impl<'src> Validator<'src> {
                         self.check_source_text(parameter.name, parameter.span, "parameter name");
                         self.validate_type_text(&parameter.ty);
                     }
-                    if let Some(return_type) = &rule.return_type { self.validate_type_text(return_type); }
+                    if let Some(return_type) = &rule.return_type {
+                        self.validate_type_text(return_type);
+                    }
                     self.validate_block_text(&rule.body);
                 }
                 Declaration::Intent(intent) => {
@@ -437,35 +492,63 @@ impl<'src> Validator<'src> {
 
     fn validate_type_text(&mut self, type_ref: &TypeRef<'src>) {
         self.check_source_text(type_ref.name, type_ref.span, "type name");
-        for argument in &type_ref.arguments { self.validate_type_text(argument); }
+        for argument in &type_ref.arguments {
+            self.validate_type_text(argument);
+        }
     }
 
     fn validate_intent_value_text(&mut self, value: &IntentValue<'src>, parent: Span) {
         match value {
-            IntentValue::String(text) => self.check_source_text(text, parent, "intent string value"),
+            IntentValue::String(text) => {
+                self.check_source_text(text, parent, "intent string value")
+            }
             IntentValue::Block(block) => self.validate_block_text(block),
             IntentValue::Goal(goal) => {
                 self.check_source_text(goal.name, goal.span, "goal name");
                 for member in &goal.members {
                     match member {
-                        GoalMember::Description { value, span } => self.check_source_text(value, *span, "goal description"),
-                        GoalMember::Priority { value, .. } | GoalMember::Condition { value, .. } | GoalMember::Target { value, .. } => self.validate_expression_text(value),
+                        GoalMember::Description { value, span } => {
+                            self.check_source_text(value, *span, "goal description")
+                        }
+                        GoalMember::Priority { value, .. }
+                        | GoalMember::Condition { value, .. }
+                        | GoalMember::Target { value, .. } => self.validate_expression_text(value),
                     }
                 }
             }
-            IntentValue::Effects(effects) => for item in &effects.items { self.check_source_text(item.name, item.span, "effect name"); },
-            IntentValue::Uncertainty(uncertainty) => for member in &uncertainty.members {
-                match member {
-                    UncertaintyMember::Confidence { value, .. } | UncertaintyMember::Evidence { value, .. } => self.validate_expression_text(value),
-                    UncertaintyMember::Assumption { value, span } | UncertaintyMember::Source { value, span } => self.check_source_text(value, *span, "uncertainty text"),
+            IntentValue::Effects(effects) => {
+                for item in &effects.items {
+                    self.check_source_text(item.name, item.span, "effect name");
                 }
-            },
-            IntentValue::Governance(governance) => for member in &governance.members {
-                match member {
-                    GovernanceMember::Requires { value, span } | GovernanceMember::Approval { value, span } | GovernanceMember::Policy { value, span } => self.check_source_text(value, *span, "governance text"),
-                    GovernanceMember::Constraint { value, .. } => self.validate_expression_text(value),
+            }
+            IntentValue::Uncertainty(uncertainty) => {
+                for member in &uncertainty.members {
+                    match member {
+                        UncertaintyMember::Confidence { value, .. }
+                        | UncertaintyMember::Evidence { value, .. } => {
+                            self.validate_expression_text(value)
+                        }
+                        UncertaintyMember::Assumption { value, span }
+                        | UncertaintyMember::Source { value, span } => {
+                            self.check_source_text(value, *span, "uncertainty text")
+                        }
+                    }
                 }
-            },
+            }
+            IntentValue::Governance(governance) => {
+                for member in &governance.members {
+                    match member {
+                        GovernanceMember::Requires { value, span }
+                        | GovernanceMember::Approval { value, span }
+                        | GovernanceMember::Policy { value, span } => {
+                            self.check_source_text(value, *span, "governance text")
+                        }
+                        GovernanceMember::Constraint { value, .. } => {
+                            self.validate_expression_text(value)
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -474,13 +557,20 @@ impl<'src> Validator<'src> {
             match statement {
                 Statement::Let { name, value, span } => {
                     self.check_source_text(name, *span, "let binding name");
-                    if let Some(value) = value { self.validate_expression_text(value); }
+                    if let Some(value) = value {
+                        self.validate_expression_text(value);
+                    }
                 }
-                Statement::Return { value, .. } | Statement::Expression { expression: value, .. } => self.validate_expression_text(value),
+                Statement::Return { value, .. }
+                | Statement::Expression {
+                    expression: value, ..
+                } => self.validate_expression_text(value),
                 Statement::Backtrack { body, .. } => self.validate_block_text(body),
                 Statement::Annotation(annotation) => {
                     self.check_source_text(annotation.name, annotation.span, "annotation name");
-                    for argument in &annotation.arguments { self.validate_expression_text(argument); }
+                    for argument in &annotation.arguments {
+                        self.validate_expression_text(argument);
+                    }
                 }
             }
         }
@@ -489,11 +579,17 @@ impl<'src> Validator<'src> {
     fn validate_expression_text(&mut self, expression: &Expression<'src>) {
         match expression {
             Expression::Identifier(name, span) => self.check_source_text(name, *span, "identifier"),
-            Expression::Literal(Literal::String(value), span) => self.check_source_text(value, *span, "string literal"),
+            Expression::Literal(Literal::String(value), span) => {
+                self.check_source_text(value, *span, "string literal")
+            }
             Expression::Literal(_, _) => {}
-            Expression::Call { callee, arguments, .. } => {
+            Expression::Call {
+                callee, arguments, ..
+            } => {
                 self.validate_expression_text(callee);
-                for argument in arguments { self.validate_expression_text(argument); }
+                for argument in arguments {
+                    self.validate_expression_text(argument);
+                }
             }
             Expression::Unary { operand, .. } => self.validate_expression_text(operand),
             Expression::Binary { left, right, .. } => {
@@ -501,8 +597,14 @@ impl<'src> Validator<'src> {
                 self.validate_expression_text(right);
             }
             Expression::Block(block) => self.validate_block_text(block),
-            Expression::Symbolic { identifier, span } => self.check_source_text(identifier, *span, "symbolic identifier"),
-            Expression::SelfModify { target, patch, span } => {
+            Expression::Symbolic { identifier, span } => {
+                self.check_source_text(identifier, *span, "symbolic identifier")
+            }
+            Expression::SelfModify {
+                target,
+                patch,
+                span,
+            } => {
                 self.check_source_text(target, *span, "self-modify target");
                 self.validate_expression_text(patch);
             }
@@ -518,7 +620,9 @@ impl<'src> Validator<'src> {
             | Expression::Literal(_, _)
             | Expression::Symbolic { .. } => {}
 
-            Expression::Call { callee, arguments, .. } => {
+            Expression::Call {
+                callee, arguments, ..
+            } => {
                 self.validate_expression(callee);
                 self.check_containment(span, callee.span(), "call callee", "call");
                 let mut previous = Some(callee.span());
@@ -538,8 +642,18 @@ impl<'src> Validator<'src> {
             Expression::Binary { left, right, .. } => {
                 self.validate_expression(left);
                 self.validate_expression(right);
-                self.check_containment(span, left.span(), "binary left operand", "binary expression");
-                self.check_containment(span, right.span(), "binary right operand", "binary expression");
+                self.check_containment(
+                    span,
+                    left.span(),
+                    "binary left operand",
+                    "binary expression",
+                );
+                self.check_containment(
+                    span,
+                    right.span(),
+                    "binary right operand",
+                    "binary expression",
+                );
                 self.check_sibling_order(Some(left.span()), right.span(), "binary operands");
             }
 
@@ -550,7 +664,12 @@ impl<'src> Validator<'src> {
 
             Expression::SelfModify { patch, .. } => {
                 self.validate_expression(patch);
-                self.check_containment(span, patch.span(), "self-modify patch", "self-modify expression");
+                self.check_containment(
+                    span,
+                    patch.span(),
+                    "self-modify patch",
+                    "self-modify expression",
+                );
             }
         }
     }

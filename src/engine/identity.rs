@@ -39,8 +39,7 @@ impl CapabilityOwnerId {
     /// This constructor is intentionally restricted to the engine module tree;
     /// callers outside the engine cannot manufacture an owner from an integer.
     pub(super) fn mint() -> Option<Self> {
-        static NEXT_OWNER_ID: std::sync::atomic::AtomicU64 =
-            std::sync::atomic::AtomicU64::new(1);
+        static NEXT_OWNER_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
         NEXT_OWNER_ID
             .fetch_update(

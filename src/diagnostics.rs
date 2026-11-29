@@ -97,8 +97,9 @@ impl DiagnosticEngine {
         };
 
         let span = match error {
-            ParseError::UnexpectedEof { span, .. }
-            | ParseError::UnexpectedToken { span, .. } => span,
+            ParseError::UnexpectedEof { span, .. } | ParseError::UnexpectedToken { span, .. } => {
+                span
+            }
         };
 
         Diagnostic {
@@ -182,7 +183,7 @@ mod tests {
             (2, 4), // start is inside the two-byte encoding of é
             (0, 2), // end is inside the two-byte encoding of é
             (0, source.len() + 1),
-            (5, 2), // reversed range
+            (5, 2),            // reversed range
             (source.len(), 0), // reversed range at end of source
         ];
 

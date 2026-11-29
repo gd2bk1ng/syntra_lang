@@ -19,12 +19,21 @@ fn expression_precedence_is_structural() {
         panic!("expected return");
     };
 
-    let Expression::Binary { left, operator, right, .. } = value else {
+    let Expression::Binary {
+        left,
+        operator,
+        right,
+        ..
+    } = value
+    else {
         panic!("expected binary expression");
     };
 
     assert_eq!(*operator, BinaryOp::Add);
-    assert!(matches!(**left, Expression::Literal(Literal::Integer(1), _)));
+    assert!(matches!(
+        **left,
+        Expression::Literal(Literal::Integer(1), _)
+    ));
 
     let Expression::Binary { operator, .. } = &**right else {
         panic!("expected multiplication on the right");
@@ -34,15 +43,15 @@ fn expression_precedence_is_structural() {
 
 #[test]
 fn nested_blocks_preserve_tree_structure() {
-    let program = parse(
-        "fn f() { let x = { let y = 1; return y; }; return x; }",
-    );
+    let program = parse("fn f() { let x = { let y = 1; return y; }; return x; }");
     let Declaration::Function(function) = &program.declarations[0] else {
         panic!("expected function");
     };
 
-    let Statement::Let { value: Some(Expression::Block(block)), .. } =
-        &function.body.statements[0]
+    let Statement::Let {
+        value: Some(Expression::Block(block)),
+        ..
+    } = &function.body.statements[0]
     else {
         panic!("expected block-valued let");
     };
@@ -70,10 +79,7 @@ fn malformed_control_flow_reports_without_panicking() {
 
 #[test]
 fn recovery_resynchronizes_at_statement_and_block_boundaries() {
-    let source = concat!(
-        "fn broken() { return 1 }\n",
-        "fn good() { return 2; }\n",
-    );
+    let source = concat!("fn broken() { return 1 }\n", "fn good() { return 2; }\n",);
     let tokens = Lexer::new(source).tokenize().expect("lexing succeeds");
     let mut parser = Parser::new(&tokens);
 
@@ -99,15 +105,16 @@ fn invalid_expression_reports_exact_token_span() {
 
     assert_eq!(diagnostic.span.line, 1);
     assert_eq!(diagnostic.span.column, 21);
-    assert_eq!(source.get(diagnostic.span.start..diagnostic.span.end), Some(";"));
+    assert_eq!(
+        source.get(diagnostic.span.start..diagnostic.span.end),
+        Some(";")
+    );
     assert!(diagnostic.render().contains("bytes 20..21"));
 }
 
 #[test]
 fn deeply_nested_expression_preserves_precedence_structure() {
-    let program = parse(
-        "fn f() { return 1 + 2 * 3 - 4 / 5 + 6 == 7 && true; }",
-    );
+    let program = parse("fn f() { return 1 + 2 * 3 - 4 / 5 + 6 == 7 && true; }");
     let Declaration::Function(function) = &program.declarations[0] else {
         panic!("expected function");
     };
@@ -115,7 +122,13 @@ fn deeply_nested_expression_preserves_precedence_structure() {
         panic!("expected return");
     };
 
-    let Expression::Binary { operator, left, right, .. } = value else {
+    let Expression::Binary {
+        operator,
+        left,
+        right,
+        ..
+    } = value
+    else {
         panic!("expected top-level binary expression");
     };
     assert_eq!(*operator, BinaryOp::And);
@@ -124,7 +137,10 @@ fn deeply_nested_expression_preserves_precedence_structure() {
         panic!("expected equality expression on left");
     };
     assert_eq!(*operator, BinaryOp::Equal);
-    assert!(matches!(**right, Expression::Literal(Literal::Boolean(true), _)));
+    assert!(matches!(
+        **right,
+        Expression::Literal(Literal::Boolean(true), _)
+    ));
 }
 
 #[test]
@@ -137,7 +153,13 @@ fn ambiguous_operator_chaining_follows_precedence_levels() {
         panic!("expected return");
     };
 
-    let Expression::Binary { operator, left, right, .. } = value else {
+    let Expression::Binary {
+        operator,
+        left,
+        right,
+        ..
+    } = value
+    else {
         panic!("expected binary expression");
     };
     assert_eq!(*operator, BinaryOp::And);
@@ -155,9 +177,7 @@ fn ambiguous_operator_chaining_follows_precedence_levels() {
 
 #[test]
 fn nested_generic_type_arguments_preserve_borrowed_names() {
-    let program = parse(
-        "fn f(value: Map<String, Vec<Int<64>>>) { return value; }",
-    );
+    let program = parse("fn f(value: Map<String, Vec<Int<64>>>) { return value; }");
     let Declaration::Function(function) = &program.declarations[0] else {
         panic!("expected function");
     };
@@ -192,8 +212,7 @@ fn recovering_parser_collects_distinct_errors_across_multiple_declarations() {
     assert!(diagnostics[0].span.start < diagnostics[1].span.start);
     assert!(diagnostics[1].span.start < diagnostics[2].span.start);
     assert!(diagnostics.iter().all(|diagnostic| {
-        diagnostic.span.start <= diagnostic.span.end
-            && diagnostic.span.end <= source.len()
+        diagnostic.span.start <= diagnostic.span.end && diagnostic.span.end <= source.len()
     }));
 }
 
@@ -225,4 +244,3 @@ fn diagnostics_remain_source_bounded_for_multiline_recovery() {
             && diagnostic.render().contains("bytes")
     }));
 }
-

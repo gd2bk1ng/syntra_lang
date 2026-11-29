@@ -8,10 +8,7 @@ fn binding(name: &'static str, state: EpistemicState) -> EpistemicBinding<'stati
 }
 
 fn observed_to_resolved() -> EpistemicTransitionContract {
-    EpistemicTransitionContract::new(
-        [EpistemicState::Observed],
-        [EpistemicState::Resolved],
-    )
+    EpistemicTransitionContract::new([EpistemicState::Observed], [EpistemicState::Resolved])
 }
 
 #[test]
@@ -32,7 +29,10 @@ fn basic_binding_and_contract_checked_state_tracking() {
         .expect("initial declaration succeeds");
 
     assert_eq!(
-        environment.lookup("signal").expect("binding exists").epistemic_state,
+        environment
+            .lookup("signal")
+            .expect("binding exists")
+            .epistemic_state,
         EpistemicState::Observed
     );
     assert_eq!(
@@ -66,14 +66,20 @@ fn lexical_scope_nesting_and_shadowing_are_isolated() {
         .expect("inner shadowing declaration succeeds");
 
     assert_eq!(
-        environment.lookup("signal").expect("inner binding exists").epistemic_state,
+        environment
+            .lookup("signal")
+            .expect("inner binding exists")
+            .epistemic_state,
         EpistemicState::Uncertain
     );
 
     environment.exit_scope();
 
     assert_eq!(
-        environment.lookup("signal").expect("outer binding is restored").epistemic_state,
+        environment
+            .lookup("signal")
+            .expect("outer binding is restored")
+            .epistemic_state,
         EpistemicState::Observed
     );
 }
@@ -137,7 +143,10 @@ fn scope_exit_discards_inner_bindings_and_local_contract_refinements() {
         .expect("inner transition succeeds");
 
     assert_eq!(
-        environment.lookup("signal").expect("refined binding exists").epistemic_state,
+        environment
+            .lookup("signal")
+            .expect("refined binding exists")
+            .epistemic_state,
         EpistemicState::Resolved
     );
     assert!(environment.lookup("local").is_some());
@@ -145,7 +154,10 @@ fn scope_exit_discards_inner_bindings_and_local_contract_refinements() {
     environment.exit_scope();
 
     assert_eq!(
-        environment.lookup("signal").expect("outer binding survives").epistemic_state,
+        environment
+            .lookup("signal")
+            .expect("outer binding survives")
+            .epistemic_state,
         EpistemicState::Observed
     );
     assert!(environment.lookup("local").is_none());
@@ -163,10 +175,7 @@ fn nested_scope_transition_cannot_leak_into_parent() {
     environment
         .set_transition_contract(
             "belief",
-            EpistemicTransitionContract::new(
-                [EpistemicState::Uncertain],
-                [EpistemicState::Known],
-            ),
+            EpistemicTransitionContract::new([EpistemicState::Uncertain], [EpistemicState::Known]),
         )
         .expect("inner contract installation succeeds");
     environment
@@ -174,14 +183,20 @@ fn nested_scope_transition_cannot_leak_into_parent() {
         .expect("inner transition succeeds");
 
     assert_eq!(
-        environment.lookup("belief").expect("refined binding exists").epistemic_state,
+        environment
+            .lookup("belief")
+            .expect("refined binding exists")
+            .epistemic_state,
         EpistemicState::Known
     );
 
     environment.exit_scope();
 
     assert_eq!(
-        environment.lookup("belief").expect("parent binding survives").epistemic_state,
+        environment
+            .lookup("belief")
+            .expect("parent binding survives")
+            .epistemic_state,
         EpistemicState::Uncertain
     );
 }
@@ -202,13 +217,19 @@ fn inherited_binding_cannot_be_transitioned_without_a_local_shadow_or_contract()
         Err(EpistemicTransitionError::ScopeMutationRequiresLocalBinding)
     );
     assert_eq!(
-        environment.lookup("signal").expect("inherited binding remains visible").epistemic_state,
+        environment
+            .lookup("signal")
+            .expect("inherited binding remains visible")
+            .epistemic_state,
         EpistemicState::Observed
     );
     environment.exit_scope();
 
     assert_eq!(
-        environment.lookup("signal").expect("parent binding remains").epistemic_state,
+        environment
+            .lookup("signal")
+            .expect("parent binding remains")
+            .epistemic_state,
         EpistemicState::Observed
     );
 }
@@ -229,12 +250,18 @@ fn local_contract_installation_creates_an_isolated_shadow_for_transition() {
         .expect("transition is allowed on the local overlay");
 
     assert_eq!(
-        environment.lookup("signal").expect("local overlay is visible").epistemic_state,
+        environment
+            .lookup("signal")
+            .expect("local overlay is visible")
+            .epistemic_state,
         EpistemicState::Resolved
     );
     environment.exit_scope();
     assert_eq!(
-        environment.lookup("signal").expect("parent binding is restored").epistemic_state,
+        environment
+            .lookup("signal")
+            .expect("parent binding is restored")
+            .epistemic_state,
         EpistemicState::Observed
     );
 }
@@ -255,12 +282,18 @@ fn explicit_local_shadow_declaration_allows_only_local_transition() {
         Err(EpistemicTransitionError::ContractNotDefined)
     );
     assert_eq!(
-        environment.lookup("signal").expect("local shadow remains").epistemic_state,
+        environment
+            .lookup("signal")
+            .expect("local shadow remains")
+            .epistemic_state,
         EpistemicState::Uncertain
     );
     environment.exit_scope();
     assert_eq!(
-        environment.lookup("signal").expect("parent binding remains").epistemic_state,
+        environment
+            .lookup("signal")
+            .expect("parent binding remains")
+            .epistemic_state,
         EpistemicState::Observed
     );
 }
@@ -277,7 +310,10 @@ fn transition_without_contract_is_rejected_without_mutation() {
         Err(EpistemicTransitionError::ContractNotDefined)
     );
     assert_eq!(
-        environment.lookup("signal").expect("binding remains").epistemic_state,
+        environment
+            .lookup("signal")
+            .expect("binding remains")
+            .epistemic_state,
         EpistemicState::Observed
     );
 }
@@ -297,7 +333,10 @@ fn source_state_not_admitted_by_contract_is_rejected() {
         Err(EpistemicTransitionError::SourceStateNotAllowed)
     );
     assert_eq!(
-        environment.lookup("signal").expect("binding remains").epistemic_state,
+        environment
+            .lookup("signal")
+            .expect("binding remains")
+            .epistemic_state,
         EpistemicState::Uncertain
     );
 }
@@ -311,10 +350,7 @@ fn target_state_not_admitted_by_contract_is_rejected() {
     environment
         .set_transition_contract(
             "signal",
-            EpistemicTransitionContract::new(
-                [EpistemicState::Observed],
-                [EpistemicState::Known],
-            ),
+            EpistemicTransitionContract::new([EpistemicState::Observed], [EpistemicState::Known]),
         )
         .expect("contract installation succeeds");
 
@@ -323,7 +359,10 @@ fn target_state_not_admitted_by_contract_is_rejected() {
         Err(EpistemicTransitionError::TargetStateNotAllowed)
     );
     assert_eq!(
-        environment.lookup("signal").expect("binding remains").epistemic_state,
+        environment
+            .lookup("signal")
+            .expect("binding remains")
+            .epistemic_state,
         EpistemicState::Observed
     );
 }
@@ -363,16 +402,17 @@ fn missing_bindings_and_duplicate_current_scope_declarations_are_rejected() {
         .declare("signal", binding("signal", EpistemicState::Observed))
         .expect("initial declaration succeeds");
 
-    assert!(environment
-        .declare("signal", binding("signal", EpistemicState::Known))
-        .is_err());
+    assert!(
+        environment
+            .declare("signal", binding("signal", EpistemicState::Known))
+            .is_err()
+    );
 
     environment.enter_scope();
     environment
         .declare("signal", binding("signal", EpistemicState::Known))
         .expect("shadowing in a distinct scope is allowed");
 }
-
 
 #[test]
 fn root_scope_exit_is_a_no_op_and_environment_remains_usable() {
@@ -386,7 +426,10 @@ fn root_scope_exit_is_a_no_op_and_environment_remains_usable() {
     }
 
     assert_eq!(
-        environment.lookup("root").expect("root survives exit attempts").epistemic_state,
+        environment
+            .lookup("root")
+            .expect("root survives exit attempts")
+            .epistemic_state,
         EpistemicState::Observed
     );
     environment
@@ -418,7 +461,10 @@ fn deeply_nested_shadowing_restores_each_parent_in_reverse_order() {
             .declare("signal", binding("signal", state))
             .expect("each nested scope may shadow its parent");
         assert_eq!(
-            environment.lookup("signal").expect("innermost binding exists").epistemic_state,
+            environment
+                .lookup("signal")
+                .expect("innermost binding exists")
+                .epistemic_state,
             state
         );
     }
@@ -431,7 +477,10 @@ fn deeply_nested_shadowing_restores_each_parent_in_reverse_order() {
             states[(depth - 1) % states.len()]
         };
         assert_eq!(
-            environment.lookup("signal").expect("parent binding is restored").epistemic_state,
+            environment
+                .lookup("signal")
+                .expect("parent binding is restored")
+                .epistemic_state,
             expected
         );
     }
@@ -454,7 +503,9 @@ fn repeated_scope_reentry_does_not_retain_stale_local_contracts() {
             .expect("local transition succeeds");
         environment.exit_scope();
 
-        let parent = environment.lookup("signal").expect("parent binding remains");
+        let parent = environment
+            .lookup("signal")
+            .expect("parent binding remains");
         assert_eq!(parent.epistemic_state, EpistemicState::Observed);
         assert_eq!(parent.ty.state, EpistemicState::Observed);
         assert!(parent.contract.transition.is_none());
@@ -468,10 +519,8 @@ fn nested_contract_replacement_restores_outer_scope_contract_after_exit() {
         .declare("belief", binding("belief", EpistemicState::Uncertain))
         .expect("root declaration succeeds");
 
-    let outer_contract = EpistemicTransitionContract::new(
-        [EpistemicState::Uncertain],
-        [EpistemicState::Known],
-    );
+    let outer_contract =
+        EpistemicTransitionContract::new([EpistemicState::Uncertain], [EpistemicState::Known]);
     environment.enter_scope();
     environment
         .set_transition_contract("belief", outer_contract)
@@ -484,17 +533,17 @@ fn nested_contract_replacement_restores_outer_scope_contract_after_exit() {
     environment
         .set_transition_contract(
             "belief",
-            EpistemicTransitionContract::new(
-                [EpistemicState::Known],
-                [EpistemicState::Resolved],
-            ),
+            EpistemicTransitionContract::new([EpistemicState::Known], [EpistemicState::Resolved]),
         )
         .expect("nested contract replaces only the nested overlay");
     environment
         .transition_state("belief", EpistemicState::Resolved)
         .expect("nested transition succeeds");
     assert_eq!(
-        environment.lookup("belief").expect("nested overlay is visible").epistemic_state,
+        environment
+            .lookup("belief")
+            .expect("nested overlay is visible")
+            .epistemic_state,
         EpistemicState::Resolved
     );
 
@@ -521,21 +570,29 @@ fn nested_contract_replacement_restores_outer_scope_contract_after_exit() {
         Err(EpistemicTransitionError::SourceStateNotAllowed)
     );
     assert_eq!(
-        environment.lookup("belief").expect("outer overlay remains").epistemic_state,
+        environment
+            .lookup("belief")
+            .expect("outer overlay remains")
+            .epistemic_state,
         EpistemicState::Known
     );
 
     environment.exit_scope();
     assert_eq!(
-        environment.lookup("belief").expect("root binding is restored").epistemic_state,
+        environment
+            .lookup("belief")
+            .expect("root binding is restored")
+            .epistemic_state,
         EpistemicState::Uncertain
     );
-    assert!(environment
-        .lookup("belief")
-        .expect("root binding remains")
-        .contract
-        .transition
-        .is_none());
+    assert!(
+        environment
+            .lookup("belief")
+            .expect("root binding remains")
+            .contract
+            .transition
+            .is_none()
+    );
 }
 
 #[test]
@@ -545,10 +602,7 @@ fn empty_transition_contract_rejects_every_transition_without_state_drift() {
         .declare("signal", binding("signal", EpistemicState::Observed))
         .expect("declaration succeeds");
     environment
-        .set_transition_contract(
-            "signal",
-            EpistemicTransitionContract::new([], []),
-        )
+        .set_transition_contract("signal", EpistemicTransitionContract::new([], []))
         .expect("empty contract is representable");
 
     assert_eq!(
@@ -570,14 +624,8 @@ fn duplicate_contract_entries_do_not_change_transition_semantics() {
         .set_transition_contract(
             "signal",
             EpistemicTransitionContract::new(
-                [
-                    EpistemicState::Observed,
-                    EpistemicState::Observed,
-                ],
-                [
-                    EpistemicState::Resolved,
-                    EpistemicState::Resolved,
-                ],
+                [EpistemicState::Observed, EpistemicState::Observed],
+                [EpistemicState::Resolved, EpistemicState::Resolved],
             ),
         )
         .expect("duplicate entries are accepted as redundant metadata");
@@ -599,10 +647,7 @@ fn rejected_transitions_never_diverge_binding_and_type_states() {
     environment
         .set_transition_contract(
             "signal",
-            EpistemicTransitionContract::new(
-                [EpistemicState::Observed],
-                [EpistemicState::Known],
-            ),
+            EpistemicTransitionContract::new([EpistemicState::Observed], [EpistemicState::Known]),
         )
         .expect("contract installs");
 
@@ -612,7 +657,11 @@ fn rejected_transitions_never_diverge_binding_and_type_states() {
         EpistemicState::Assumed,
         EpistemicState::Uncertain,
     ] {
-        assert!(environment.transition_state("signal", attempted_state).is_err());
+        assert!(
+            environment
+                .transition_state("signal", attempted_state)
+                .is_err()
+        );
         let current = environment.lookup("signal").expect("binding remains");
         assert_eq!(current.epistemic_state, current.ty.state);
         assert_eq!(current.epistemic_state, EpistemicState::Observed);

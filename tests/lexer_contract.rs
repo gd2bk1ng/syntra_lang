@@ -2,11 +2,9 @@ use syntra_lang::{Lexer, TokenKind};
 
 #[test]
 fn public_lexer_api_handles_intent_source() {
-    let tokens = Lexer::new(
-        r#"intent syntra { motive "reason" action "understand" }"#,
-    )
-    .tokenize()
-    .expect("source should lex");
+    let tokens = Lexer::new(r#"intent syntra { motive "reason" action "understand" }"#)
+        .tokenize()
+        .expect("source should lex");
 
     assert!(matches!(
         tokens.first().map(|token| &token.kind),
@@ -69,9 +67,7 @@ fn public_numeric_contract_rejects_malformed_decimal_floats() {
 #[test]
 fn public_tokens_borrow_original_source() {
     let source = String::from("intent syntra");
-    let tokens = Lexer::new(&source)
-        .tokenize()
-        .expect("source should lex");
+    let tokens = Lexer::new(&source).tokenize().expect("source should lex");
 
     assert!(std::ptr::eq(tokens[0].lexeme.as_ptr(), source.as_ptr()));
     assert_eq!(tokens[0].lexeme, "intent");
@@ -85,18 +81,13 @@ fn public_tokens_borrow_original_source() {
 #[test]
 fn public_string_tokens_preserve_raw_source_without_decoding() {
     let source = String::from(r#"value "a\nb""#);
-    let tokens = Lexer::new(&source)
-        .tokenize()
-        .expect("source should lex");
+    let tokens = Lexer::new(&source).tokenize().expect("source should lex");
 
     let string = tokens
         .iter()
         .find(|token| matches!(token.kind, TokenKind::StringLiteral { .. }))
         .expect("string token");
 
-    assert_eq!(
-        string.kind,
-        TokenKind::StringLiteral { raw: r#"a\nb"# }
-    );
+    assert_eq!(string.kind, TokenKind::StringLiteral { raw: r#"a\nb"# });
     assert_eq!(string.lexeme, r#""a\nb""#);
 }

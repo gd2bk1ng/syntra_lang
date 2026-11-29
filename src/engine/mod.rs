@@ -9,11 +9,11 @@ pub mod identity;
 pub mod runtime;
 
 pub use capability_runtime::{
-    CapabilityInstanceId, CapabilityInstanceRecord, CapabilityInstanceState,
-    CapabilityLedger, CapabilityReturn, CapabilityRuntimeError, CapabilityTransferRecord,
-    CapabilityTransferRequest, CapabilityTransferState, TransferId,
+    CapabilityInstanceId, CapabilityInstanceRecord, CapabilityInstanceState, CapabilityLedger,
+    CapabilityReturn, CapabilityRuntimeError, CapabilityTransferRecord, CapabilityTransferRequest,
+    CapabilityTransferState, TransferId,
 };
 pub use runtime::{
-    InvocationId, InvocationState, RegistryId, RuntimeCoordinator,
-    RuntimeError, RuntimeInvocationRecord,
+    InvocationId, InvocationState, RegistryId, RuntimeCoordinator, RuntimeError,
+    RuntimeInvocationRecord,
 };

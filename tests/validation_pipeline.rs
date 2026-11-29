@@ -1,6 +1,6 @@
 use syntra_lang::{
-    validate_program_invariants, AstInvariantKind, Lexer, Parser, SemanticVerifier, Span,
-    ValidatedProgram, VerifiedProgram, Program,
+    AstInvariantKind, Lexer, Parser, Program, SemanticVerifier, Span, ValidatedProgram,
+    VerifiedProgram, validate_program_invariants,
 };
 
 fn parse(source: &str) -> Program<'_> {
@@ -33,10 +33,7 @@ fn valid_program_crosses_validation_and_verification_boundaries() {
     assert_eq!(verified.source(), source);
     assert_eq!(verified.program().declarations.len(), 1);
     assert!(verified.report().is_success());
-    assert_eq!(
-        verified.validated_program().source(),
-        verified.source()
-    );
+    assert_eq!(verified.validated_program().source(), verified.source());
 }
 
 #[test]
@@ -49,10 +46,12 @@ fn invalid_and_inverted_spans_are_rejected_before_verification() {
     };
     let report =
         validate_program_invariants(invalid, source).expect_err("out-of-bounds span must fail");
-    assert!(report
-        .errors
-        .iter()
-        .any(|error| error.kind == AstInvariantKind::InvalidSpanBounds));
+    assert!(
+        report
+            .errors
+            .iter()
+            .any(|error| error.kind == AstInvariantKind::InvalidSpanBounds)
+    );
 
     let inverted = Program {
         declarations: vec![],
@@ -60,10 +59,12 @@ fn invalid_and_inverted_spans_are_rejected_before_verification() {
     };
     let report =
         validate_program_invariants(inverted, source).expect_err("inverted span must fail");
-    assert!(report
-        .errors
-        .iter()
-        .any(|error| error.kind == AstInvariantKind::InvalidSpanBounds));
+    assert!(
+        report
+            .errors
+            .iter()
+            .any(|error| error.kind == AstInvariantKind::InvalidSpanBounds)
+    );
 }
 
 #[test]
@@ -76,10 +77,12 @@ fn utf8_split_spans_are_rejected_before_verification() {
 
     let report =
         validate_program_invariants(program, source).expect_err("UTF-8 split span must fail");
-    assert!(report
-        .errors
-        .iter()
-        .any(|error| error.kind == AstInvariantKind::Utf8BoundaryViolation));
+    assert!(
+        report
+            .errors
+            .iter()
+            .any(|error| error.kind == AstInvariantKind::Utf8BoundaryViolation)
+    );
 }
 
 #[test]
@@ -87,19 +90,29 @@ fn semantic_failure_does_not_produce_a_verified_program() {
     let source = "fn compute() -> Int { return true; }";
 
     let result = verify(source);
-    assert!(result.is_err(), "semantic failure must not produce VerifiedProgram");
+    assert!(
+        result.is_err(),
+        "semantic failure must not produce VerifiedProgram"
+    );
 
     let diagnostics = result.expect_err("semantic verification must fail");
-    assert!(diagnostics.iter().any(|diagnostic| diagnostic.code == "SYN2501"));
+    assert!(
+        diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "SYN2501")
+    );
 }
 
 #[test]
 fn short_circuit_rhs_return_does_not_guarantee_callable_return() {
     let source = "fn compute() -> Int { let value = true && { return 10; }; }";
 
-    let diagnostics = verify(source).expect_err("short-circuit RHS return must not guarantee return");
+    let diagnostics =
+        verify(source).expect_err("short-circuit RHS return must not guarantee return");
     assert!(
-        diagnostics.iter().any(|diagnostic| diagnostic.code == "SYN2502"),
+        diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "SYN2502"),
         "expected missing-return diagnostic, got: {diagnostics:?}"
     );
 }
@@ -117,7 +130,9 @@ fn strict_equal_endpoint_governance_bounds_are_contradictory() {
 
     let diagnostics = verify(source).expect_err("strict/inclusive equal endpoints must conflict");
     assert!(
-        diagnostics.iter().any(|diagnostic| diagnostic.code == "SYN2201"),
+        diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "SYN2201"),
         "expected governance contradiction, got: {diagnostics:?}"
     );
 }
@@ -133,7 +148,8 @@ fn inclusive_equal_endpoint_governance_bounds_are_not_contradictory() {
         "}\n",
     );
 
-    let verified = verify(source).expect("inclusive equal endpoints describe a valid singleton range");
+    let verified =
+        verify(source).expect("inclusive equal endpoints describe a valid singleton range");
     assert!(verified.report().is_success());
 }
 

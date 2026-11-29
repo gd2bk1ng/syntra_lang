@@ -39,7 +39,6 @@ enum ConfidenceState {
     Unknown,
 }
 
-
 /// Semantic types used by the first verifier layer.
 ///
 /// Probabilistic is deliberately distinct from its underlying value type so
@@ -119,9 +118,9 @@ impl<'a> SemanticReport<'a> {
     }
 
     pub fn errors(&self) -> impl Iterator<Item = &Diagnostic<'a>> {
-        self.diagnostics
-            .iter()
-            .filter(|diagnostic| diagnostic.severity == crate::diagnostics::DiagnosticSeverity::Error)
+        self.diagnostics.iter().filter(|diagnostic| {
+            diagnostic.severity == crate::diagnostics::DiagnosticSeverity::Error
+        })
     }
 }
 
@@ -484,7 +483,11 @@ impl<'src> SemanticVerifier<'src> {
             match member {
                 GoalMember::Description { value, span } => {
                     if value.trim().is_empty() {
-                        self.error(CODE_GOVERNANCE_EMPTY, "goal description cannot be empty", *span);
+                        self.error(
+                            CODE_GOVERNANCE_EMPTY,
+                            "goal description cannot be empty",
+                            *span,
+                        );
                     }
                 }
                 GoalMember::Priority { value, .. } => {
@@ -533,7 +536,11 @@ impl<'src> SemanticVerifier<'src> {
                 UncertaintyMember::Assumption { value, span }
                 | UncertaintyMember::Source { value, span } => {
                     if value.trim().is_empty() {
-                        self.error(CODE_GOVERNANCE_EMPTY, "uncertainty metadata cannot be empty", *span);
+                        self.error(
+                            CODE_GOVERNANCE_EMPTY,
+                            "uncertainty metadata cannot be empty",
+                            *span,
+                        );
                     }
                 }
                 UncertaintyMember::Evidence { value, .. } => {
@@ -551,17 +558,29 @@ impl<'src> SemanticVerifier<'src> {
             match member {
                 GovernanceMember::Requires { value, span } => {
                     if value.trim().is_empty() {
-                        self.error(CODE_GOVERNANCE_EMPTY, "governance requires value cannot be empty", *span);
+                        self.error(
+                            CODE_GOVERNANCE_EMPTY,
+                            "governance requires value cannot be empty",
+                            *span,
+                        );
                     }
                 }
                 GovernanceMember::Approval { value, span } => {
                     if value.trim().is_empty() {
-                        self.error(CODE_GOVERNANCE_EMPTY, "governance approval value cannot be empty", *span);
+                        self.error(
+                            CODE_GOVERNANCE_EMPTY,
+                            "governance approval value cannot be empty",
+                            *span,
+                        );
                     }
                 }
                 GovernanceMember::Policy { value, span } => {
                     if value.trim().is_empty() {
-                        self.error(CODE_GOVERNANCE_EMPTY, "governance policy cannot be empty", *span);
+                        self.error(
+                            CODE_GOVERNANCE_EMPTY,
+                            "governance policy cannot be empty",
+                            *span,
+                        );
                     }
                 }
                 GovernanceMember::Constraint { value, span } => {
@@ -618,7 +637,9 @@ impl<'src> SemanticVerifier<'src> {
                     self.validate_return_type(value);
                     let _ = self.infer_expression(value);
                 }
-                Statement::Expression { expression: value, .. } => {
+                Statement::Expression {
+                    expression: value, ..
+                } => {
                     self.validate_expression_types(value);
                     let _ = self.infer_expression(value);
                 }
@@ -655,9 +676,7 @@ impl<'src> SemanticVerifier<'src> {
         if !semantic_types_compatible(&expected_type, &actual_type) {
             self.error(
                 CODE_RETURN_TYPE_MISMATCH,
-                format!(
-                    "return expression has type {actual_type:?}; expected {expected_type:?}"
-                ),
+                format!("return expression has type {actual_type:?}; expected {expected_type:?}"),
                 expression_span(value),
             );
         }
@@ -704,7 +723,7 @@ impl<'src> SemanticVerifier<'src> {
                         _ => ConfidenceState::Unknown,
                     },
                 }
-            },
+            }
             Expression::Literal(_, _) => ConfidenceState::Deterministic,
             Expression::Call {
                 callee,
@@ -763,7 +782,11 @@ impl<'src> SemanticVerifier<'src> {
                 ConfidenceState::Unknown
             }
             Expression::Symbolic { .. } => ConfidenceState::Unknown,
-            Expression::SelfModify { target, patch, span } => {
+            Expression::SelfModify {
+                target,
+                patch,
+                span,
+            } => {
                 let _ = self.infer_expression(patch);
                 self.verify_effect_for_operation("SelfModify", *span);
                 if !self.declared_effects.contains("SelfModify") {
@@ -796,7 +819,9 @@ impl<'src> SemanticVerifier<'src> {
                 .lookup(name)
                 .map(|binding| semantic_type_from_name(binding.ty.type_name))
                 .unwrap_or(SemanticType::Unknown),
-            Expression::Unary { operator, operand, .. } => {
+            Expression::Unary {
+                operator, operand, ..
+            } => {
                 let operand_type = self.infer_expression_type(operand);
                 match operator {
                     UnaryOp::Negate => match operand_type {
@@ -807,7 +832,12 @@ impl<'src> SemanticVerifier<'src> {
                     UnaryOp::Not => SemanticType::Boolean,
                 }
             }
-            Expression::Binary { left, operator, right, .. } => {
+            Expression::Binary {
+                left,
+                operator,
+                right,
+                ..
+            } => {
                 let left_type = self.infer_expression_type(left);
                 let right_type = self.infer_expression_type(right);
 
@@ -820,16 +850,15 @@ impl<'src> SemanticVerifier<'src> {
                     | BinaryOp::GreaterEqual
                     | BinaryOp::And
                     | BinaryOp::Or => SemanticType::Boolean,
-                    BinaryOp::Add
-                    | BinaryOp::Subtract
-                    | BinaryOp::Multiply
-                    | BinaryOp::Divide => match (left_type, right_type) {
-                        (SemanticType::Integer, SemanticType::Integer) => SemanticType::Integer,
-                        (SemanticType::Integer, SemanticType::Float)
-                        | (SemanticType::Float, SemanticType::Integer)
-                        | (SemanticType::Float, SemanticType::Float) => SemanticType::Float,
-                        _ => SemanticType::Unknown,
-                    },
+                    BinaryOp::Add | BinaryOp::Subtract | BinaryOp::Multiply | BinaryOp::Divide => {
+                        match (left_type, right_type) {
+                            (SemanticType::Integer, SemanticType::Integer) => SemanticType::Integer,
+                            (SemanticType::Integer, SemanticType::Float)
+                            | (SemanticType::Float, SemanticType::Integer)
+                            | (SemanticType::Float, SemanticType::Float) => SemanticType::Float,
+                            _ => SemanticType::Unknown,
+                        }
+                    }
                 }
             }
             Expression::Call { callee, .. } => {
@@ -843,9 +872,9 @@ impl<'src> SemanticVerifier<'src> {
                     .map(semantic_type_from_name)
                     .unwrap_or(SemanticType::Unknown)
             }
-            Expression::Block(_)
-            | Expression::Symbolic { .. }
-            | Expression::SelfModify { .. } => SemanticType::Unknown,
+            Expression::Block(_) | Expression::Symbolic { .. } | Expression::SelfModify { .. } => {
+                SemanticType::Unknown
+            }
         }
     }
 
@@ -902,15 +931,11 @@ impl<'src> SemanticVerifier<'src> {
                 }
 
                 let compatible = match operator {
-                    BinaryOp::Add
-                    | BinaryOp::Subtract
-                    | BinaryOp::Multiply
-                    | BinaryOp::Divide => {
+                    BinaryOp::Add | BinaryOp::Subtract | BinaryOp::Multiply | BinaryOp::Divide => {
                         is_numeric_type(&left_type) && is_numeric_type(&right_type)
                     }
                     BinaryOp::And | BinaryOp::Or => {
-                        left_type == SemanticType::Boolean
-                            && right_type == SemanticType::Boolean
+                        left_type == SemanticType::Boolean && right_type == SemanticType::Boolean
                     }
                     BinaryOp::Equal | BinaryOp::NotEqual => {
                         left_type == right_type
@@ -1083,14 +1108,20 @@ impl<'src> SemanticVerifier<'src> {
             BinaryOp::Greater => Some((
                 *name,
                 NumericConstraint {
-                    lower: Some(NumericBound { value, inclusive: false }),
+                    lower: Some(NumericBound {
+                        value,
+                        inclusive: false,
+                    }),
                     upper: None,
                 },
             )),
             BinaryOp::GreaterEqual => Some((
                 *name,
                 NumericConstraint {
-                    lower: Some(NumericBound { value, inclusive: true }),
+                    lower: Some(NumericBound {
+                        value,
+                        inclusive: true,
+                    }),
                     upper: None,
                 },
             )),
@@ -1098,21 +1129,33 @@ impl<'src> SemanticVerifier<'src> {
                 *name,
                 NumericConstraint {
                     lower: None,
-                    upper: Some(NumericBound { value, inclusive: false }),
+                    upper: Some(NumericBound {
+                        value,
+                        inclusive: false,
+                    }),
                 },
             )),
             BinaryOp::LessEqual => Some((
                 *name,
                 NumericConstraint {
                     lower: None,
-                    upper: Some(NumericBound { value, inclusive: true }),
+                    upper: Some(NumericBound {
+                        value,
+                        inclusive: true,
+                    }),
                 },
             )),
             BinaryOp::Equal => Some((
                 *name,
                 NumericConstraint {
-                    lower: Some(NumericBound { value, inclusive: true }),
-                    upper: Some(NumericBound { value, inclusive: true }),
+                    lower: Some(NumericBound {
+                        value,
+                        inclusive: true,
+                    }),
+                    upper: Some(NumericBound {
+                        value,
+                        inclusive: true,
+                    }),
                 },
             )),
             _ => None,
@@ -1242,19 +1285,16 @@ fn analyze_expression_flow(expression: &Expression<'_>) -> FlowOutcome {
             }
         }
         Expression::SelfModify { patch, .. } => analyze_expression_flow(patch),
-        Expression::Identifier(_, _)
-        | Expression::Literal(_, _)
-        | Expression::Symbolic { .. } => FlowOutcome::FallsThrough,
+        Expression::Identifier(_, _) | Expression::Literal(_, _) | Expression::Symbolic { .. } => {
+            FlowOutcome::FallsThrough
+        }
     }
 }
 
 fn requires_explicit_return(ty: &SemanticType<'_>) -> bool {
     matches!(
         ty,
-        SemanticType::Integer
-            | SemanticType::Float
-            | SemanticType::Boolean
-            | SemanticType::String
+        SemanticType::Integer | SemanticType::Float | SemanticType::Boolean | SemanticType::String
     )
 }
 
@@ -1387,12 +1427,7 @@ mod expression_type_tests {
     #[test]
     fn identifier_types_come_from_existing_binding_metadata() {
         let mut verifier = verifier();
-        let binding = EpistemicBinding::new(
-            "count",
-            "Integer",
-            EpistemicState::Uncertain,
-            span(),
-        );
+        let binding = EpistemicBinding::new("count", "Integer", EpistemicState::Uncertain, span());
         verifier
             .epistemic_environment
             .declare("count", binding)
@@ -1475,10 +1510,7 @@ mod expression_type_tests {
             arguments: Vec::new(),
             span: span(),
         };
-        assert_eq!(
-            verifier.infer_expression_type(&call),
-            SemanticType::Unknown
-        );
+        assert_eq!(verifier.infer_expression_type(&call), SemanticType::Unknown);
         assert_eq!(
             semantic_type_from_name("CustomRecord"),
             SemanticType::Unknown
@@ -1511,11 +1543,7 @@ mod expression_type_tests {
     fn unsupported_local_binding_type_remains_unknown() {
         let mut verifier = verifier();
 
-        verifier.register_local_binding(
-            "value",
-            SemanticType::Unknown,
-            span(),
-        );
+        verifier.register_local_binding("value", SemanticType::Unknown, span());
 
         assert_eq!(
             verifier
@@ -1528,7 +1556,6 @@ mod expression_type_tests {
         );
     }
 }
-
 
 #[cfg(test)]
 mod adversarial_type_propagation_tests {
@@ -1586,10 +1613,7 @@ mod adversarial_type_propagation_tests {
             right: Box::new(Expression::Literal(Literal::Float(2.5), span())),
             span: span(),
         };
-        assert_eq!(
-            v.infer_expression_type(&mixed_add),
-            SemanticType::Float
-        );
+        assert_eq!(v.infer_expression_type(&mixed_add), SemanticType::Float);
 
         let incompatible = Expression::Binary {
             left: Box::new(Expression::Literal(Literal::Integer(1), span())),
@@ -1607,10 +1631,7 @@ mod adversarial_type_propagation_tests {
             operand: Box::new(Expression::Identifier("unknown", span())),
             span: span(),
         };
-        assert_eq!(
-            v.infer_expression_type(&logical_not),
-            SemanticType::Boolean
-        );
+        assert_eq!(v.infer_expression_type(&logical_not), SemanticType::Boolean);
     }
 
     #[test]

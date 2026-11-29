@@ -90,7 +90,6 @@ impl<'src> EpistemicBinding<'src> {
         self.confidence
     }
 
-
     fn update_state_unchecked(&mut self, state: EpistemicState) {
         self.epistemic_state = state;
         self.ty.state = state;
@@ -119,7 +118,9 @@ impl<'src> Default for EpistemicEnvironment<'src> {
 
 impl<'src> EpistemicEnvironment<'src> {
     pub fn new() -> Self {
-        Self { scopes: vec![HashMap::new()] }
+        Self {
+            scopes: vec![HashMap::new()],
+        }
     }
 
     pub fn enter_scope(&mut self) {
@@ -143,7 +144,9 @@ impl<'src> EpistemicEnvironment<'src> {
             .expect("EpistemicEnvironment always contains a root scope");
 
         if scope.contains_key(name) {
-            return Err(format!("binding '{name}' is already declared in the current scope"));
+            return Err(format!(
+                "binding '{name}' is already declared in the current scope"
+            ));
         }
         if binding.name != name {
             return Err(format!(
@@ -159,7 +162,6 @@ impl<'src> EpistemicEnvironment<'src> {
     pub fn lookup(&self, name: &str) -> Option<&EpistemicBinding<'src>> {
         self.scopes.iter().rev().find_map(|scope| scope.get(name))
     }
-
 
     /// Attach or replace the transition contract visible to this scope.
     ///

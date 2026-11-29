@@ -1,6 +1,6 @@
 use syntra_lang::{
-    validate_program_invariants, AstInvariantKind, Block, Declaration, Function, Lexer, Literal,
-    Program, Span, Statement,
+    AstInvariantKind, Block, Declaration, Function, Lexer, Literal, Program, Span, Statement,
+    validate_program_invariants,
 };
 
 fn parse(source: &str) -> Program<'_> {
@@ -55,7 +55,8 @@ fn catches_inverted_and_out_of_bounds_spans() {
         span: Span::new(0, source.len() + 1),
     };
 
-    let report = validate_program_invariants(program, source).expect_err("out-of-bounds span must fail");
+    let report =
+        validate_program_invariants(program, source).expect_err("out-of-bounds span must fail");
     assert_eq!(report.errors.len(), 1);
     assert_eq!(report.errors[0].kind, AstInvariantKind::InvalidSpanBounds);
 }
@@ -68,9 +69,13 @@ fn catches_utf8_mid_character_spans() {
         span: Span::new(0, 1),
     };
 
-    let report = validate_program_invariants(program, source).expect_err("mid-character span must fail");
+    let report =
+        validate_program_invariants(program, source).expect_err("mid-character span must fail");
     assert_eq!(report.errors.len(), 1);
-    assert_eq!(report.errors[0].kind, AstInvariantKind::Utf8BoundaryViolation);
+    assert_eq!(
+        report.errors[0].kind,
+        AstInvariantKind::Utf8BoundaryViolation
+    );
 }
 
 #[test]
@@ -93,7 +98,8 @@ fn catches_child_containment_violation() {
         span: Span::new(0, source.len()),
     };
 
-    let report = validate_program_invariants(program, source).expect_err("child outside parent must fail");
+    let report =
+        validate_program_invariants(program, source).expect_err("child outside parent must fail");
     assert!(kinds(&report).contains(&AstInvariantKind::ContainmentViolation));
 }
 
@@ -104,7 +110,10 @@ fn catches_overlapping_declarations() {
         name: "a",
         params: vec![],
         return_type: None,
-        body: Block { statements: vec![], span: Span::new(8, 10) },
+        body: Block {
+            statements: vec![],
+            span: Span::new(8, 10),
+        },
         span: Span::new(0, 10),
         grad: false,
     };
@@ -112,7 +121,10 @@ fn catches_overlapping_declarations() {
         name: "b",
         params: vec![],
         return_type: None,
-        body: Block { statements: vec![], span: Span::new(18, 20) },
+        body: Block {
+            statements: vec![],
+            span: Span::new(18, 20),
+        },
         span: Span::new(9, 20),
         grad: false,
     };
@@ -132,7 +144,10 @@ fn catches_empty_non_empty_construct_span() {
         name: "f",
         params: vec![],
         return_type: None,
-        body: Block { statements: vec![], span: Span::new(7, 9) },
+        body: Block {
+            statements: vec![],
+            span: Span::new(7, 9),
+        },
         span: Span::new(0, 0),
         grad: false,
     };
@@ -141,7 +156,8 @@ fn catches_empty_non_empty_construct_span() {
         span: Span::new(0, source.len()),
     };
 
-    let report = validate_program_invariants(program, source).expect_err("empty function span must fail");
+    let report =
+        validate_program_invariants(program, source).expect_err("empty function span must fail");
     assert!(kinds(&report).contains(&AstInvariantKind::EmptyNodeSpan));
 }
 
@@ -149,23 +165,35 @@ fn catches_empty_non_empty_construct_span() {
 fn catches_nested_statement_ordering() {
     let source = "fn f() { return 1; return 2; }";
     let statements = vec![
-        Statement::Return { value: syntra_lang::Expression::Literal(Literal::Integer(1), Span::new(17, 18)), span: Span::new(10, 19) },
-        Statement::Return { value: syntra_lang::Expression::Literal(Literal::Integer(2), Span::new(27, 28)), span: Span::new(18, 29) },
+        Statement::Return {
+            value: syntra_lang::Expression::Literal(Literal::Integer(1), Span::new(17, 18)),
+            span: Span::new(10, 19),
+        },
+        Statement::Return {
+            value: syntra_lang::Expression::Literal(Literal::Integer(2), Span::new(27, 28)),
+            span: Span::new(18, 29),
+        },
     ];
     let function = Function {
         name: "f",
         params: vec![],
         return_type: None,
-        body: Block { statements, span: Span::new(8, 31) },
+        body: Block {
+            statements,
+            span: Span::new(8, 31),
+        },
         span: Span::new(0, source.len()),
         grad: false,
     };
-    let program = Program { declarations: vec![Declaration::Function(function)], span: Span::new(0, source.len()) };
+    let program = Program {
+        declarations: vec![Declaration::Function(function)],
+        span: Span::new(0, source.len()),
+    };
 
-    let report = validate_program_invariants(program, source).expect_err("overlapping statements must fail");
+    let report =
+        validate_program_invariants(program, source).expect_err("overlapping statements must fail");
     assert!(kinds(&report).contains(&AstInvariantKind::SiblingOrderViolation));
 }
-
 
 #[test]
 fn catches_borrowed_text_from_another_source_buffer() {
@@ -175,7 +203,10 @@ fn catches_borrowed_text_from_another_source_buffer() {
         name: foreign_source.as_str(),
         params: vec![],
         return_type: None,
-        body: Block { statements: vec![], span: Span::new(8, 10) },
+        body: Block {
+            statements: vec![],
+            span: Span::new(8, 10),
+        },
         span: Span::new(0, source.len()),
         grad: false,
     };
@@ -197,7 +228,10 @@ fn catches_borrowed_text_outside_its_enclosing_node() {
         name: foreign_name,
         params: vec![],
         return_type: None,
-        body: Block { statements: vec![], span: Span::new(11, 13) },
+        body: Block {
+            statements: vec![],
+            span: Span::new(11, 13),
+        },
         span: Span::new(0, 13),
         grad: false,
     };

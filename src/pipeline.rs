@@ -10,7 +10,7 @@
 
 use crate::cognitive_ir::CognitiveIrProgram;
 use crate::diagnostics::{Diagnostic, DiagnosticEngine};
-use crate::invariants::{validate_program_invariants, AstInvariantReport};
+use crate::invariants::{AstInvariantReport, validate_program_invariants};
 use crate::lexer::{LexError, Lexer};
 use crate::parser::{ParseError, Parser};
 use crate::semantic::SemanticProgram;
@@ -79,10 +79,12 @@ pub fn compile_source<'src>(
         .map_err(|error| PipelineError::Lex { source, error })?;
 
     let mut parser = Parser::new(&tokens);
-    let program = parser.parse_program().map_err(|error| PipelineError::Parse {
-        diagnostic: DiagnosticEngine::parse_error(source, error.clone()),
-        error,
-    })?;
+    let program = parser
+        .parse_program()
+        .map_err(|error| PipelineError::Parse {
+            diagnostic: DiagnosticEngine::parse_error(source, error.clone()),
+            error,
+        })?;
 
     let validated = validate_program_invariants(program, source)
         .map_err(|report| PipelineError::Invariants { source, report })?;
@@ -116,10 +118,12 @@ pub fn validate_source<'src>(
         .map_err(|error| PipelineError::Lex { source, error })?;
 
     let mut parser = Parser::new(&tokens);
-    let program = parser.parse_program().map_err(|error| PipelineError::Parse {
-        diagnostic: DiagnosticEngine::parse_error(source, error.clone()),
-        error,
-    })?;
+    let program = parser
+        .parse_program()
+        .map_err(|error| PipelineError::Parse {
+            diagnostic: DiagnosticEngine::parse_error(source, error.clone()),
+            error,
+        })?;
 
     validate_program_invariants(program, source)
         .map_err(|report| PipelineError::Invariants { source, report })
@@ -159,17 +163,15 @@ mod tests {
     #[test]
     fn structural_validation_remains_distinct_from_semantic_failure() {
         let source = "fn compute() {}";
-        let result = validate_source(source)
-            .expect("parser-generated AST should be structurally valid");
+        let result =
+            validate_source(source).expect("parser-generated AST should be structurally valid");
         assert_eq!(result.source(), source);
     }
 
     #[test]
     fn canonical_pipeline_can_lower_verified_source_into_cognitive_ir() {
-        let ir = compile_cognitive_ir(
-            "intent release { goal deploy { description \"ship\" } }",
-        )
-        .expect("source should lower into Cognitive IR");
+        let ir = compile_cognitive_ir("intent release { goal deploy { description \"ship\" } }")
+            .expect("source should lower into Cognitive IR");
 
         assert_eq!(ir.semantic.intents[0].name, "release");
         assert!(ir.execution.constraints.local_only);

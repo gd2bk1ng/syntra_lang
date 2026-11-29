@@ -145,7 +145,7 @@ impl<'src> CognitiveIrProgram<'src> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{compile_source, SemanticProgram};
+    use crate::{SemanticProgram, compile_source};
 
     #[test]
     fn verified_source_can_lower_into_provider_neutral_ir() {
@@ -158,17 +158,14 @@ mod tests {
         let ir = CognitiveIrProgram::from_semantic(semantic);
 
         assert_eq!(ir.semantic.intents.len(), 1);
-        assert_eq!(
-            ir.execution.constraints.local_only,
-            true
+        assert_eq!(ir.execution.constraints.local_only, true);
+        assert_eq!(ir.execution.constraints.allow_paid_services, false);
+        assert!(
+            ir.execution
+                .model
+                .preferred_mechanisms
+                .contains(&ExecutionMechanism::LocalModel)
         );
-        assert_eq!(
-            ir.execution.constraints.allow_paid_services,
-            false
-        );
-        assert!(ir.execution.model.preferred_mechanisms.contains(
-            &ExecutionMechanism::LocalModel
-        ));
     }
 
     #[test]
@@ -182,9 +179,11 @@ mod tests {
         };
 
         assert_eq!(requirements.capabilities.len(), 2);
-        assert!(requirements.preferred_mechanisms.contains(
-            &ExecutionMechanism::LocalModel
-        ));
+        assert!(
+            requirements
+                .preferred_mechanisms
+                .contains(&ExecutionMechanism::LocalModel)
+        );
     }
 
     #[test]

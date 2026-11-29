@@ -52,8 +52,14 @@ fn cognitive_ast_preserves_borrowed_source_fields() {
 fn cognitive_ast_has_distinct_effects_uncertainty_and_governance_nodes() {
     let effects = Effects {
         items: vec![
-            EffectItem { name: "Pure", span: span(0, 4) },
-            EffectItem { name: "Network", span: span(5, 12) },
+            EffectItem {
+                name: "Pure",
+                span: span(0, 4),
+            },
+            EffectItem {
+                name: "Network",
+                span: span(5, 12),
+            },
         ],
         span: span(0, 12),
     };

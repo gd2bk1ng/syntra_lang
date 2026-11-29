@@ -14,16 +14,29 @@ pub enum LexError<'a> {
 impl fmt::Display for LexError<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::UnexpectedCharacter { ch, span } =>
-                write!(f, "unexpected character {ch:?} at {}:{}", span.line, span.column),
-            Self::UnterminatedString { span } =>
-                write!(f, "unterminated string at {}:{}", span.line, span.column),
-            Self::InvalidEscape { escape, span } =>
-                write!(f, "invalid escape {escape:?} at {}:{}", span.line, span.column),
-            Self::UnterminatedBlockComment { span } =>
-                write!(f, "unterminated block comment at {}:{}", span.line, span.column),
-            Self::InvalidNumber { lexeme, span } =>
-                write!(f, "invalid number {lexeme:?} at {}:{}", span.line, span.column),
+            Self::UnexpectedCharacter { ch, span } => write!(
+                f,
+                "unexpected character {ch:?} at {}:{}",
+                span.line, span.column
+            ),
+            Self::UnterminatedString { span } => {
+                write!(f, "unterminated string at {}:{}", span.line, span.column)
+            }
+            Self::InvalidEscape { escape, span } => write!(
+                f,
+                "invalid escape {escape:?} at {}:{}",
+                span.line, span.column
+            ),
+            Self::UnterminatedBlockComment { span } => write!(
+                f,
+                "unterminated block comment at {}:{}",
+                span.line, span.column
+            ),
+            Self::InvalidNumber { lexeme, span } => write!(
+                f,
+                "invalid number {lexeme:?} at {}:{}",
+                span.line, span.column
+            ),
         }
     }
 }
@@ -66,12 +79,8 @@ impl<'a> Lexer<'a> {
         let (start, ch) = match self.peeked {
             Some(v) => v,
             None => {
-                let span = Span::with_pos(
-                    self.input.len(),
-                    self.input.len(),
-                    self.line,
-                    self.column,
-                );
+                let span =
+                    Span::with_pos(self.input.len(), self.input.len(), self.line, self.column);
                 return Ok(Token::new(TokenKind::Eof, span, ""));
             }
         };
@@ -179,11 +188,12 @@ impl<'a> Lexer<'a> {
                 return Err(LexError::UnexpectedCharacter {
                     ch,
                     span: self.make_span(start, start + ch.len_utf8(), line, column),
-                })
+                });
             }
         };
 
-        let end = self.bump()
+        let end = self
+            .bump()
             .map(|(i, c)| i + c.len_utf8())
             .unwrap_or(start + ch.len_utf8());
 
@@ -241,7 +251,7 @@ impl<'a> Lexer<'a> {
                         None => {
                             return Err(LexError::UnterminatedBlockComment {
                                 span: self.make_span(start, self.input.len(), line, column),
-                            })
+                            });
                         }
                         Some('*') if self.next_is('/') => {
                             self.bump();
@@ -280,11 +290,7 @@ impl<'a> Lexer<'a> {
             _ => TokenKind::Identifier(raw),
         };
 
-        Token::new(
-            kind,
-            self.make_span(start, end, line, column),
-            raw,
-        )
+        Token::new(kind, self.make_span(start, end, line, column), raw)
     }
 
     fn lex_number(
@@ -322,7 +328,12 @@ impl<'a> Lexer<'a> {
         let end = self.offset();
         let raw = &self.input[start..end];
 
-        if !has_digits || raw.ends_with('_') || raw.ends_with('.') || raw.contains("__") || raw.contains("_.") {
+        if !has_digits
+            || raw.ends_with('_')
+            || raw.ends_with('.')
+            || raw.contains("__")
+            || raw.contains("_.")
+        {
             return Err(LexError::InvalidNumber {
                 lexeme: raw,
                 span: self.make_span(start, end, line, column),
@@ -354,7 +365,7 @@ impl<'a> Lexer<'a> {
                     return Err(LexError::InvalidNumber {
                         lexeme: raw,
                         span: self.make_span(start, end, line, column),
-                    })
+                    });
                 }
             }
         } else {
@@ -364,7 +375,7 @@ impl<'a> Lexer<'a> {
                     return Err(LexError::InvalidNumber {
                         lexeme: raw,
                         span: self.make_span(start, end, line, column),
-                    })
+                    });
                 }
             }
         };
@@ -386,7 +397,7 @@ impl<'a> Lexer<'a> {
                 None => {
                     return Err(LexError::UnterminatedString {
                         span: self.make_span(start, self.input.len(), line, column),
-                    })
+                    });
                 }
                 Some('"') => {
                     let content_end = self.offset();
@@ -419,7 +430,7 @@ impl<'a> Lexer<'a> {
                         None => {
                             return Err(LexError::UnterminatedString {
                                 span: self.make_span(start, self.input.len(), line, column),
-                            })
+                            });
                         }
                     }
                 }
@@ -452,9 +463,7 @@ impl<'a> Lexer<'a> {
     }
 
     fn offset(&self) -> usize {
-        self.peeked
-            .map(|(i, _)| i)
-            .unwrap_or(self.input.len())
+        self.peeked.map(|(i, _)| i).unwrap_or(self.input.len())
     }
 
     fn make_span(&self, start: usize, end: usize, line: usize, column: usize) -> Span {
@@ -485,7 +494,6 @@ fn is_ident_start(c: char) -> bool {
 fn is_ident_continue(c: char) -> bool {
     is_xid_continue(c)
 }
-
 
 fn parse_decimal_i64(raw: &str) -> Option<i64> {
     let mut value = 0i64;
@@ -598,7 +606,9 @@ mod tests {
                 TokenKind::Identifier("other"),
                 TokenKind::FloatLiteral("3.14".parse::<f64>().unwrap()),
                 TokenKind::Identifier("text"),
-                TokenKind::StringLiteral { raw: "hello\\nworld" },
+                TokenKind::StringLiteral {
+                    raw: "hello\\nworld"
+                },
                 TokenKind::BoolLiteral(true),
                 TokenKind::BoolLiteral(false),
                 TokenKind::RBrace,
@@ -609,10 +619,7 @@ mod tests {
 
     #[test]
     fn supports_combining_marks_in_identifiers() {
-        assert_eq!(
-            kinds("é"),
-            vec![TokenKind::Identifier("é"), TokenKind::Eof]
-        );
+        assert_eq!(kinds("é"), vec![TokenKind::Identifier("é"), TokenKind::Eof]);
     }
 
     #[test]
@@ -639,14 +646,15 @@ mod tests {
 
     #[test]
     fn handles_negative_numbers_as_unary_minus() {
-        let tokens = Lexer::new("-42 -3.14")
-            .tokenize()
-            .unwrap();
+        let tokens = Lexer::new("-42 -3.14").tokenize().unwrap();
 
         assert_eq!(tokens[0].kind, TokenKind::Minus);
         assert_eq!(tokens[1].kind, TokenKind::IntLiteral(42));
         assert_eq!(tokens[2].kind, TokenKind::Minus);
-        assert_eq!(tokens[3].kind, TokenKind::FloatLiteral("3.14".parse::<f64>().unwrap()));
+        assert_eq!(
+            tokens[3].kind,
+            TokenKind::FloatLiteral("3.14".parse::<f64>().unwrap())
+        );
     }
 
     #[test]
@@ -675,11 +683,14 @@ mod tests {
 
     #[test]
     fn rejects_malformed_numbers() {
-        assert_eq!(kinds("1.0 .5"), vec![
-            TokenKind::FloatLiteral(1.0),
-            TokenKind::FloatLiteral(0.5),
-            TokenKind::Eof,
-        ]);
+        assert_eq!(
+            kinds("1.0 .5"),
+            vec![
+                TokenKind::FloatLiteral(1.0),
+                TokenKind::FloatLiteral(0.5),
+                TokenKind::Eof,
+            ]
+        );
 
         assert!(matches!(
             Lexer::new("1.").tokenize(),

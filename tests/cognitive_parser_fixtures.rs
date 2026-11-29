@@ -1,6 +1,6 @@
 use syntra_lang::{
-    Declaration, DiagnosticEngine, Expression, GoalMember, IntentValue, Lexer, Parser,
-    UncertaintyMember, GovernanceMember,
+    Declaration, DiagnosticEngine, Expression, GoalMember, GovernanceMember, IntentValue, Lexer,
+    Parser, UncertaintyMember,
 };
 
 fn parse(source: &str) -> syntra_lang::Program<'_> {
@@ -43,11 +43,20 @@ fn parses_fully_qualified_cognitive_intent() {
     assert_eq!(intent.name, "mission");
     assert_eq!(intent.members.len(), 5);
 
-    assert!(matches!(&intent.members[0].value, IntentValue::String("deliver safely")));
+    assert!(matches!(
+        &intent.members[0].value,
+        IntentValue::String("deliver safely")
+    ));
     assert!(matches!(&intent.members[1].value, IntentValue::Goal(_)));
     assert!(matches!(&intent.members[2].value, IntentValue::Effects(_)));
-    assert!(matches!(&intent.members[3].value, IntentValue::Uncertainty(_)));
-    assert!(matches!(&intent.members[4].value, IntentValue::Governance(_)));
+    assert!(matches!(
+        &intent.members[3].value,
+        IntentValue::Uncertainty(_)
+    ));
+    assert!(matches!(
+        &intent.members[4].value,
+        IntentValue::Governance(_)
+    ));
 
     let IntentValue::Goal(goal) = &intent.members[1].value else {
         panic!("expected goal");
@@ -63,10 +72,22 @@ fn parses_fully_qualified_cognitive_intent() {
         panic!("expected uncertainty");
     };
     assert_eq!(uncertainty.members.len(), 4);
-    assert!(matches!(&uncertainty.members[0], UncertaintyMember::Confidence { .. }));
-    assert!(matches!(&uncertainty.members[1], UncertaintyMember::Assumption { .. }));
-    assert!(matches!(&uncertainty.members[2], UncertaintyMember::Evidence { .. }));
-    assert!(matches!(&uncertainty.members[3], UncertaintyMember::Source { .. }));
+    assert!(matches!(
+        &uncertainty.members[0],
+        UncertaintyMember::Confidence { .. }
+    ));
+    assert!(matches!(
+        &uncertainty.members[1],
+        UncertaintyMember::Assumption { .. }
+    ));
+    assert!(matches!(
+        &uncertainty.members[2],
+        UncertaintyMember::Evidence { .. }
+    ));
+    assert!(matches!(
+        &uncertainty.members[3],
+        UncertaintyMember::Source { .. }
+    ));
 
     let UncertaintyMember::Evidence { value, .. } = &uncertainty.members[2] else {
         panic!("expected evidence expression");
@@ -81,10 +102,31 @@ fn parses_fully_qualified_cognitive_intent() {
         panic!("expected governance");
     };
     assert_eq!(governance.members.len(), 4);
-    assert!(matches!(&governance.members[0], GovernanceMember::Requires { value: "operator", .. }));
-    assert!(matches!(&governance.members[1], GovernanceMember::Approval { value: "reviewer", .. }));
-    assert!(matches!(&governance.members[2], GovernanceMember::Policy { value: "production-change", .. }));
-    assert!(matches!(&governance.members[3], GovernanceMember::Constraint { .. }));
+    assert!(matches!(
+        &governance.members[0],
+        GovernanceMember::Requires {
+            value: "operator",
+            ..
+        }
+    ));
+    assert!(matches!(
+        &governance.members[1],
+        GovernanceMember::Approval {
+            value: "reviewer",
+            ..
+        }
+    ));
+    assert!(matches!(
+        &governance.members[2],
+        GovernanceMember::Policy {
+            value: "production-change",
+            ..
+        }
+    ));
+    assert!(matches!(
+        &governance.members[3],
+        GovernanceMember::Constraint { .. }
+    ));
 
     assert_eq!(intent.span.start, 0);
     assert_eq!(intent.span.end, source.len() - 1);
@@ -101,12 +143,18 @@ fn cognitive_nodes_preserve_source_spans() {
     let IntentValue::Goal(goal) = &intent.members[0].value else {
         panic!("expected goal");
     };
-    assert_eq!(&source[goal.span.start..goal.span.end], "goal y { description \"ok\" }");
+    assert_eq!(
+        &source[goal.span.start..goal.span.end],
+        "goal y { description \"ok\" }"
+    );
 
     let IntentValue::Effects(effects) = &intent.members[1].value else {
         panic!("expected effects");
     };
-    assert_eq!(&source[effects.span.start..effects.span.end], "effects { Network }");
+    assert_eq!(
+        &source[effects.span.start..effects.span.end],
+        "effects { Network }"
+    );
 }
 
 #[test]
@@ -134,7 +182,11 @@ intent good {
 
     let diagnostics = DiagnosticEngine::parse_errors(source, report.errors);
     assert!(!diagnostics.is_empty());
-    assert!(diagnostics.iter().all(|d| d.span.start <= d.span.end && d.span.end <= source.len()));
+    assert!(
+        diagnostics
+            .iter()
+            .all(|d| d.span.start <= d.span.end && d.span.end <= source.len())
+    );
     assert!(diagnostics.iter().any(|d| d.render().contains("priority")));
 }
 

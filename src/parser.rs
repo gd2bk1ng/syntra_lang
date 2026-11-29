@@ -8,25 +8,63 @@ pub struct TokenCursor<'tokens, 'src> {
 }
 
 impl<'tokens, 'src> TokenCursor<'tokens, 'src> {
-    pub fn new(tokens: &'tokens [Token<'src>]) -> Self { Self { tokens, position: 0 } }
-    pub fn position(&self) -> usize { self.position }
-    pub fn current(&self) -> Option<&'tokens Token<'src>> { self.tokens.get(self.position) }
-    pub fn peek(&self, distance: usize) -> Option<&'tokens Token<'src>> { self.tokens.get(self.position.saturating_add(distance)) }
-    pub fn bump(&mut self) -> Option<&'tokens Token<'src>> { let t = self.current(); if t.is_some() { self.position += 1; } t }
-    pub fn is_eof(&self) -> bool { self.current().map(|t| matches!(t.kind, TokenKind::Eof)).unwrap_or(true) }
-    pub fn remaining(&self) -> &'tokens [Token<'src>] { self.tokens.get(self.position..).unwrap_or(&[]) }
-    pub fn previous(&self) -> Option<&'tokens Token<'src>> { self.position.checked_sub(1).and_then(|i| self.tokens.get(i)) }
+    pub fn new(tokens: &'tokens [Token<'src>]) -> Self {
+        Self {
+            tokens,
+            position: 0,
+        }
+    }
+    pub fn position(&self) -> usize {
+        self.position
+    }
+    pub fn current(&self) -> Option<&'tokens Token<'src>> {
+        self.tokens.get(self.position)
+    }
+    pub fn peek(&self, distance: usize) -> Option<&'tokens Token<'src>> {
+        self.tokens.get(self.position.saturating_add(distance))
+    }
+    pub fn bump(&mut self) -> Option<&'tokens Token<'src>> {
+        let t = self.current();
+        if t.is_some() {
+            self.position += 1;
+        }
+        t
+    }
+    pub fn is_eof(&self) -> bool {
+        self.current()
+            .map(|t| matches!(t.kind, TokenKind::Eof))
+            .unwrap_or(true)
+    }
+    pub fn remaining(&self) -> &'tokens [Token<'src>] {
+        self.tokens.get(self.position..).unwrap_or(&[])
+    }
+    pub fn previous(&self) -> Option<&'tokens Token<'src>> {
+        self.position
+            .checked_sub(1)
+            .and_then(|i| self.tokens.get(i))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ParseError<'a> {
-    UnexpectedEof { expected: &'static str, span: Span },
-    UnexpectedToken { expected: &'static str, found: TokenKind<'a>, span: Span },
+    UnexpectedEof {
+        expected: &'static str,
+        span: Span,
+    },
+    UnexpectedToken {
+        expected: &'static str,
+        found: TokenKind<'a>,
+        span: Span,
+    },
 }
 
 impl<'a> ParseError<'a> {
     fn unexpected(expected: &'static str, token: &Token<'a>) -> Self {
-        Self::UnexpectedToken { expected, found: token.kind, span: token.span }
+        Self::UnexpectedToken {
+            expected,
+            found: token.kind,
+            span: token.span,
+        }
     }
 }
 
@@ -42,15 +80,26 @@ impl<'a> ParseReport<'a> {
     }
 }
 
-pub struct Parser<'tokens, 'src> { cursor: TokenCursor<'tokens, 'src> }
+pub struct Parser<'tokens, 'src> {
+    cursor: TokenCursor<'tokens, 'src>,
+}
 
 impl<'tokens, 'src> Parser<'tokens, 'src> {
-    pub fn new(tokens: &'tokens [Token<'src>]) -> Self { Self { cursor: TokenCursor::new(tokens) } }
-    pub fn cursor(&self) -> TokenCursor<'tokens, 'src> { self.cursor }
+    pub fn new(tokens: &'tokens [Token<'src>]) -> Self {
+        Self {
+            cursor: TokenCursor::new(tokens),
+        }
+    }
+    pub fn cursor(&self) -> TokenCursor<'tokens, 'src> {
+        self.cursor
+    }
 
     pub fn parse_program(&mut self) -> Result<Program<'src>, ParseError<'src>> {
         let start = self.current_span().map(|s| s.start).unwrap_or(0);
-        let start_position = self.current_span().map(|s| (s.line, s.column)).unwrap_or((1, 1));
+        let start_position = self
+            .current_span()
+            .map(|s| (s.line, s.column))
+            .unwrap_or((1, 1));
         let mut declarations = Vec::new();
         while !self.cursor.is_eof() {
             declarations.push(self.parse_declaration()?);
@@ -70,7 +119,10 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
     /// as a top-level declaration. The fail-fast `parse_program` API is unchanged.
     pub fn parse_program_recovering(&mut self) -> ParseReport<'src> {
         let start = self.current_span().map(|s| s.start).unwrap_or(0);
-        let start_position = self.current_span().map(|s| (s.line, s.column)).unwrap_or((1, 1));
+        let start_position = self
+            .current_span()
+            .map(|s| (s.line, s.column))
+            .unwrap_or((1, 1));
         let mut declarations = Vec::new();
         let mut errors = Vec::new();
 
@@ -152,11 +204,24 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
     }
 
     fn parse_declaration(&mut self) -> Result<Declaration<'src>, ParseError<'src>> {
-        if self.at_word("fn") { return Ok(Declaration::Function(self.parse_function(false)?)); }
-        if self.at(TokenKind::At) && self.peek_word(1, "grad") { self.bump(); self.expect_word("grad")?; return Ok(Declaration::Function(self.parse_function(true)?)); }
-        if self.at_word("intent") { return Ok(Declaration::Intent(self.parse_intent()?)); }
-        if self.at_word("rule") { return Ok(Declaration::Rule(self.parse_rule()?)); }
-        let t = self.current().ok_or(ParseError::UnexpectedEof { expected: "declaration", span: Span::new(0,0) })?;
+        if self.at_word("fn") {
+            return Ok(Declaration::Function(self.parse_function(false)?));
+        }
+        if self.at(TokenKind::At) && self.peek_word(1, "grad") {
+            self.bump();
+            self.expect_word("grad")?;
+            return Ok(Declaration::Function(self.parse_function(true)?));
+        }
+        if self.at_word("intent") {
+            return Ok(Declaration::Intent(self.parse_intent()?));
+        }
+        if self.at_word("rule") {
+            return Ok(Declaration::Rule(self.parse_rule()?));
+        }
+        let t = self.current().ok_or(ParseError::UnexpectedEof {
+            expected: "declaration",
+            span: Span::new(0, 0),
+        })?;
         Err(ParseError::unexpected("fn, intent, rule, or @grad", t))
     }
 
@@ -167,7 +232,12 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
         self.expect(TokenKind::LParen, "(")?;
         let params = self.parse_params()?;
         self.expect(TokenKind::RParen, ")")?;
-        let return_type = if self.at(TokenKind::Arrow) { self.bump(); Some(self.parse_type()?) } else { None };
+        let return_type = if self.at(TokenKind::Arrow) {
+            self.bump();
+            Some(self.parse_type()?)
+        } else {
+            None
+        };
         let body = self.parse_block()?;
         let body_end = body.span.end;
         Ok(Function {
@@ -175,7 +245,12 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
             params,
             return_type,
             body,
-            span: Span::with_pos(start, body_end, start_token.span.line, start_token.span.column),
+            span: Span::with_pos(
+                start,
+                body_end,
+                start_token.span.line,
+                start_token.span.column,
+            ),
             grad,
         })
     }
@@ -187,7 +262,12 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
         self.expect(TokenKind::LParen, "(")?;
         let params = self.parse_params()?;
         self.expect(TokenKind::RParen, ")")?;
-        let return_type = if self.at(TokenKind::Arrow) { self.bump(); Some(self.parse_type()?) } else { None };
+        let return_type = if self.at(TokenKind::Arrow) {
+            self.bump();
+            Some(self.parse_type()?)
+        } else {
+            None
+        };
         let body = self.parse_block()?;
         let body_end = body.span.end;
         Ok(Rule {
@@ -195,7 +275,12 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
             params,
             return_type,
             body,
-            span: Span::with_pos(start, body_end, start_token.span.line, start_token.span.column),
+            span: Span::with_pos(
+                start,
+                body_end,
+                start_token.span.line,
+                start_token.span.column,
+            ),
         })
     }
 
@@ -210,7 +295,12 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
             if self.cursor.is_eof() {
                 return Err(ParseError::UnexpectedEof {
                     expected: "}",
-                    span: Span::with_pos(start, start, start_token.span.line, start_token.span.column),
+                    span: Span::with_pos(
+                        start,
+                        start,
+                        start_token.span.line,
+                        start_token.span.column,
+                    ),
                 });
             }
 
@@ -220,10 +310,12 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
                     TokenKind::Identifier(name) => name,
                     _ => return Err(ParseError::unexpected("intent member", token)),
                 },
-                None => return Err(ParseError::UnexpectedEof {
-                    expected: "intent member",
-                    span: member_start,
-                }),
+                None => {
+                    return Err(ParseError::UnexpectedEof {
+                        expected: "intent member",
+                        span: member_start,
+                    });
+                }
             };
 
             let value = match member_name {
@@ -274,7 +366,12 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
         Ok(Intent {
             name,
             members,
-            span: Span::with_pos(start, close.span.end, start_token.span.line, start_token.span.column),
+            span: Span::with_pos(
+                start,
+                close.span.end,
+                start_token.span.line,
+                start_token.span.column,
+            ),
         })
     }
 
@@ -309,9 +406,9 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
                     let token = self.expect_string_literal()?;
                     GoalMember::Description {
                         value: match token.kind {
-                        TokenKind::StringLiteral { raw } => raw,
-                        _ => unreachable!(),
-                    },
+                            TokenKind::StringLiteral { raw } => raw,
+                            _ => unreachable!(),
+                        },
                         span: Span::with_pos(
                             member_start.start,
                             token.span.end,
@@ -350,7 +447,12 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
                     );
                     GoalMember::Target { value, span }
                 }
-                _ => return Err(ParseError::unexpected("description, priority, condition, or target", member_token)),
+                _ => {
+                    return Err(ParseError::unexpected(
+                        "description, priority, condition, or target",
+                        member_token,
+                    ));
+                }
             };
 
             members.push(member);
@@ -361,7 +463,12 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
         Ok(Goal {
             name,
             members,
-            span: Span::with_pos(start, close.span.end, start_token.span.line, start_token.span.column),
+            span: Span::with_pos(
+                start,
+                close.span.end,
+                start_token.span.line,
+                start_token.span.column,
+            ),
         })
     }
 
@@ -402,7 +509,12 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
         let close = self.expect(TokenKind::RBrace, "}")?;
         Ok(Effects {
             items,
-            span: Span::with_pos(start, close.span.end, start_token.span.line, start_token.span.column),
+            span: Span::with_pos(
+                start,
+                close.span.end,
+                start_token.span.line,
+                start_token.span.column,
+            ),
         })
     }
 
@@ -435,7 +547,12 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
                 "confidence" => {
                     let value = self.parse_expression()?;
                     UncertaintyMember::Confidence {
-                        span: Span::with_pos(member_start.start, value.span().end, member_start.line, member_start.column),
+                        span: Span::with_pos(
+                            member_start.start,
+                            value.span().end,
+                            member_start.line,
+                            member_start.column,
+                        ),
                         value,
                     }
                 }
@@ -443,16 +560,26 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
                     let token = self.expect_string_literal()?;
                     UncertaintyMember::Assumption {
                         value: match token.kind {
-                        TokenKind::StringLiteral { raw } => raw,
-                        _ => unreachable!(),
-                    },
-                        span: Span::with_pos(member_start.start, token.span.end, member_start.line, member_start.column),
+                            TokenKind::StringLiteral { raw } => raw,
+                            _ => unreachable!(),
+                        },
+                        span: Span::with_pos(
+                            member_start.start,
+                            token.span.end,
+                            member_start.line,
+                            member_start.column,
+                        ),
                     }
                 }
                 "evidence" => {
                     let value = self.parse_expression()?;
                     UncertaintyMember::Evidence {
-                        span: Span::with_pos(member_start.start, value.span().end, member_start.line, member_start.column),
+                        span: Span::with_pos(
+                            member_start.start,
+                            value.span().end,
+                            member_start.line,
+                            member_start.column,
+                        ),
                         value,
                     }
                 }
@@ -460,13 +587,23 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
                     let token = self.expect_string_literal()?;
                     UncertaintyMember::Source {
                         value: match token.kind {
-                        TokenKind::StringLiteral { raw } => raw,
-                        _ => unreachable!(),
-                    },
-                        span: Span::with_pos(member_start.start, token.span.end, member_start.line, member_start.column),
+                            TokenKind::StringLiteral { raw } => raw,
+                            _ => unreachable!(),
+                        },
+                        span: Span::with_pos(
+                            member_start.start,
+                            token.span.end,
+                            member_start.line,
+                            member_start.column,
+                        ),
                     }
                 }
-                _ => return Err(ParseError::unexpected("confidence, assumption, evidence, or source", member_token)),
+                _ => {
+                    return Err(ParseError::unexpected(
+                        "confidence, assumption, evidence, or source",
+                        member_token,
+                    ));
+                }
             };
 
             members.push(member);
@@ -476,7 +613,12 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
         let close = self.expect(TokenKind::RBrace, "}")?;
         Ok(Uncertainty {
             members,
-            span: Span::with_pos(start, close.span.end, start_token.span.line, start_token.span.column),
+            span: Span::with_pos(
+                start,
+                close.span.end,
+                start_token.span.line,
+                start_token.span.column,
+            ),
         })
     }
 
@@ -509,25 +651,46 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
                 "requires" => {
                     let token = self.expect_identifier_token()?;
                     GovernanceMember::Requires {
-                        value: match token.kind { TokenKind::Identifier(value) => value, _ => unreachable!() },
-                        span: Span::with_pos(member_start.start, token.span.end, member_start.line, member_start.column),
+                        value: match token.kind {
+                            TokenKind::Identifier(value) => value,
+                            _ => unreachable!(),
+                        },
+                        span: Span::with_pos(
+                            member_start.start,
+                            token.span.end,
+                            member_start.line,
+                            member_start.column,
+                        ),
                     }
                 }
                 "approval" => {
                     let token = self.expect_identifier_token()?;
                     GovernanceMember::Approval {
-                        value: match token.kind { TokenKind::Identifier(value) => value, _ => unreachable!() },
-                        span: Span::with_pos(member_start.start, token.span.end, member_start.line, member_start.column),
+                        value: match token.kind {
+                            TokenKind::Identifier(value) => value,
+                            _ => unreachable!(),
+                        },
+                        span: Span::with_pos(
+                            member_start.start,
+                            token.span.end,
+                            member_start.line,
+                            member_start.column,
+                        ),
                     }
                 }
                 "policy" => {
                     let token = self.expect_string_literal()?;
                     GovernanceMember::Policy {
                         value: match token.kind {
-                        TokenKind::StringLiteral { raw } => raw,
-                        _ => unreachable!(),
-                    },
-                        span: Span::with_pos(member_start.start, token.span.end, member_start.line, member_start.column),
+                            TokenKind::StringLiteral { raw } => raw,
+                            _ => unreachable!(),
+                        },
+                        span: Span::with_pos(
+                            member_start.start,
+                            token.span.end,
+                            member_start.line,
+                            member_start.column,
+                        ),
                     }
                 }
                 "constraint" => {
@@ -535,10 +698,20 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
                     let value_end = value.span().end;
                     GovernanceMember::Constraint {
                         value,
-                        span: Span::with_pos(member_start.start, value_end, member_start.line, member_start.column),
+                        span: Span::with_pos(
+                            member_start.start,
+                            value_end,
+                            member_start.line,
+                            member_start.column,
+                        ),
                     }
                 }
-                _ => return Err(ParseError::unexpected("requires, approval, policy, or constraint", member_token)),
+                _ => {
+                    return Err(ParseError::unexpected(
+                        "requires, approval, policy, or constraint",
+                        member_token,
+                    ));
+                }
             };
 
             members.push(member);
@@ -548,7 +721,12 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
         let close = self.expect(TokenKind::RBrace, "}")?;
         Ok(Governance {
             members,
-            span: Span::with_pos(start, close.span.end, start_token.span.line, start_token.span.column),
+            span: Span::with_pos(
+                start,
+                close.span.end,
+                start_token.span.line,
+                start_token.span.column,
+            ),
         })
     }
 
@@ -582,15 +760,28 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
 
     fn parse_params(&mut self) -> Result<Vec<Parameter<'src>>, ParseError<'src>> {
         let mut params = Vec::new();
-        if self.at(TokenKind::RParen) { return Ok(params); }
+        if self.at(TokenKind::RParen) {
+            return Ok(params);
+        }
         loop {
             let start = self.current_span().map(|s| s.start).unwrap_or(0);
             let name = self.expect_identifier()?;
             self.expect(TokenKind::Colon, ":")?;
             let ty = self.parse_type()?;
             let end = ty.span.end;
-            params.push(Parameter { name, ty, span: Span::with_pos(start, end, 1, 1) });
-            if self.at(TokenKind::Comma) { self.bump(); if self.at(TokenKind::RParen) { break; } } else { break; }
+            params.push(Parameter {
+                name,
+                ty,
+                span: Span::with_pos(start, end, 1, 1),
+            });
+            if self.at(TokenKind::Comma) {
+                self.bump();
+                if self.at(TokenKind::RParen) {
+                    break;
+                }
+            } else {
+                break;
+            }
         }
         Ok(params)
     }
@@ -599,74 +790,150 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
         let start = self.current_span().map(|s| s.start).unwrap_or(0);
         let name = match self.current() {
             Some(token) => match token.kind {
-                TokenKind::Identifier(name) => { self.bump(); name }
-                TokenKind::IntLiteral(_) => { let lexeme = token.lexeme; self.bump(); lexeme }
-                TokenKind::FloatLiteral(_) => { let lexeme = token.lexeme; self.bump(); lexeme }
+                TokenKind::Identifier(name) => {
+                    self.bump();
+                    name
+                }
+                TokenKind::IntLiteral(_) => {
+                    let lexeme = token.lexeme;
+                    self.bump();
+                    lexeme
+                }
+                TokenKind::FloatLiteral(_) => {
+                    let lexeme = token.lexeme;
+                    self.bump();
+                    lexeme
+                }
                 _ => return Err(ParseError::unexpected("type or type argument", token)),
             },
-            None => return Err(ParseError::UnexpectedEof { expected: "type", span: Span::new(0, 0) }),
+            None => {
+                return Err(ParseError::UnexpectedEof {
+                    expected: "type",
+                    span: Span::new(0, 0),
+                });
+            }
         };
         let mut arguments = Vec::new();
         if self.at(TokenKind::LessThan) {
             self.bump();
             if !self.at(TokenKind::GreaterThan) {
-                loop { arguments.push(self.parse_type()?); if self.at(TokenKind::Comma) { self.bump(); continue; } break; }
+                loop {
+                    arguments.push(self.parse_type()?);
+                    if self.at(TokenKind::Comma) {
+                        self.bump();
+                        continue;
+                    }
+                    break;
+                }
             }
             self.expect(TokenKind::GreaterThan, ">")?;
         }
         let end = self.previous_end().unwrap_or(start);
-        Ok(TypeRef { name, arguments, span: Span::with_pos(start, end, 1, 1) })
+        Ok(TypeRef {
+            name,
+            arguments,
+            span: Span::with_pos(start, end, 1, 1),
+        })
     }
 
     fn parse_block(&mut self) -> Result<Block<'src>, ParseError<'src>> {
         let open = self.expect(TokenKind::LBrace, "{")?;
         let mut statements = Vec::new();
         while !self.at(TokenKind::RBrace) {
-            if self.cursor.is_eof() { return Err(ParseError::UnexpectedEof { expected: "}", span: open.span }); }
+            if self.cursor.is_eof() {
+                return Err(ParseError::UnexpectedEof {
+                    expected: "}",
+                    span: open.span,
+                });
+            }
             statements.push(self.parse_statement()?);
         }
         let close = self.expect(TokenKind::RBrace, "}")?;
-        Ok(Block { statements, span: Span::with_pos(open.span.start, close.span.end, open.span.line, open.span.column) })
+        Ok(Block {
+            statements,
+            span: Span::with_pos(
+                open.span.start,
+                close.span.end,
+                open.span.line,
+                open.span.column,
+            ),
+        })
     }
 
     fn parse_statement(&mut self) -> Result<Statement<'src>, ParseError<'src>> {
         if self.at_word("let") {
-            let start = self.expect_word("let")?.span.start; let name = self.expect_identifier()?;
-            let value = if self.at(TokenKind::Equal) { self.bump(); Some(self.parse_expression()?) } else { None };
+            let start = self.expect_word("let")?.span.start;
+            let name = self.expect_identifier()?;
+            let value = if self.at(TokenKind::Equal) {
+                self.bump();
+                Some(self.parse_expression()?)
+            } else {
+                None
+            };
             let semi = self.expect(TokenKind::Semicolon, ";")?;
-            return Ok(Statement::Let { name, value, span: Span::with_pos(start, semi.span.end, 1, 1) });
+            return Ok(Statement::Let {
+                name,
+                value,
+                span: Span::with_pos(start, semi.span.end, 1, 1),
+            });
         }
         if self.at_word("return") {
-            let start = self.expect_word("return")?.span.start; let value = self.parse_expression()?;
+            let start = self.expect_word("return")?.span.start;
+            let value = self.parse_expression()?;
             let semi = self.expect(TokenKind::Semicolon, ";")?;
-            return Ok(Statement::Return { value, span: Span::with_pos(start, semi.span.end, 1, 1) });
+            return Ok(Statement::Return {
+                value,
+                span: Span::with_pos(start, semi.span.end, 1, 1),
+            });
         }
         if self.at_word("backtrack") {
-            let start = self.expect_word("backtrack")?.span.start; let body = self.parse_block()?;
-            return Ok(Statement::Backtrack { span: Span::with_pos(start, body.span.end, 1, 1), body });
+            let start = self.expect_word("backtrack")?.span.start;
+            let body = self.parse_block()?;
+            return Ok(Statement::Backtrack {
+                span: Span::with_pos(start, body.span.end, 1, 1),
+                body,
+            });
         }
-        let start = self.current_span().map(|s| s.start).unwrap_or(0); let expression = self.parse_expression()?;
+        let start = self.current_span().map(|s| s.start).unwrap_or(0);
+        let expression = self.parse_expression()?;
         let semi = self.expect(TokenKind::Semicolon, ";")?;
-        Ok(Statement::Expression { expression, span: Span::with_pos(start, semi.span.end, 1, 1) })
+        Ok(Statement::Expression {
+            expression,
+            span: Span::with_pos(start, semi.span.end, 1, 1),
+        })
     }
 
-    fn parse_expression(&mut self) -> Result<Expression<'src>, ParseError<'src>> { self.parse_binary(0) }
+    fn parse_expression(&mut self) -> Result<Expression<'src>, ParseError<'src>> {
+        self.parse_binary(0)
+    }
 
     fn parse_binary(&mut self, min: u8) -> Result<Expression<'src>, ParseError<'src>> {
         let mut left = self.parse_unary()?;
         while let Some((op, precedence)) = self.binary_operator() {
-            if precedence < min { break; }
-            self.bump(); let right = self.parse_binary(precedence + 1)?;
+            if precedence < min {
+                break;
+            }
+            self.bump();
+            let right = self.parse_binary(precedence + 1)?;
             let left_span = left.span();
             let right_span = right.span();
             let span = span_from_origin(left_span, right_span.end);
-            left = Expression::Binary { left: Box::new(left), operator: op, right: Box::new(right), span };
+            left = Expression::Binary {
+                left: Box::new(left),
+                operator: op,
+                right: Box::new(right),
+                span,
+            };
         }
         Ok(left)
     }
 
     fn parse_unary(&mut self) -> Result<Expression<'src>, ParseError<'src>> {
-        let op = match self.current().map(|t| t.kind) { Some(TokenKind::Minus) => Some(UnaryOp::Negate), Some(TokenKind::Bang) => Some(UnaryOp::Not), _ => None };
+        let op = match self.current().map(|t| t.kind) {
+            Some(TokenKind::Minus) => Some(UnaryOp::Negate),
+            Some(TokenKind::Bang) => Some(UnaryOp::Not),
+            _ => None,
+        };
         if let Some(operator) = op {
             let start_span = self.current_span().unwrap();
             self.bump();
@@ -684,31 +951,89 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
     fn parse_postfix(&mut self) -> Result<Expression<'src>, ParseError<'src>> {
         let mut expression = self.parse_primary()?;
         while self.at(TokenKind::LParen) {
-            self.bump(); let mut arguments = Vec::new();
-            if !self.at(TokenKind::RParen) { loop { arguments.push(self.parse_expression()?); if self.at(TokenKind::Comma) { self.bump(); continue; } break; } }
+            self.bump();
+            let mut arguments = Vec::new();
+            if !self.at(TokenKind::RParen) {
+                loop {
+                    arguments.push(self.parse_expression()?);
+                    if self.at(TokenKind::Comma) {
+                        self.bump();
+                        continue;
+                    }
+                    break;
+                }
+            }
             let close = self.expect(TokenKind::RParen, ")")?;
             let span = span_from_origin(expression.span(), close.span.end);
-            expression = Expression::Call { callee: Box::new(expression), arguments, span };
+            expression = Expression::Call {
+                callee: Box::new(expression),
+                arguments,
+                span,
+            };
         }
         Ok(expression)
     }
 
     fn parse_primary(&mut self) -> Result<Expression<'src>, ParseError<'src>> {
-        let token = self.current().ok_or(ParseError::UnexpectedEof { expected: "expression", span: Span::new(0,0) })?;
+        let token = self.current().ok_or(ParseError::UnexpectedEof {
+            expected: "expression",
+            span: Span::new(0, 0),
+        })?;
         match token.kind {
-            TokenKind::Identifier(name) if name == "symbolic" && self.peek_kind(1) == Some(TokenKind::LParen) => {
-                let start = token.span.start; self.bump(); self.expect(TokenKind::LParen, "(")?; let id = self.expect_identifier()?; let close = self.expect(TokenKind::RParen, ")")?;
-                Ok(Expression::Symbolic { identifier: id, span: Span::with_pos(start, close.span.end, 1, 1) })
+            TokenKind::Identifier(name)
+                if name == "symbolic" && self.peek_kind(1) == Some(TokenKind::LParen) =>
+            {
+                let start = token.span.start;
+                self.bump();
+                self.expect(TokenKind::LParen, "(")?;
+                let id = self.expect_identifier()?;
+                let close = self.expect(TokenKind::RParen, ")")?;
+                Ok(Expression::Symbolic {
+                    identifier: id,
+                    span: Span::with_pos(start, close.span.end, 1, 1),
+                })
             }
-            TokenKind::Identifier(name) if name == "modify" && self.peek_kind(1) == Some(TokenKind::LParen) => {
-                let start = token.span.start; self.bump(); self.expect(TokenKind::LParen, "(")?; let target = self.expect_identifier()?; self.expect(TokenKind::Comma, ",")?; let patch = self.parse_expression()?; let close = self.expect(TokenKind::RParen, ")")?;
-                Ok(Expression::SelfModify { target, patch: Box::new(patch), span: Span::with_pos(start, close.span.end, 1, 1) })
+            TokenKind::Identifier(name)
+                if name == "modify" && self.peek_kind(1) == Some(TokenKind::LParen) =>
+            {
+                let start = token.span.start;
+                self.bump();
+                self.expect(TokenKind::LParen, "(")?;
+                let target = self.expect_identifier()?;
+                self.expect(TokenKind::Comma, ",")?;
+                let patch = self.parse_expression()?;
+                let close = self.expect(TokenKind::RParen, ")")?;
+                Ok(Expression::SelfModify {
+                    target,
+                    patch: Box::new(patch),
+                    span: Span::with_pos(start, close.span.end, 1, 1),
+                })
             }
-            TokenKind::Identifier(name) => { let span = token.span; self.bump(); Ok(Expression::Identifier(name, span)) }
-            TokenKind::IntLiteral(v) => { let span = token.span; self.bump(); Ok(Expression::Literal(Literal::Integer(v), span)) }
-            TokenKind::FloatLiteral(v) => { let span = token.span; self.bump(); Ok(Expression::Literal(Literal::Float(v), span)) }
-            TokenKind::StringLiteral { raw } => { let span = token.span; self.bump(); Ok(Expression::Literal(Literal::String(raw), span)) }
-            TokenKind::BoolLiteral(v) => { let span = token.span; self.bump(); Ok(Expression::Literal(Literal::Boolean(v), span)) }
+            TokenKind::Identifier(name) => {
+                let span = token.span;
+                self.bump();
+                Ok(Expression::Identifier(name, span))
+            }
+            TokenKind::IntLiteral(v) => {
+                let span = token.span;
+                self.bump();
+                Ok(Expression::Literal(Literal::Integer(v), span))
+            }
+            TokenKind::FloatLiteral(v) => {
+                let span = token.span;
+                self.bump();
+                Ok(Expression::Literal(Literal::Float(v), span))
+            }
+            TokenKind::StringLiteral { raw } => {
+                let span = token.span;
+                self.bump();
+                Ok(Expression::Literal(Literal::String(raw), span))
+            }
+            TokenKind::BoolLiteral(v) => {
+                let span = token.span;
+                self.bump();
+                Ok(Expression::Literal(Literal::Boolean(v), span))
+            }
             TokenKind::LBrace => Ok(Expression::Block(self.parse_block()?)),
             _ => Err(ParseError::unexpected("expression", token)),
         }
@@ -716,39 +1041,91 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
 
     fn binary_operator(&self) -> Option<(BinaryOp, u8)> {
         match self.current().map(|t| t.kind) {
-            Some(TokenKind::OrOr) => Some((BinaryOp::Or,1)), Some(TokenKind::AndAnd) => Some((BinaryOp::And,2)),
-            Some(TokenKind::EqualEqual) => Some((BinaryOp::Equal,3)), Some(TokenKind::NotEqual) => Some((BinaryOp::NotEqual,3)),
-            Some(TokenKind::LessThan) => Some((BinaryOp::Less,4)), Some(TokenKind::LessEqual) => Some((BinaryOp::LessEqual,4)),
-            Some(TokenKind::GreaterThan) => Some((BinaryOp::Greater,4)), Some(TokenKind::GreaterEqual) => Some((BinaryOp::GreaterEqual,4)),
-            Some(TokenKind::Plus) => Some((BinaryOp::Add,5)), Some(TokenKind::Minus) => Some((BinaryOp::Subtract,5)),
-            Some(TokenKind::Star) => Some((BinaryOp::Multiply,6)), Some(TokenKind::Slash) => Some((BinaryOp::Divide,6)), _ => None,
+            Some(TokenKind::OrOr) => Some((BinaryOp::Or, 1)),
+            Some(TokenKind::AndAnd) => Some((BinaryOp::And, 2)),
+            Some(TokenKind::EqualEqual) => Some((BinaryOp::Equal, 3)),
+            Some(TokenKind::NotEqual) => Some((BinaryOp::NotEqual, 3)),
+            Some(TokenKind::LessThan) => Some((BinaryOp::Less, 4)),
+            Some(TokenKind::LessEqual) => Some((BinaryOp::LessEqual, 4)),
+            Some(TokenKind::GreaterThan) => Some((BinaryOp::Greater, 4)),
+            Some(TokenKind::GreaterEqual) => Some((BinaryOp::GreaterEqual, 4)),
+            Some(TokenKind::Plus) => Some((BinaryOp::Add, 5)),
+            Some(TokenKind::Minus) => Some((BinaryOp::Subtract, 5)),
+            Some(TokenKind::Star) => Some((BinaryOp::Multiply, 6)),
+            Some(TokenKind::Slash) => Some((BinaryOp::Divide, 6)),
+            _ => None,
         }
     }
 
     fn expect_identifier(&mut self) -> Result<&'src str, ParseError<'src>> {
-        let t = self.current().ok_or(ParseError::UnexpectedEof { expected: "identifier", span: Span::new(0,0) })?;
-        match t.kind { TokenKind::Identifier(name) => { self.bump(); Ok(name) }, _ => Err(ParseError::unexpected("identifier", t)) }
+        let t = self.current().ok_or(ParseError::UnexpectedEof {
+            expected: "identifier",
+            span: Span::new(0, 0),
+        })?;
+        match t.kind {
+            TokenKind::Identifier(name) => {
+                self.bump();
+                Ok(name)
+            }
+            _ => Err(ParseError::unexpected("identifier", t)),
+        }
     }
-    fn expect_word(&mut self, word: &'static str) -> Result<&'tokens Token<'src>, ParseError<'src>> {
-        let t = self.current().ok_or(ParseError::UnexpectedEof { expected: word, span: Span::new(0,0) })?;
-        if matches!(t.kind, TokenKind::Identifier(v) if v == word) { return Ok(self.bump().unwrap()); }
+    fn expect_word(
+        &mut self,
+        word: &'static str,
+    ) -> Result<&'tokens Token<'src>, ParseError<'src>> {
+        let t = self.current().ok_or(ParseError::UnexpectedEof {
+            expected: word,
+            span: Span::new(0, 0),
+        })?;
+        if matches!(t.kind, TokenKind::Identifier(v) if v == word) {
+            return Ok(self.bump().unwrap());
+        }
         Err(ParseError::unexpected(word, t))
     }
-    fn expect(&mut self, kind: TokenKind<'src>, expected: &'static str) -> Result<&'tokens Token<'src>, ParseError<'src>> {
-        let t = self.current().ok_or(ParseError::UnexpectedEof { expected, span: Span::new(0,0) })?;
-        if t.kind == kind { return Ok(self.bump().unwrap()); } Err(ParseError::unexpected(expected, t))
+    fn expect(
+        &mut self,
+        kind: TokenKind<'src>,
+        expected: &'static str,
+    ) -> Result<&'tokens Token<'src>, ParseError<'src>> {
+        let t = self.current().ok_or(ParseError::UnexpectedEof {
+            expected,
+            span: Span::new(0, 0),
+        })?;
+        if t.kind == kind {
+            return Ok(self.bump().unwrap());
+        }
+        Err(ParseError::unexpected(expected, t))
     }
-    fn at(&self, kind: TokenKind<'src>) -> bool { self.current().is_some_and(|t| t.kind == kind) }
-    fn at_word(&self, word: &str) -> bool { self.current().is_some_and(|t| matches!(t.kind, TokenKind::Identifier(v) if v == word)) }
-    fn peek_word(&self, n: usize, word: &str) -> bool { self.cursor.peek(n).is_some_and(|t| matches!(t.kind, TokenKind::Identifier(v) if v == word)) }
-    fn peek_kind(&self, n: usize) -> Option<TokenKind<'src>> { self.cursor.peek(n).map(|t| t.kind) }
-    fn current_span(&self) -> Option<Span> { self.current().map(|t| t.span) }
-    fn previous_end(&self) -> Option<usize> { self.cursor.previous().map(|t| t.span.end) }
-    fn bump(&mut self) -> Option<&'tokens Token<'src>> { self.cursor.bump() }
+    fn at(&self, kind: TokenKind<'src>) -> bool {
+        self.current().is_some_and(|t| t.kind == kind)
+    }
+    fn at_word(&self, word: &str) -> bool {
+        self.current()
+            .is_some_and(|t| matches!(t.kind, TokenKind::Identifier(v) if v == word))
+    }
+    fn peek_word(&self, n: usize, word: &str) -> bool {
+        self.cursor
+            .peek(n)
+            .is_some_and(|t| matches!(t.kind, TokenKind::Identifier(v) if v == word))
+    }
+    fn peek_kind(&self, n: usize) -> Option<TokenKind<'src>> {
+        self.cursor.peek(n).map(|t| t.kind)
+    }
+    fn current_span(&self) -> Option<Span> {
+        self.current().map(|t| t.span)
+    }
+    fn previous_end(&self) -> Option<usize> {
+        self.cursor.previous().map(|t| t.span.end)
+    }
+    fn bump(&mut self) -> Option<&'tokens Token<'src>> {
+        self.cursor.bump()
+    }
 
-    fn current(&self) -> Option<&'tokens Token<'src>> { self.cursor.current() }
+    fn current(&self) -> Option<&'tokens Token<'src>> {
+        self.cursor.current()
+    }
 }
-
 
 /// Build a composite expression span from its originating token/expression.
 ///
@@ -759,11 +1136,19 @@ fn span_from_origin(origin: Span, end: usize) -> Span {
     Span::with_pos(origin.start, end, origin.line, origin.column)
 }
 
-trait ExpressionSpan { fn span(&self) -> Span; }
+trait ExpressionSpan {
+    fn span(&self) -> Span;
+}
 impl ExpressionSpan for Expression<'_> {
     fn span(&self) -> Span {
         match self {
-            Expression::Identifier(_, s) | Expression::Literal(_, s) | Expression::Symbolic { span: s, .. } | Expression::SelfModify { span: s, .. } | Expression::Unary { span: s, .. } | Expression::Binary { span: s, .. } | Expression::Call { span: s, .. } => *s,
+            Expression::Identifier(_, s)
+            | Expression::Literal(_, s)
+            | Expression::Symbolic { span: s, .. }
+            | Expression::SelfModify { span: s, .. }
+            | Expression::Unary { span: s, .. }
+            | Expression::Binary { span: s, .. }
+            | Expression::Call { span: s, .. } => *s,
             Expression::Block(b) => b.span,
         }
     }

@@ -143,7 +143,10 @@ pub enum CapabilityRuntimeError {
     DuplicateReturnSequence(u64),
     NonMonotonicReturnSequence,
     ChildReturnedAfterParent,
-    StaleTerminationPlan { expected_version: u64, actual_version: u64 },
+    StaleTerminationPlan {
+        expected_version: u64,
+        actual_version: u64,
+    },
     InvalidTerminationTransfer(TransferId),
     InvalidTerminationAncestry(TransferId),
     ReturnSequenceOverflow,
@@ -314,10 +317,14 @@ impl CapabilityLedger {
         self.validate_structure()?;
 
         let Some((source_owner, source_state)) = resolve_invocation(source_invocation) else {
-            return Err(CapabilityRuntimeError::InvalidInvocationState(source_invocation));
+            return Err(CapabilityRuntimeError::InvalidInvocationState(
+                source_invocation,
+            ));
         };
         if source_state != InvocationState::Executing {
-            return Err(CapabilityRuntimeError::InvalidInvocationState(source_invocation));
+            return Err(CapabilityRuntimeError::InvalidInvocationState(
+                source_invocation,
+            ));
         }
 
         let mut seen = BTreeSet::new();
@@ -326,13 +333,14 @@ impl CapabilityLedger {
 
         for request in requests {
             if !seen.insert(request.capability) {
-                return Err(CapabilityRuntimeError::DuplicateCapability(request.capability));
+                return Err(CapabilityRuntimeError::DuplicateCapability(
+                    request.capability,
+                ));
             }
 
-            let instance = self
-                .instances
-                .get(&request.capability)
-                .ok_or(CapabilityRuntimeError::UnknownCapability(request.capability))?;
+            let instance = self.instances.get(&request.capability).ok_or(
+                CapabilityRuntimeError::UnknownCapability(request.capability),
+            )?;
 
             if instance.owner != source_owner {
                 return Err(CapabilityRuntimeError::CapabilityNotOwned {
@@ -367,8 +375,8 @@ impl CapabilityLedger {
                 ));
             }
 
-            let transfer_sequence = next_transfer_id
-                .ok_or(CapabilityRuntimeError::TransferIdExhausted)?;
+            let transfer_sequence =
+                next_transfer_id.ok_or(CapabilityRuntimeError::TransferIdExhausted)?;
             next_transfer_id = transfer_sequence.checked_add(1);
 
             let parent_transfer = match instance.state {
@@ -389,7 +397,7 @@ impl CapabilityLedger {
                 CapabilityInstanceState::Consumed => {
                     return Err(CapabilityRuntimeError::CapabilityNotAvailable(
                         request.capability,
-                    ))
+                    ));
                 }
             };
 
@@ -478,7 +486,7 @@ impl CapabilityLedger {
             CapabilityInstanceState::Available => None,
             CapabilityInstanceState::InTransit { transfer } => Some(transfer),
             CapabilityInstanceState::Consumed => {
-                return Err(CapabilityRuntimeError::CapabilityNotAvailable(capability))
+                return Err(CapabilityRuntimeError::CapabilityNotAvailable(capability));
             }
         };
 
@@ -572,9 +580,13 @@ impl CapabilityLedger {
             return Err(CapabilityRuntimeError::InvalidInvocationState(invocation));
         }
 
-        let snapshots = self.transfers.values()
-            .filter(|record| record.destination_invocation == invocation
-                && record.state == CapabilityTransferState::Active)
+        let snapshots = self
+            .transfers
+            .values()
+            .filter(|record| {
+                record.destination_invocation == invocation
+                    && record.state == CapabilityTransferState::Active
+            })
             .copied()
             .collect::<Vec<_>>();
         let transfers = snapshots.iter().map(|record| record.id).collect();
@@ -602,21 +614,27 @@ impl CapabilityLedger {
         }
 
         let next_version = self.next_version()?;
-        let expected: Vec<_> = self.transfers.values()
-            .filter(|record| record.destination_invocation == plan.invocation
-                && record.state == CapabilityTransferState::Active)
+        let expected: Vec<_> = self
+            .transfers
+            .values()
+            .filter(|record| {
+                record.destination_invocation == plan.invocation
+                    && record.state == CapabilityTransferState::Active
+            })
             .map(|record| record.id)
             .collect();
         if expected != plan.transfers {
             return Err(CapabilityRuntimeError::InvalidTerminationTransfer(
-                plan.transfers.first().copied().unwrap_or(TransferId(0))
+                plan.transfers.first().copied().unwrap_or(TransferId(0)),
             ));
         }
 
         if plan.transfers.len() != plan.snapshots.len()
-            || plan.transfers.iter().zip(&plan.snapshots).any(|(id, snapshot)| {
-                *id != snapshot.id
-            })
+            || plan
+                .transfers
+                .iter()
+                .zip(&plan.snapshots)
+                .any(|(id, snapshot)| *id != snapshot.id)
         {
             return Err(CapabilityRuntimeError::InvalidTerminationTransfer(
                 plan.transfers.first().copied().unwrap_or(TransferId(0)),
@@ -625,46 +643,71 @@ impl CapabilityLedger {
 
         let mut staged = Vec::with_capacity(plan.transfers.len());
         for (transfer_id, snapshot) in plan.transfers.iter().zip(&plan.snapshots) {
-            let record = self.transfers.get(transfer_id)
-                .ok_or(CapabilityRuntimeError::InvalidTerminationTransfer(*transfer_id))?;
+            let record = self.transfers.get(transfer_id).ok_or(
+                CapabilityRuntimeError::InvalidTerminationTransfer(*transfer_id),
+            )?;
             if record != snapshot {
-                return Err(CapabilityRuntimeError::InvalidTerminationTransfer(*transfer_id));
+                return Err(CapabilityRuntimeError::InvalidTerminationTransfer(
+                    *transfer_id,
+                ));
             }
             if record.state != CapabilityTransferState::Active
                 || record.destination_invocation != plan.invocation
                 || record.returned_at.is_some()
             {
-                return Err(CapabilityRuntimeError::InvalidTerminationTransfer(*transfer_id));
+                return Err(CapabilityRuntimeError::InvalidTerminationTransfer(
+                    *transfer_id,
+                ));
             }
-            let instance = self.instances.get(&record.capability)
+            let instance = self
+                .instances
+                .get(&record.capability)
                 .ok_or(CapabilityRuntimeError::RegistryInvariantViolation)?;
-            if instance.state != (CapabilityInstanceState::InTransit { transfer: *transfer_id }) {
+            if instance.state
+                != (CapabilityInstanceState::InTransit {
+                    transfer: *transfer_id,
+                })
+            {
                 return Err(CapabilityRuntimeError::RegistryInvariantViolation);
             }
             if let Some(parent_id) = record.parent_transfer {
-                let parent = self.transfers.get(&parent_id)
-                    .ok_or(CapabilityRuntimeError::InvalidTerminationAncestry(*transfer_id))?;
+                let parent = self.transfers.get(&parent_id).ok_or(
+                    CapabilityRuntimeError::InvalidTerminationAncestry(*transfer_id),
+                )?;
                 if parent_id >= *transfer_id
                     || parent.state != CapabilityTransferState::Active
                     || parent.capability != record.capability
                     || parent.destination_invocation != record.source_invocation
                     || parent.destination_owner != record.source_owner
                 {
-                    return Err(CapabilityRuntimeError::InvalidTerminationAncestry(*transfer_id));
+                    return Err(CapabilityRuntimeError::InvalidTerminationAncestry(
+                        *transfer_id,
+                    ));
                 }
             }
-            staged.push((*transfer_id, record.capability, record.source_owner, record.parent_transfer));
+            staged.push((
+                *transfer_id,
+                record.capability,
+                record.source_owner,
+                record.parent_transfer,
+            ));
         }
 
         // No fallible operation remains after this point.
         for (transfer_id, capability, source_owner, parent_transfer) in staged {
-            let instance = self.instances.get_mut(&capability).expect("preflighted instance");
+            let instance = self
+                .instances
+                .get_mut(&capability)
+                .expect("preflighted instance");
             instance.owner = source_owner;
             instance.state = match parent_transfer {
                 Some(parent) => CapabilityInstanceState::InTransit { transfer: parent },
                 None => CapabilityInstanceState::Available,
             };
-            let record = self.transfers.get_mut(&transfer_id).expect("preflighted transfer");
+            let record = self
+                .transfers
+                .get_mut(&transfer_id)
+                .expect("preflighted transfer");
             record.state = CapabilityTransferState::Abandoned;
             record.returned_at = None;
         }
@@ -697,10 +740,13 @@ impl CapabilityLedger {
             });
         }
 
-        let state = resolve_invocation(plan.invocation)
-            .ok_or(CapabilityRuntimeError::InvalidInvocationState(plan.invocation))?;
+        let state = resolve_invocation(plan.invocation).ok_or(
+            CapabilityRuntimeError::InvalidInvocationState(plan.invocation),
+        )?;
         if state != InvocationState::Executing {
-            return Err(CapabilityRuntimeError::InvalidInvocationState(plan.invocation));
+            return Err(CapabilityRuntimeError::InvalidInvocationState(
+                plan.invocation,
+            ));
         }
 
         let next_version = self.next_version()?;
@@ -708,9 +754,11 @@ impl CapabilityLedger {
         let mut staged_returns = Vec::new();
 
         if plan.transfers.len() != plan.snapshots.len()
-            || plan.transfers.iter().zip(&plan.snapshots).any(|(id, snapshot)| {
-                *id != snapshot.id
-            })
+            || plan
+                .transfers
+                .iter()
+                .zip(&plan.snapshots)
+                .any(|(id, snapshot)| *id != snapshot.id)
         {
             return Err(CapabilityRuntimeError::InvalidTerminationTransfer(
                 plan.transfers.first().copied().unwrap_or(TransferId(0)),
@@ -718,17 +766,20 @@ impl CapabilityLedger {
         }
 
         for (transfer_id, snapshot) in plan.transfers.iter().zip(&plan.snapshots) {
-            let record = self
-                .transfers
-                .get(transfer_id)
-                .ok_or(CapabilityRuntimeError::InvalidTerminationTransfer(*transfer_id))?;
+            let record = self.transfers.get(transfer_id).ok_or(
+                CapabilityRuntimeError::InvalidTerminationTransfer(*transfer_id),
+            )?;
             if record != snapshot {
-                return Err(CapabilityRuntimeError::InvalidTerminationTransfer(*transfer_id));
+                return Err(CapabilityRuntimeError::InvalidTerminationTransfer(
+                    *transfer_id,
+                ));
             }
             if record.state != CapabilityTransferState::Active
                 || record.destination_invocation != plan.invocation
             {
-                return Err(CapabilityRuntimeError::InvalidTerminationTransfer(*transfer_id));
+                return Err(CapabilityRuntimeError::InvalidTerminationTransfer(
+                    *transfer_id,
+                ));
             }
 
             let instance = self
@@ -739,12 +790,9 @@ impl CapabilityLedger {
             match instance.state {
                 CapabilityInstanceState::InTransit { transfer } if transfer == *transfer_id => {
                     if let Some(parent_transfer) = record.parent_transfer {
-                        let parent = self
-                            .transfers
-                            .get(&parent_transfer)
-                            .ok_or(CapabilityRuntimeError::InvalidTerminationAncestry(
-                                *transfer_id,
-                            ))?;
+                        let parent = self.transfers.get(&parent_transfer).ok_or(
+                            CapabilityRuntimeError::InvalidTerminationAncestry(*transfer_id),
+                        )?;
                         if parent.state != CapabilityTransferState::Active
                             || parent.destination_invocation != record.source_invocation
                             || parent.capability != record.capability
@@ -810,7 +858,10 @@ impl CapabilityLedger {
                 .get_mut(&record.capability)
                 .expect("preflighted capability instance");
 
-            if let Some(staged) = staged_returns.iter().find(|item| item.transfer == *transfer_id) {
+            if let Some(staged) = staged_returns
+                .iter()
+                .find(|item| item.transfer == *transfer_id)
+            {
                 if let Some(parent_transfer) = record.parent_transfer {
                     instance.owner = record.source_owner;
                     instance.state = CapabilityInstanceState::InTransit {
@@ -921,9 +972,8 @@ impl CapabilityLedger {
                     if !seen_return_sequences.insert(sequence) {
                         return Err(CapabilityRuntimeError::DuplicateReturnSequence(sequence));
                     }
-                    max_return_sequence = Some(
-                        max_return_sequence.map_or(sequence, |max| max.max(sequence)),
-                    );
+                    max_return_sequence =
+                        Some(max_return_sequence.map_or(sequence, |max| max.max(sequence)));
 
                     match transfer.parent_transfer {
                         None => {
@@ -946,7 +996,9 @@ impl CapabilityLedger {
                                         })
                                         || instance.owner != parent.destination_owner
                                     {
-                                        return Err(CapabilityRuntimeError::RegistryInvariantViolation);
+                                        return Err(
+                                            CapabilityRuntimeError::RegistryInvariantViolation,
+                                        );
                                     }
                                 }
                                 CapabilityTransferState::Returned => {
@@ -954,7 +1006,9 @@ impl CapabilityLedger {
                                         CapabilityRuntimeError::RegistryInvariantViolation,
                                     )?;
                                     if sequence >= parent_sequence {
-                                        return Err(CapabilityRuntimeError::ChildReturnedAfterParent);
+                                        return Err(
+                                            CapabilityRuntimeError::ChildReturnedAfterParent,
+                                        );
                                     }
                                     // Once the parent transfer has also returned,
                                     // ownership has propagated all the way to the
@@ -962,7 +1016,9 @@ impl CapabilityLedger {
                                     if instance.state != CapabilityInstanceState::Available
                                         || instance.owner != parent.source_owner
                                     {
-                                        return Err(CapabilityRuntimeError::RegistryInvariantViolation);
+                                        return Err(
+                                            CapabilityRuntimeError::RegistryInvariantViolation,
+                                        );
                                     }
                                 }
                                 CapabilityTransferState::Abandoned => {
@@ -970,13 +1026,15 @@ impl CapabilityLedger {
                                         || instance.state != CapabilityInstanceState::Available
                                         || instance.owner != parent.source_owner
                                     {
-                                        return Err(CapabilityRuntimeError::RegistryInvariantViolation);
+                                        return Err(
+                                            CapabilityRuntimeError::RegistryInvariantViolation,
+                                        );
                                     }
                                 }
                                 CapabilityTransferState::Consumed => {
-                                    return Err(CapabilityRuntimeError::InvalidTerminationAncestry(
-                                        *id,
-                                    ));
+                                    return Err(
+                                        CapabilityRuntimeError::InvalidTerminationAncestry(*id),
+                                    );
                                 }
                             }
                         }
@@ -995,25 +1053,37 @@ impl CapabilityLedger {
                             }
                         }
                         Some(parent_id) => {
-                            let parent = self.transfers.get(&parent_id)
+                            let parent = self
+                                .transfers
+                                .get(&parent_id)
                                 .ok_or(CapabilityRuntimeError::InvalidTerminationAncestry(*id))?;
                             match parent.state {
                                 CapabilityTransferState::Active => {
-                                    if instance.state != (CapabilityInstanceState::InTransit { transfer: parent_id })
+                                    if instance.state
+                                        != (CapabilityInstanceState::InTransit {
+                                            transfer: parent_id,
+                                        })
                                         || instance.owner != parent.destination_owner
                                     {
-                                        return Err(CapabilityRuntimeError::RegistryInvariantViolation);
+                                        return Err(
+                                            CapabilityRuntimeError::RegistryInvariantViolation,
+                                        );
                                     }
                                 }
-                                CapabilityTransferState::Returned | CapabilityTransferState::Abandoned => {
+                                CapabilityTransferState::Returned
+                                | CapabilityTransferState::Abandoned => {
                                     if instance.state != CapabilityInstanceState::Available
                                         || instance.owner != parent.source_owner
                                     {
-                                        return Err(CapabilityRuntimeError::RegistryInvariantViolation);
+                                        return Err(
+                                            CapabilityRuntimeError::RegistryInvariantViolation,
+                                        );
                                     }
                                 }
                                 CapabilityTransferState::Consumed => {
-                                    return Err(CapabilityRuntimeError::InvalidTerminationAncestry(*id));
+                                    return Err(
+                                        CapabilityRuntimeError::InvalidTerminationAncestry(*id),
+                                    );
                                 }
                             }
                         }
@@ -1076,7 +1146,14 @@ impl CapabilityLedger {
 
 #[cfg(test)]
 mod tests {
-    fn ids_three() -> (InvocationId, InvocationId, InvocationId, CapabilityOwnerId, CapabilityOwnerId, CapabilityOwnerId) {
+    fn ids_three() -> (
+        InvocationId,
+        InvocationId,
+        InvocationId,
+        CapabilityOwnerId,
+        CapabilityOwnerId,
+        CapabilityOwnerId,
+    ) {
         (
             InvocationId::new_for_test(1),
             InvocationId::new_for_test(2),
@@ -1089,7 +1166,12 @@ mod tests {
 
     use super::*;
 
-    fn ids() -> (InvocationId, InvocationId, CapabilityOwnerId, CapabilityOwnerId) {
+    fn ids() -> (
+        InvocationId,
+        InvocationId,
+        CapabilityOwnerId,
+        CapabilityOwnerId,
+    ) {
         let root = InvocationId::new_for_test(1);
         let child = InvocationId::new_for_test(2);
         let root_owner = CapabilityOwnerId::new_for_test(1);
@@ -1102,15 +1184,17 @@ mod tests {
         let mut ledger = CapabilityLedger::new();
         let (root, child, root_owner, child_owner) = ids();
         let capability = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
-        let transfer = ledger.transfer_batch(
-            root,
-            &[CapabilityTransferRequest::new(capability, child)],
-            |id| match id {
-                id if id == root => Some((root_owner, InvocationState::Executing)),
-                id if id == child => Some((child_owner, InvocationState::Executing)),
-                _ => None,
-            },
-        ).unwrap()[0];
+        let transfer = ledger
+            .transfer_batch(
+                root,
+                &[CapabilityTransferRequest::new(capability, child)],
+                |id| match id {
+                    id if id == root => Some((root_owner, InvocationState::Executing)),
+                    id if id == child => Some((child_owner, InvocationState::Executing)),
+                    _ => None,
+                },
+            )
+            .unwrap()[0];
         let record = ledger.transfers.get_mut(&transfer).unwrap();
         record.state = CapabilityTransferState::Returned;
         record.returned_at = Some(0);
@@ -1128,15 +1212,17 @@ mod tests {
         let mut ledger = CapabilityLedger::new();
         let (root, child, root_owner, child_owner) = ids();
         let capability = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
-        let transfer = ledger.transfer_batch(
-            root,
-            &[CapabilityTransferRequest::new(capability, child)],
-            |id| match id {
-                id if id == root => Some((root_owner, InvocationState::Executing)),
-                id if id == child => Some((child_owner, InvocationState::Executing)),
-                _ => None,
-            },
-        ).unwrap()[0];
+        let transfer = ledger
+            .transfer_batch(
+                root,
+                &[CapabilityTransferRequest::new(capability, child)],
+                |id| match id {
+                    id if id == root => Some((root_owner, InvocationState::Executing)),
+                    id if id == child => Some((child_owner, InvocationState::Executing)),
+                    _ => None,
+                },
+            )
+            .unwrap()[0];
         let record = ledger.transfers.get_mut(&transfer).unwrap();
         record.state = CapabilityTransferState::Returned;
         record.returned_at = Some(2);
@@ -1156,18 +1242,20 @@ mod tests {
         let (root, child, root_owner, child_owner) = ids();
         let first = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
         let second = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
-        let transfers = ledger.transfer_batch(
-            root,
-            &[
-                CapabilityTransferRequest::new(first, child),
-                CapabilityTransferRequest::new(second, child),
-            ],
-            |id| match id {
-                id if id == root => Some((root_owner, InvocationState::Executing)),
-                id if id == child => Some((child_owner, InvocationState::Executing)),
-                _ => None,
-            },
-        ).unwrap();
+        let transfers = ledger
+            .transfer_batch(
+                root,
+                &[
+                    CapabilityTransferRequest::new(first, child),
+                    CapabilityTransferRequest::new(second, child),
+                ],
+                |id| match id {
+                    id if id == root => Some((root_owner, InvocationState::Executing)),
+                    id if id == child => Some((child_owner, InvocationState::Executing)),
+                    _ => None,
+                },
+            )
+            .unwrap();
         for transfer in &transfers {
             let record = ledger.transfers.get_mut(transfer).unwrap();
             record.state = CapabilityTransferState::Returned;
@@ -1225,13 +1313,19 @@ mod tests {
 
         // Keep the replacement record otherwise plausible, but sever its
         // authenticated ancestry without changing the ledger version.
-        ledger.transfers.get_mut(&child_transfer).unwrap().parent_transfer = None;
+        ledger
+            .transfers
+            .get_mut(&child_transfer)
+            .unwrap()
+            .parent_transfer = None;
 
         assert_eq!(
             ledger.commit_termination(&plan, |id| {
                 (id == grandchild).then_some(InvocationState::Executing)
             }),
-            Err(CapabilityRuntimeError::InvalidTerminationTransfer(child_transfer))
+            Err(CapabilityRuntimeError::InvalidTerminationTransfer(
+                child_transfer
+            ))
         );
         assert_eq!(ledger.version(), version);
         assert_eq!(
@@ -1335,7 +1429,10 @@ mod tests {
             Err(CapabilityRuntimeError::InvalidTerminationTransfer(transfer))
         );
         assert_eq!(ledger.version(), version);
-        assert_eq!(ledger.transfer(transfer).unwrap().state(), CapabilityTransferState::Active);
+        assert_eq!(
+            ledger.transfer(transfer).unwrap().state(),
+            CapabilityTransferState::Active
+        );
         assert_eq!(
             ledger.transfer(transfer).unwrap().source_owner(),
             child_owner
@@ -1351,20 +1448,24 @@ mod tests {
         let mut ledger = CapabilityLedger::new();
         let (root, child, root_owner, child_owner) = ids();
         let capability = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
-        let parent = ledger.transfer_batch(
-            root,
-            &[CapabilityTransferRequest::new(capability, child)],
-            |id| match id {
-                id if id == root => Some((root_owner, InvocationState::Executing)),
-                id if id == child => Some((child_owner, InvocationState::Executing)),
-                _ => None,
-            },
-        ).unwrap()[0];
+        let parent = ledger
+            .transfer_batch(
+                root,
+                &[CapabilityTransferRequest::new(capability, child)],
+                |id| match id {
+                    id if id == root => Some((root_owner, InvocationState::Executing)),
+                    id if id == child => Some((child_owner, InvocationState::Executing)),
+                    _ => None,
+                },
+            )
+            .unwrap()[0];
 
-        let plan = ledger.plan_termination(child, |id| match id {
-            id if id == root || id == child => Some(InvocationState::Executing),
-            _ => None,
-        }).unwrap();
+        let plan = ledger
+            .plan_termination(child, |id| match id {
+                id if id == root || id == child => Some(InvocationState::Executing),
+                _ => None,
+            })
+            .unwrap();
 
         let forged_parent = TransferId(parent.0 + 1);
         ledger.transfers.get_mut(&parent).unwrap().parent_transfer = Some(forged_parent);
@@ -1382,7 +1483,10 @@ mod tests {
             ledger.instance(capability).unwrap().state(),
             CapabilityInstanceState::InTransit { transfer: parent }
         );
-        assert_eq!(ledger.transfer(parent).unwrap().state(), CapabilityTransferState::Active);
+        assert_eq!(
+            ledger.transfer(parent).unwrap().state(),
+            CapabilityTransferState::Active
+        );
     }
 
     #[test]
@@ -1390,23 +1494,30 @@ mod tests {
         let mut ledger = CapabilityLedger::new();
         let (root, child, root_owner, child_owner) = ids();
         let capability = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
-        let transfer = ledger.transfer_batch(
-            root,
-            &[CapabilityTransferRequest::new(capability, child)],
-            |id| match id {
-                id if id == root => Some((root_owner, InvocationState::Executing)),
-                id if id == child => Some((child_owner, InvocationState::Executing)),
+        let transfer = ledger
+            .transfer_batch(
+                root,
+                &[CapabilityTransferRequest::new(capability, child)],
+                |id| match id {
+                    id if id == root => Some((root_owner, InvocationState::Executing)),
+                    id if id == child => Some((child_owner, InvocationState::Executing)),
+                    _ => None,
+                },
+            )
+            .unwrap()[0];
+
+        let plan = ledger
+            .plan_abandonment(child, |id| match id {
+                id if id == root || id == child => Some(InvocationState::Executing),
                 _ => None,
-            },
-        ).unwrap()[0];
+            })
+            .unwrap();
 
-        let plan = ledger.plan_abandonment(child, |id| match id {
-            id if id == root || id == child => Some(InvocationState::Executing),
-            _ => None,
-        }).unwrap();
-
-        ledger.transfers.get_mut(&transfer).unwrap().destination_invocation =
-            InvocationId::new_for_test(99);
+        ledger
+            .transfers
+            .get_mut(&transfer)
+            .unwrap()
+            .destination_invocation = InvocationId::new_for_test(99);
         let version = ledger.version;
 
         assert_eq!(
@@ -1414,7 +1525,10 @@ mod tests {
             Err(CapabilityRuntimeError::InvalidTerminationAncestry(transfer))
         );
         assert_eq!(ledger.version, version);
-        assert_eq!(ledger.transfer(transfer).unwrap().state(), CapabilityTransferState::Active);
+        assert_eq!(
+            ledger.transfer(transfer).unwrap().state(),
+            CapabilityTransferState::Active
+        );
         assert_eq!(
             ledger.instance(capability).unwrap().state(),
             CapabilityInstanceState::InTransit { transfer }
@@ -1427,20 +1541,24 @@ mod tests {
         let (root, child, root_owner, child_owner) = ids();
         let first = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
         let second = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
-        let transfer = ledger.transfer_batch(
-            root,
-            &[CapabilityTransferRequest::new(first, child)],
-            |id| match id {
-                id if id == root => Some((root_owner, InvocationState::Executing)),
-                id if id == child => Some((child_owner, InvocationState::Executing)),
-                _ => None,
-            },
-        ).unwrap()[0];
+        let transfer = ledger
+            .transfer_batch(
+                root,
+                &[CapabilityTransferRequest::new(first, child)],
+                |id| match id {
+                    id if id == root => Some((root_owner, InvocationState::Executing)),
+                    id if id == child => Some((child_owner, InvocationState::Executing)),
+                    _ => None,
+                },
+            )
+            .unwrap()[0];
 
-        let plan = ledger.plan_termination(child, |id| match id {
-            id if id == root || id == child => Some(InvocationState::Executing),
-            _ => None,
-        }).unwrap();
+        let plan = ledger
+            .plan_termination(child, |id| match id {
+                id if id == root || id == child => Some(InvocationState::Executing),
+                _ => None,
+            })
+            .unwrap();
 
         ledger.transfers.get_mut(&transfer).unwrap().capability = second;
         let version = ledger.version;
@@ -1458,7 +1576,10 @@ mod tests {
             ledger.instance(first).unwrap().state(),
             CapabilityInstanceState::InTransit { transfer }
         );
-        assert_eq!(ledger.instance(second).unwrap().state(), CapabilityInstanceState::Available);
+        assert_eq!(
+            ledger.instance(second).unwrap().state(),
+            CapabilityInstanceState::Available
+        );
     }
 
     #[test]
@@ -1466,20 +1587,24 @@ mod tests {
         let mut ledger = CapabilityLedger::new();
         let (root, child, root_owner, child_owner) = ids();
         let capability = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
-        let transfer = ledger.transfer_batch(
-            root,
-            &[CapabilityTransferRequest::new(capability, child)],
-            |id| match id {
-                id if id == root => Some((root_owner, InvocationState::Executing)),
-                id if id == child => Some((child_owner, InvocationState::Executing)),
-                _ => None,
-            },
-        ).unwrap()[0];
+        let transfer = ledger
+            .transfer_batch(
+                root,
+                &[CapabilityTransferRequest::new(capability, child)],
+                |id| match id {
+                    id if id == root => Some((root_owner, InvocationState::Executing)),
+                    id if id == child => Some((child_owner, InvocationState::Executing)),
+                    _ => None,
+                },
+            )
+            .unwrap()[0];
 
-        let plan = ledger.plan_abandonment(child, |id| match id {
-            id if id == root || id == child => Some(InvocationState::Executing),
-            _ => None,
-        }).unwrap();
+        let plan = ledger
+            .plan_abandonment(child, |id| match id {
+                id if id == root || id == child => Some(InvocationState::Executing),
+                _ => None,
+            })
+            .unwrap();
 
         ledger.transfers.get_mut(&transfer).unwrap().source_owner =
             CapabilityOwnerId::new_for_test(99);
@@ -1490,7 +1615,10 @@ mod tests {
             Err(CapabilityRuntimeError::InvalidTerminationAncestry(transfer))
         );
         assert_eq!(ledger.version, version);
-        assert_eq!(ledger.transfer(transfer).unwrap().state(), CapabilityTransferState::Active);
+        assert_eq!(
+            ledger.transfer(transfer).unwrap().state(),
+            CapabilityTransferState::Active
+        );
         assert_eq!(
             ledger.instance(capability).unwrap().state(),
             CapabilityInstanceState::InTransit { transfer }
@@ -1528,7 +1656,10 @@ mod tests {
             Err(CapabilityRuntimeError::InvalidTerminationTransfer(transfer))
         );
         assert_eq!(ledger.version(), version);
-        assert_eq!(ledger.transfer(transfer).unwrap().state(), CapabilityTransferState::Active);
+        assert_eq!(
+            ledger.transfer(transfer).unwrap().state(),
+            CapabilityTransferState::Active
+        );
         assert_eq!(
             ledger.transfer(transfer).unwrap().source_owner(),
             child_owner
@@ -1665,30 +1796,46 @@ mod tests {
             )
             .unwrap()[0];
 
-        assert_eq!(ledger.transfer(child_transfer).unwrap().parent_transfer(), Some(parent_transfer));
+        assert_eq!(
+            ledger.transfer(child_transfer).unwrap().parent_transfer(),
+            Some(parent_transfer)
+        );
 
         let grandchild_plan = ledger
-            .plan_termination(grandchild, |id| (id == grandchild).then_some(InvocationState::Executing))
+            .plan_termination(grandchild, |id| {
+                (id == grandchild).then_some(InvocationState::Executing)
+            })
             .unwrap();
         let child_return = ledger
-            .commit_termination(&grandchild_plan, |id| (id == grandchild).then_some(InvocationState::Executing))
+            .commit_termination(&grandchild_plan, |id| {
+                (id == grandchild).then_some(InvocationState::Executing)
+            })
             .unwrap();
         assert_eq!(child_return[0].transfer(), child_transfer);
         assert_eq!(child_return[0].returned_at(), 1);
         assert_eq!(
             ledger.instance(capability).unwrap().state(),
-            CapabilityInstanceState::InTransit { transfer: parent_transfer }
+            CapabilityInstanceState::InTransit {
+                transfer: parent_transfer
+            }
         );
 
         let parent_plan = ledger
-            .plan_termination(child, |id| (id == child).then_some(InvocationState::Executing))
+            .plan_termination(child, |id| {
+                (id == child).then_some(InvocationState::Executing)
+            })
             .unwrap();
         let parent_return = ledger
-            .commit_termination(&parent_plan, |id| (id == child).then_some(InvocationState::Executing))
+            .commit_termination(&parent_plan, |id| {
+                (id == child).then_some(InvocationState::Executing)
+            })
             .unwrap();
         assert_eq!(parent_return[0].transfer(), parent_transfer);
         assert_eq!(parent_return[0].returned_at(), 2);
-        assert_eq!(ledger.instance(capability).unwrap().state(), CapabilityInstanceState::Available);
+        assert_eq!(
+            ledger.instance(capability).unwrap().state(),
+            CapabilityInstanceState::Available
+        );
         assert!(ledger.validate_structure().is_ok());
     }
 
@@ -1722,26 +1869,49 @@ mod tests {
                 },
             )
             .unwrap()[0];
-        ledger.consume(grandchild, capability, |id| (id == grandchild).then_some(grandchild_owner)).unwrap();
+        ledger
+            .consume(grandchild, capability, |id| {
+                (id == grandchild).then_some(grandchild_owner)
+            })
+            .unwrap();
 
         let grandchild_plan = ledger
-            .plan_termination(grandchild, |id| (id == grandchild).then_some(InvocationState::Executing))
+            .plan_termination(grandchild, |id| {
+                (id == grandchild).then_some(InvocationState::Executing)
+            })
             .unwrap();
-        assert!(ledger
-            .commit_termination(&grandchild_plan, |id| (id == grandchild).then_some(InvocationState::Executing))
-            .unwrap()
-            .is_empty());
-        assert_eq!(ledger.transfer(child_transfer).unwrap().state(), CapabilityTransferState::Consumed);
+        assert!(
+            ledger
+                .commit_termination(&grandchild_plan, |id| (id == grandchild)
+                    .then_some(InvocationState::Executing))
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(
+            ledger.transfer(child_transfer).unwrap().state(),
+            CapabilityTransferState::Consumed
+        );
 
         let child_plan = ledger
-            .plan_termination(child, |id| (id == child).then_some(InvocationState::Executing))
+            .plan_termination(child, |id| {
+                (id == child).then_some(InvocationState::Executing)
+            })
             .unwrap();
-        assert!(ledger
-            .commit_termination(&child_plan, |id| (id == child).then_some(InvocationState::Executing))
-            .unwrap()
-            .is_empty());
-        assert_eq!(ledger.transfer(parent_transfer).unwrap().state(), CapabilityTransferState::Consumed);
-        assert_eq!(ledger.instance(capability).unwrap().state(), CapabilityInstanceState::Consumed);
+        assert!(
+            ledger
+                .commit_termination(&child_plan, |id| (id == child)
+                    .then_some(InvocationState::Executing))
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(
+            ledger.transfer(parent_transfer).unwrap().state(),
+            CapabilityTransferState::Consumed
+        );
+        assert_eq!(
+            ledger.instance(capability).unwrap().state(),
+            CapabilityInstanceState::Consumed
+        );
         assert_eq!(ledger.next_return_sequence, Some(1));
     }
 
@@ -1762,16 +1932,22 @@ mod tests {
             )
             .unwrap();
         let plan = ledger
-            .plan_termination(child, |id| (id == child).then_some(InvocationState::Executing))
+            .plan_termination(child, |id| {
+                (id == child).then_some(InvocationState::Executing)
+            })
             .unwrap();
         ledger.grant(root_owner, CapabilityId::WriteFile).unwrap();
         let version = ledger.version();
         assert!(matches!(
-            ledger.commit_termination(&plan, |id| (id == child).then_some(InvocationState::Executing)),
+            ledger.commit_termination(&plan, |id| (id == child)
+                .then_some(InvocationState::Executing)),
             Err(CapabilityRuntimeError::StaleTerminationPlan { .. })
         ));
         assert_eq!(ledger.version(), version);
-        assert_eq!(ledger.transfer(plan.transfers()[0]).unwrap().state(), CapabilityTransferState::Active);
+        assert_eq!(
+            ledger.transfer(plan.transfers()[0]).unwrap().state(),
+            CapabilityTransferState::Active
+        );
     }
 
     #[test]
@@ -1796,9 +1972,11 @@ mod tests {
         ledger.instances.get_mut(&capability).unwrap().owner = root_owner;
         ledger.instances.get_mut(&capability).unwrap().state = CapabilityInstanceState::Available;
         ledger.next_return_sequence = Some(1);
-        assert_eq!(ledger.validate_structure(), Err(CapabilityRuntimeError::NonMonotonicReturnSequence));
+        assert_eq!(
+            ledger.validate_structure(),
+            Err(CapabilityRuntimeError::NonMonotonicReturnSequence)
+        );
     }
-
 
     #[test]
     fn duplicate_return_sequences_are_rejected_independently() {
@@ -1821,10 +1999,14 @@ mod tests {
             )
             .unwrap();
         let plan = ledger
-            .plan_termination(child, |id| (id == child).then_some(InvocationState::Executing))
+            .plan_termination(child, |id| {
+                (id == child).then_some(InvocationState::Executing)
+            })
             .unwrap();
         ledger
-            .commit_termination(&plan, |id| (id == child).then_some(InvocationState::Executing))
+            .commit_termination(&plan, |id| {
+                (id == child).then_some(InvocationState::Executing)
+            })
             .unwrap();
         let ids = plan.transfers();
         let first_sequence = ledger.transfer(ids[0]).unwrap().returned_at().unwrap();
@@ -1832,7 +2014,9 @@ mod tests {
         ledger.next_return_sequence = Some(3);
         assert_eq!(
             ledger.validate_structure(),
-            Err(CapabilityRuntimeError::DuplicateReturnSequence(first_sequence))
+            Err(CapabilityRuntimeError::DuplicateReturnSequence(
+                first_sequence
+            ))
         );
     }
 
@@ -1853,10 +2037,14 @@ mod tests {
             )
             .unwrap()[0];
         let plan = ledger
-            .plan_termination(child, |id| (id == child).then_some(InvocationState::Executing))
+            .plan_termination(child, |id| {
+                (id == child).then_some(InvocationState::Executing)
+            })
             .unwrap();
         ledger
-            .commit_termination(&plan, |id| (id == child).then_some(InvocationState::Executing))
+            .commit_termination(&plan, |id| {
+                (id == child).then_some(InvocationState::Executing)
+            })
             .unwrap();
         ledger.transfers.get_mut(&transfer).unwrap().returned_at = None;
         assert_eq!(
@@ -1890,9 +2078,7 @@ mod tests {
                 &[CapabilityTransferRequest::new(capability, grandchild)],
                 |id| match id {
                     id if id == child => Some((child_owner, InvocationState::Executing)),
-                    id if id == grandchild => {
-                        Some((grandchild_owner, InvocationState::Executing))
-                    }
+                    id if id == grandchild => Some((grandchild_owner, InvocationState::Executing)),
                     _ => None,
                 },
             )
@@ -1956,9 +2142,12 @@ mod tests {
 
         ledger.transfers.get_mut(&parent_transfer).unwrap().state =
             CapabilityTransferState::Returned;
-        ledger.transfers.get_mut(&parent_transfer).unwrap().returned_at = Some(1);
-        ledger.instances.get_mut(&capability).unwrap().state =
-            CapabilityInstanceState::Available;
+        ledger
+            .transfers
+            .get_mut(&parent_transfer)
+            .unwrap()
+            .returned_at = Some(1);
+        ledger.instances.get_mut(&capability).unwrap().state = CapabilityInstanceState::Available;
         ledger.instances.get_mut(&capability).unwrap().owner = root_owner;
         ledger.next_return_sequence = Some(2);
         assert!(ledger.validate_structure().is_ok());
@@ -2003,8 +2192,7 @@ mod tests {
             )
             .unwrap()[0];
 
-        ledger.transfers.get_mut(&transfer).unwrap().state =
-            CapabilityTransferState::Returned;
+        ledger.transfers.get_mut(&transfer).unwrap().state = CapabilityTransferState::Returned;
         ledger.transfers.get_mut(&transfer).unwrap().returned_at = Some(u64::MAX - 1);
         ledger.instances.get_mut(&first).unwrap().owner = root_owner;
         ledger.instances.get_mut(&first).unwrap().state = CapabilityInstanceState::Available;
