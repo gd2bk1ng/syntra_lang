@@ -594,6 +594,9 @@ impl RuntimeCoordinator {
         invocation: InvocationId,
         kind: super::identity::CapabilityId,
     ) -> Result<CapabilityInstanceId, CapabilityRuntimeError> {
+        self.registry
+            .validate_structure()
+            .map_err(|_| CapabilityRuntimeError::RegistryInvariantViolation)?;
         let owner = self
             .registry
             .records
@@ -609,6 +612,9 @@ impl RuntimeCoordinator {
         source: InvocationId,
         requests: &[CapabilityTransferRequest],
     ) -> Result<Vec<super::capability_runtime::TransferId>, CapabilityRuntimeError> {
+        self.registry
+            .validate_structure()
+            .map_err(|_| CapabilityRuntimeError::RegistryInvariantViolation)?;
         let snapshot = self
             .registry
             .records
@@ -625,6 +631,9 @@ impl RuntimeCoordinator {
         invocation: InvocationId,
         capability: CapabilityInstanceId,
     ) -> Result<(), CapabilityRuntimeError> {
+        self.registry
+            .validate_structure()
+            .map_err(|_| CapabilityRuntimeError::RegistryInvariantViolation)?;
         let snapshot = self
             .registry
             .records
@@ -720,6 +729,51 @@ mod tests {
         assert_eq!(
             coordinator.invocation(child).unwrap().state(),
             InvocationState::Prepared
+        );
+    }
+
+    #[test]
+    fn capability_authority_operations_reject_corrupt_invocation_registry() {
+        let mut coordinator = RuntimeCoordinator::new().unwrap();
+        let root = executing_root(&mut coordinator);
+        let child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(child).unwrap();
+        coordinator.begin_execution(child).unwrap();
+        let capability = coordinator
+            .grant_capability(root, super::super::identity::CapabilityId::ReadFile)
+            .unwrap();
+        let registry_version = coordinator.registry.version;
+        let ledger_version = coordinator.capability_ledger_version();
+
+        coordinator.registry.records.get_mut(&child).unwrap().parent =
+            Some(InvocationId {
+                registry: coordinator.registry.id,
+                sequence: u64::MAX,
+            });
+
+        assert_eq!(
+            coordinator.grant_capability(
+                root,
+                super::super::identity::CapabilityId::WriteFile,
+            ),
+            Err(CapabilityRuntimeError::RegistryInvariantViolation)
+        );
+        assert_eq!(
+            coordinator.transfer_batch(
+                root,
+                &[CapabilityTransferRequest::new(capability, child)],
+            ),
+            Err(CapabilityRuntimeError::RegistryInvariantViolation)
+        );
+        assert_eq!(
+            coordinator.consume_capability(root, capability),
+            Err(CapabilityRuntimeError::RegistryInvariantViolation)
+        );
+        assert_eq!(coordinator.registry.version, registry_version);
+        assert_eq!(coordinator.capability_ledger_version(), ledger_version);
+        assert_eq!(
+            coordinator.capability_instance(capability).unwrap().state(),
+            super::capability_runtime::CapabilityInstanceState::Available
         );
     }
 
