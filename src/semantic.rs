@@ -191,11 +191,11 @@ impl<'src> SemanticUncertainty<'src> {
 
         for member in &value.members {
             match member {
-                UncertaintyMember::Confidence { value, .. } => result.confidence = Some(value),
+                UncertaintyMember::Confidence { value, .. } => result.confidence = Some(SemanticExpression::from_ast(value)),
                 UncertaintyMember::Assumption { value, span } => {
                     result.assumptions.push(SemanticText { value, span: *span });
                 }
-                UncertaintyMember::Evidence { value, .. } => result.evidence.push(value),
+                UncertaintyMember::Evidence { value, .. } => result.evidence.push(SemanticExpression::from_ast(value)),
                 UncertaintyMember::Source { value, span } => {
                     result.sources.push(SemanticText { value, span: *span });
                 }
@@ -211,7 +211,7 @@ pub struct SemanticGovernance<'src> {
     pub requires: Vec<SemanticText<'src>>,
     pub approvals: Vec<SemanticText<'src>>,
     pub policies: Vec<SemanticText<'src>>,
-    pub constraints: Vec<&'src Expression<'src>>,
+    pub constraints: Vec<SemanticExpression<'src>>,
 }
 
 impl<'src> SemanticGovernance<'src> {
