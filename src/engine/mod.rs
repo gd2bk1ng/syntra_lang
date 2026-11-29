@@ -8,6 +8,8 @@ pub mod capability_runtime;
 pub mod identity;
 pub mod runtime;
 
+pub use identity::LedgerId;
+
 pub use capability_runtime::{
     CapabilityInstanceId, CapabilityInstanceRecord, CapabilityInstanceState, CapabilityLedger,
     CapabilityReturn, CapabilityRuntimeError, CapabilityTransferRecord, CapabilityTransferRequest,
