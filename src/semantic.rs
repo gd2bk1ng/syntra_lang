@@ -206,7 +206,7 @@ impl<'src> SemanticUncertainty<'src> {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct SemanticGovernance<'src> {
     pub requires: Vec<SemanticText<'src>>,
     pub approvals: Vec<SemanticText<'src>>,
