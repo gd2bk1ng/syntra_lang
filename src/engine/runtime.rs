@@ -5,6 +5,12 @@
 //! holds the unforgeable coordinator privilege token.
 
 use std::collections::BTreeMap;
+
+use super::capability_runtime::{
+    CapabilityInstanceId, CapabilityLedger, CapabilityRuntimeError, CapabilityTransferRequest,
+    CapabilityAbandonmentPlan, CapabilityTerminationPlan, CapabilityTransferRecord,
+};
+use super::identity::CapabilityOwnerId;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 static NEXT_REGISTRY_ID: AtomicU64 = AtomicU64::new(1);
@@ -23,6 +29,14 @@ pub struct InvocationId {
 }
 
 impl InvocationId {
+    #[cfg(test)]
+    pub(crate) const fn new_for_test(sequence: u64) -> Self {
+        Self {
+            registry: RegistryId(0),
+            sequence,
+        }
+    }
+
     /// Return the registry-qualified sequence number.
     pub const fn value(self) -> u64 { self.sequence }
 
@@ -43,6 +57,8 @@ pub enum InvocationState {
 pub enum RuntimeError {
     RegistryIdExhausted,
     InvocationIdExhausted,
+    RegistryVersionExhausted,
+    OwnerIdExhausted,
     UnknownInvocation(InvocationId),
     ForeignInvocation { expected_registry: RegistryId, actual_registry: RegistryId },
     InvalidTransition { from: InvocationState, to: InvocationState },
@@ -50,18 +66,22 @@ pub enum RuntimeError {
     ParentIdNotLessThanChild { parent: InvocationId, child: InvocationId },
     NonTerminalDescendant(InvocationId),
     RegistryInvariantViolation,
+    Capability(CapabilityRuntimeError),
+    StaleTerminationPlan { expected_registry_version: u64, actual_registry_version: u64 },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RuntimeInvocationRecord {
     id: InvocationId,
     parent: Option<InvocationId>,
+    owner: CapabilityOwnerId,
     state: InvocationState,
 }
 
 impl RuntimeInvocationRecord {
     pub const fn id(&self) -> InvocationId { self.id }
     pub const fn parent(&self) -> Option<InvocationId> { self.parent }
+    pub const fn owner(&self) -> CapabilityOwnerId { self.owner }
     pub const fn state(&self) -> InvocationState { self.state }
 }
 
@@ -78,29 +98,19 @@ impl CoordinatorPrivilegeToken {
 struct RuntimeInvocationRegistry {
     id: RegistryId,
     next_invocation_id: Option<u64>,
+    version: u64,
     records: BTreeMap<InvocationId, RuntimeInvocationRecord>,
 }
 
 impl RuntimeInvocationRegistry {
     fn new() -> Result<Self, RuntimeError> {
-        let id = loop {
-            let current = NEXT_REGISTRY_ID.load(Ordering::Relaxed);
-            let Some(next) = current.checked_add(1) else {
-                return Err(RuntimeError::RegistryIdExhausted);
-            };
-            match NEXT_REGISTRY_ID.compare_exchange(
-                current,
-                next,
-                Ordering::Relaxed,
-                Ordering::Relaxed,
-            ) {
-                Ok(_) => break current,
-                Err(_) => continue,
-            }
-        };
+        let id = NEXT_REGISTRY_ID
+            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |next| next.checked_add(1))
+            .map_err(|_| RuntimeError::RegistryIdExhausted)?;
         Ok(Self {
             id: RegistryId(id),
             next_invocation_id: Some(1),
+            version: 0,
             records: BTreeMap::new(),
         })
     }
@@ -117,8 +127,11 @@ impl RuntimeInvocationRegistry {
         &mut self,
         _authority: &CoordinatorPrivilegeToken,
         parent: Option<InvocationId>,
+        owner: CapabilityOwnerId,
     ) -> Result<InvocationId, RuntimeError> {
         self.validate_structure()?;
+        let next_version = self.version.checked_add(1)
+            .ok_or(RuntimeError::RegistryVersionExhausted)?;
         if let Some(parent_id) = parent {
             if parent_id.registry != self.id {
                 return Err(RuntimeError::ForeignInvocation {
@@ -134,17 +147,19 @@ impl RuntimeInvocationRegistry {
         }
 
         let id = self.allocate_id()?;
-        if let Some(parent_id) = parent
-            && parent_id >= id
-        {
-            return Err(RuntimeError::ParentIdNotLessThanChild { parent: parent_id, child: id });
+        if let Some(parent_id) = parent {
+            if parent_id >= id {
+                return Err(RuntimeError::ParentIdNotLessThanChild { parent: parent_id, child: id });
+            }
         }
 
         self.records.insert(id, RuntimeInvocationRecord {
             id,
             parent,
+            owner,
             state: InvocationState::Prepared,
         });
+        self.version = next_version;
         Ok(id)
     }
 
@@ -174,16 +189,19 @@ impl RuntimeInvocationRegistry {
             return Err(RuntimeError::InvalidTransition { from, to });
         }
 
-        if matches!(to, InvocationState::Returned | InvocationState::Abandoned)
-            && let Some(descendant) = self.first_nonterminal_descendant(id)
-        {
-            return Err(RuntimeError::NonTerminalDescendant(descendant));
+        if matches!(to, InvocationState::Returned | InvocationState::Abandoned) {
+            if let Some(descendant) = self.first_nonterminal_descendant(id) {
+                return Err(RuntimeError::NonTerminalDescendant(descendant));
+            }
         }
+        let next_version = self.version.checked_add(1)
+            .ok_or(RuntimeError::RegistryVersionExhausted)?;
 
         let Some(record) = self.records.get_mut(&id) else {
             return Err(RuntimeError::UnknownInvocation(id));
         };
         record.state = to;
+        self.version = next_version;
         Ok(())
     }
 
@@ -213,6 +231,19 @@ impl RuntimeInvocationRegistry {
                 let Some(parent) = self.records.get(&parent_id) else {
                     return Err(RuntimeError::RegistryInvariantViolation);
                 };
+                let parent_terminal = matches!(
+                    parent.state,
+                    InvocationState::Returned | InvocationState::Abandoned
+                );
+                let record_terminal = matches!(
+                    record.state,
+                    InvocationState::Returned | InvocationState::Abandoned
+                );
+                if (parent.state != InvocationState::Executing && !parent_terminal)
+                    || (parent_terminal && !record_terminal)
+                {
+                    return Err(RuntimeError::RegistryInvariantViolation);
+                }
                 cursor = parent.parent;
             }
         }
@@ -234,11 +265,28 @@ impl RuntimeInvocationRegistry {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct RuntimeTerminationPlan {
+    registry_version: u64,
+    invocation: InvocationId,
+    registry_snapshot: BTreeMap<InvocationId, RuntimeInvocationRecord>,
+    capability: CapabilityTerminationPlan,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct RuntimeAbandonmentPlan {
+    registry_version: u64,
+    invocation: InvocationId,
+    registry_snapshot: BTreeMap<InvocationId, RuntimeInvocationRecord>,
+    capability: CapabilityAbandonmentPlan,
+}
+
 /// Sole public authority for creating invocations and advancing their lifecycle.
 #[derive(Debug)]
 pub struct RuntimeCoordinator {
     registry: RuntimeInvocationRegistry,
     authority: CoordinatorPrivilegeToken,
+    capability_ledger: CapabilityLedger,
 }
 
 impl RuntimeCoordinator {
@@ -246,17 +294,53 @@ impl RuntimeCoordinator {
         Ok(Self {
             registry: RuntimeInvocationRegistry::new()?,
             authority: CoordinatorPrivilegeToken::new(),
+            capability_ledger: CapabilityLedger::new(),
         })
     }
 
     pub const fn registry_id(&self) -> RegistryId { self.registry.id }
 
     pub fn prepare_root(&mut self) -> Result<InvocationId, RuntimeError> {
-        self.registry.prepare(&self.authority, None)
+        self.registry.validate_structure()?;
+        if self.registry.next_invocation_id.is_none() {
+            return Err(RuntimeError::InvocationIdExhausted);
+        }
+        if self.registry.version.checked_add(1).is_none() {
+            return Err(RuntimeError::RegistryVersionExhausted);
+        }
+
+        let owner = CapabilityOwnerId::mint().ok_or(RuntimeError::OwnerIdExhausted)?;
+        self.registry.prepare(&self.authority, None, owner)
     }
 
     pub fn prepare_child(&mut self, parent: InvocationId) -> Result<InvocationId, RuntimeError> {
-        self.registry.prepare(&self.authority, Some(parent))
+        if parent.registry != self.registry.id {
+            return Err(RuntimeError::ForeignInvocation {
+                expected_registry: self.registry.id,
+                actual_registry: parent.registry,
+            });
+        }
+
+        let parent_record = self
+            .registry
+            .records
+            .get(&parent)
+            .ok_or(RuntimeError::UnknownInvocation(parent))?;
+        if parent_record.state != InvocationState::Executing {
+            return Err(RuntimeError::ParentNotExecuting(parent));
+        }
+        if self.registry.version.checked_add(1).is_none() {
+            return Err(RuntimeError::RegistryVersionExhausted);
+        }
+        if self.registry.next_invocation_id.is_none() {
+            return Err(RuntimeError::InvocationIdExhausted);
+        }
+
+        // Every invocation receives a distinct engine-minted authority
+        // identity. Capability ownership therefore cannot alias merely because
+        // two invocations share an ancestry chain.
+        let owner = CapabilityOwnerId::mint().ok_or(RuntimeError::OwnerIdExhausted)?;
+        self.registry.prepare(&self.authority, Some(parent), owner)
     }
 
     pub fn commit(&mut self, id: InvocationId) -> Result<(), RuntimeError> {
@@ -267,16 +351,276 @@ impl RuntimeCoordinator {
         self.registry.transition(&self.authority, id, InvocationState::Executing)
     }
 
+    pub(crate) fn prepare_termination(&self, id: InvocationId) -> Result<RuntimeTerminationPlan, RuntimeError> {
+        self.registry.validate_structure()?;
+        if id.registry != self.registry.id {
+            return Err(RuntimeError::ForeignInvocation {
+                expected_registry: self.registry.id,
+                actual_registry: id.registry,
+            });
+        }
+
+        let record = self
+            .registry
+            .records
+            .get(&id)
+            .ok_or(RuntimeError::UnknownInvocation(id))?;
+        if record.state != InvocationState::Executing {
+            return Err(RuntimeError::InvalidTransition {
+                from: record.state,
+                to: InvocationState::Returned,
+            });
+        }
+        if let Some(descendant) = self.registry.first_nonterminal_descendant(id) {
+            return Err(RuntimeError::NonTerminalDescendant(descendant));
+        }
+
+        let next_registry_version = self
+            .registry
+            .version
+            .checked_add(1)
+            .ok_or(RuntimeError::RegistryVersionExhausted)?;
+        let snapshot = self
+            .registry
+            .records
+            .iter()
+            .map(|(&invocation, record)| (invocation, record.state))
+            .collect::<BTreeMap<_, _>>();
+        let capability = self
+            .capability_ledger
+            .plan_termination(id, |invocation| snapshot.get(&invocation).copied())
+            .map_err(RuntimeError::Capability)?;
+
+        Ok(RuntimeTerminationPlan {
+            registry_version: self.registry.version,
+            invocation: id,
+            registry_snapshot: self.registry.records.clone(),
+            capability,
+        })
+    }
+
+    pub(crate) fn commit_termination(&mut self, plan: &RuntimeTerminationPlan) -> Result<(), RuntimeError> {
+        self.registry.validate_structure()?;
+        if plan.invocation.registry != self.registry.id {
+            return Err(RuntimeError::ForeignInvocation {
+                expected_registry: self.registry.id,
+                actual_registry: plan.invocation.registry,
+            });
+        }
+        if self.registry.version != plan.registry_version {
+            return Err(RuntimeError::StaleTerminationPlan {
+                expected_registry_version: plan.registry_version,
+                actual_registry_version: self.registry.version,
+            });
+        }
+        if self.registry.records != plan.registry_snapshot {
+            return Err(RuntimeError::RegistryInvariantViolation);
+        }
+
+        let record = self
+            .registry
+            .records
+            .get(&plan.invocation)
+            .ok_or(RuntimeError::UnknownInvocation(plan.invocation))?;
+        if record.state != InvocationState::Executing {
+            return Err(RuntimeError::InvalidTransition {
+                from: record.state,
+                to: InvocationState::Returned,
+            });
+        }
+        if let Some(descendant) = self.registry.first_nonterminal_descendant(plan.invocation) {
+            return Err(RuntimeError::NonTerminalDescendant(descendant));
+        }
+        let next_registry_version = self
+            .registry
+            .version
+            .checked_add(1)
+            .ok_or(RuntimeError::RegistryVersionExhausted)?;
+
+        let snapshot = self
+            .registry
+            .records
+            .iter()
+            .map(|(&invocation, record)| (invocation, record.state))
+            .collect::<BTreeMap<_, _>>();
+        self.capability_ledger
+            .commit_termination(&plan.capability, |invocation| {
+                snapshot.get(&invocation).copied()
+            })
+            .map_err(RuntimeError::Capability)?;
+
+        let record = self
+            .registry
+            .records
+            .get_mut(&plan.invocation)
+            .ok_or(RuntimeError::UnknownInvocation(plan.invocation))?;
+        record.state = InvocationState::Returned;
+        self.registry.version = next_registry_version;
+        debug_assert!(self.registry.validate_structure().is_ok());
+        Ok(())
+    }
+
+    pub(crate) fn prepare_abandonment(
+        &self,
+        id: InvocationId,
+    ) -> Result<RuntimeAbandonmentPlan, RuntimeError> {
+        self.registry.validate_structure()?;
+        if id.registry != self.registry.id {
+            return Err(RuntimeError::ForeignInvocation {
+                expected_registry: self.registry.id,
+                actual_registry: id.registry,
+            });
+        }
+        let record = self.registry.records.get(&id)
+            .ok_or(RuntimeError::UnknownInvocation(id))?;
+        if record.state != InvocationState::Executing {
+            return Err(RuntimeError::InvalidTransition {
+                from: record.state,
+                to: InvocationState::Abandoned,
+            });
+        }
+        if let Some(descendant) = self.registry.first_nonterminal_descendant(id) {
+            return Err(RuntimeError::NonTerminalDescendant(descendant));
+        }
+        self.registry.version.checked_add(1)
+            .ok_or(RuntimeError::RegistryVersionExhausted)?;
+
+        let snapshot = self.registry.records.iter()
+            .map(|(&invocation, record)| (invocation, record.state))
+            .collect::<BTreeMap<_, _>>();
+        let capability = self.capability_ledger
+            .plan_abandonment(id, |invocation| snapshot.get(&invocation).copied())
+            .map_err(RuntimeError::Capability)?;
+
+        Ok(RuntimeAbandonmentPlan {
+            registry_version: self.registry.version,
+            invocation: id,
+            registry_snapshot: self.registry.records.clone(),
+            capability,
+        })
+    }
+
+    pub(crate) fn commit_abandonment(
+        &mut self,
+        plan: &RuntimeAbandonmentPlan,
+    ) -> Result<(), RuntimeError> {
+        self.registry.validate_structure()?;
+        if plan.invocation.registry != self.registry.id {
+            return Err(RuntimeError::ForeignInvocation {
+                expected_registry: self.registry.id,
+                actual_registry: plan.invocation.registry,
+            });
+        }
+        if self.registry.version != plan.registry_version {
+            return Err(RuntimeError::StaleTerminationPlan {
+                expected_registry_version: plan.registry_version,
+                actual_registry_version: self.registry.version,
+            });
+        }
+        if self.registry.records != plan.registry_snapshot {
+            return Err(RuntimeError::RegistryInvariantViolation);
+        }
+        let record = self.registry.records.get(&plan.invocation)
+            .ok_or(RuntimeError::UnknownInvocation(plan.invocation))?;
+        if record.state != InvocationState::Executing {
+            return Err(RuntimeError::InvalidTransition {
+                from: record.state,
+                to: InvocationState::Abandoned,
+            });
+        }
+        if let Some(descendant) = self.registry.first_nonterminal_descendant(plan.invocation) {
+            return Err(RuntimeError::NonTerminalDescendant(descendant));
+        }
+        let next_registry_version = self.registry.version.checked_add(1)
+            .ok_or(RuntimeError::RegistryVersionExhausted)?;
+
+        self.capability_ledger.commit_abandonment(&plan.capability)
+            .map_err(RuntimeError::Capability)?;
+        let record = self.registry.records.get_mut(&plan.invocation)
+            .expect("invocation was preflighted before capability commit");
+        record.state = InvocationState::Abandoned;
+        self.registry.version = next_registry_version;
+        debug_assert!(self.registry.validate_structure().is_ok());
+        Ok(())
+    }
+
     pub fn return_invocation(&mut self, id: InvocationId) -> Result<(), RuntimeError> {
-        self.registry.transition(&self.authority, id, InvocationState::Returned)
+        let plan = self.prepare_termination(id)?;
+        self.commit_termination(&plan)
     }
 
     pub fn abandon_invocation(&mut self, id: InvocationId) -> Result<(), RuntimeError> {
-        self.registry.transition(&self.authority, id, InvocationState::Abandoned)
+        let plan = self.prepare_abandonment(id)?;
+        self.commit_abandonment(&plan)
     }
 
     pub fn invocation(&self, id: InvocationId) -> Option<&RuntimeInvocationRecord> {
         self.registry.records.get(&id)
+    }
+
+    pub fn capability_instance(
+        &self,
+        id: CapabilityInstanceId,
+    ) -> Option<&super::capability_runtime::CapabilityInstanceRecord> {
+        self.capability_ledger.instance(id)
+    }
+
+    pub fn capability_transfer(
+        &self,
+        id: super::capability_runtime::TransferId,
+    ) -> Option<&CapabilityTransferRecord> {
+        self.capability_ledger.transfer(id)
+    }
+
+    pub fn capability_ledger_version(&self) -> u64 {
+        self.capability_ledger.version()
+    }
+
+    pub fn grant_capability(
+        &mut self,
+        invocation: InvocationId,
+        kind: super::identity::CapabilityId,
+    ) -> Result<CapabilityInstanceId, CapabilityRuntimeError> {
+        let owner = self
+            .registry
+            .records
+            .get(&invocation)
+            .filter(|record| record.state == InvocationState::Executing)
+            .map(|record| record.owner)
+            .ok_or(CapabilityRuntimeError::InvalidInvocationState(invocation))?;
+        self.capability_ledger.grant(owner, kind)
+    }
+
+    pub fn transfer_batch(
+        &mut self,
+        source: InvocationId,
+        requests: &[CapabilityTransferRequest],
+    ) -> Result<Vec<super::capability_runtime::TransferId>, CapabilityRuntimeError> {
+        let snapshot = self
+            .registry
+            .records
+            .iter()
+            .map(|(&id, record)| (id, (record.owner, record.state)))
+            .collect::<BTreeMap<_, _>>();
+
+        self.capability_ledger
+            .transfer_batch(source, requests, |id| snapshot.get(&id).copied())
+    }
+
+    pub fn consume_capability(
+        &mut self,
+        invocation: InvocationId,
+        capability: CapabilityInstanceId,
+    ) -> Result<(), CapabilityRuntimeError> {
+        let snapshot = self
+            .registry
+            .records
+            .iter()
+            .map(|(&id, record)| (id, (record.owner, record.state)))
+            .collect::<BTreeMap<_, _>>();
+
+        self.capability_ledger
+            .consume(invocation, capability, |id| snapshot.get(&id).copied())
     }
 
     pub fn invocations(&self) -> impl Iterator<Item = &RuntimeInvocationRecord> {
@@ -413,6 +757,102 @@ mod tests {
         );
     }
 
+
+    #[test]
+    fn registry_version_advances_only_after_successful_mutations() {
+        let mut coordinator = RuntimeCoordinator::new().unwrap();
+        assert_eq!(coordinator.registry.version, 0);
+
+        let root = coordinator.prepare_root().unwrap();
+        assert_eq!(coordinator.registry.version, 1);
+
+        assert!(matches!(
+            coordinator.begin_execution(root),
+            Err(RuntimeError::InvalidTransition { .. })
+        ));
+        assert_eq!(coordinator.registry.version, 1);
+
+        coordinator.commit(root).unwrap();
+        assert_eq!(coordinator.registry.version, 2);
+        coordinator.begin_execution(root).unwrap();
+        assert_eq!(coordinator.registry.version, 3);
+        coordinator.return_invocation(root).unwrap();
+        assert_eq!(coordinator.registry.version, 4);
+    }
+
+    #[test]
+    fn terminal_parent_cannot_have_a_nonterminal_child() {
+        let mut coordinator = RuntimeCoordinator::new().unwrap();
+        let root = executing_root(&mut coordinator);
+        let child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(child).unwrap();
+        coordinator.begin_execution(child).unwrap();
+
+        // Simulate corrupted internal state. Every public mutation must reject
+        // the malformed snapshot before changing the child.
+        coordinator.registry.records.get_mut(&root).unwrap().state =
+            InvocationState::Returned;
+
+        assert_eq!(
+            coordinator.return_invocation(child),
+            Err(RuntimeError::RegistryInvariantViolation)
+        );
+        assert_eq!(
+            coordinator.invocation(child).unwrap().state(),
+            InvocationState::Executing
+        );
+    }
+
+    #[test]
+    fn invocation_owners_are_engine_minted_and_child_inherits_parent_authority() {
+        let mut coordinator = RuntimeCoordinator::new().unwrap();
+        let root = executing_root(&mut coordinator);
+        let child = coordinator.prepare_child(root).unwrap();
+
+        assert_ne!(coordinator.invocation(root).unwrap().owner(),
+                   CapabilityOwnerId::new_for_test(0));
+        assert_ne!(
+            coordinator.invocation(child).unwrap().owner(),
+            coordinator.invocation(root).unwrap().owner()
+        );
+    }
+
+    #[test]
+    fn coordinator_controls_atomic_capability_transfer_and_consumption() {
+        let mut coordinator = RuntimeCoordinator::new().unwrap();
+        let root = executing_root(&mut coordinator);
+        let child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(child).unwrap();
+        coordinator.begin_execution(child).unwrap();
+
+        let capability = coordinator
+            .grant_capability(root, super::super::identity::CapabilityId::ReadFile)
+            .unwrap();
+
+        let transfer = coordinator
+            .transfer_batch(
+                root,
+                &[CapabilityTransferRequest::new(capability, child)],
+            )
+            .unwrap();
+
+        assert_eq!(transfer.len(), 1);
+        assert!(matches!(
+            coordinator.capability_instance(capability).unwrap().state(),
+            super::super::capability_runtime::CapabilityInstanceState::InTransit { .. }
+        ));
+
+        coordinator.consume_capability(child, capability).unwrap();
+        assert_eq!(
+            coordinator.capability_instance(capability).unwrap().state(),
+            super::super::capability_runtime::CapabilityInstanceState::Consumed
+        );
+        assert_eq!(
+            coordinator.consume_capability(child, capability),
+            Err(CapabilityRuntimeError::CapabilityNotAvailable(capability))
+        );
+    }
+
     #[test]
     fn abandoned_invocation_is_terminal_and_irreversible() {
         let mut coordinator = RuntimeCoordinator::new().unwrap();
@@ -423,4 +863,397 @@ mod tests {
             Err(RuntimeError::InvalidTransition { .. })
         ));
     }
+
+    #[test]
+    fn abandonment_reconciles_active_transfer_without_return_chronology() {
+        let mut coordinator = RuntimeCoordinator::new().unwrap();
+        let root = executing_root(&mut coordinator);
+        let child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(child).unwrap();
+        coordinator.begin_execution(child).unwrap();
+        let capability = coordinator.grant_capability(
+            root,
+            super::super::identity::CapabilityId::ReadFile,
+        ).unwrap();
+        let transfer = coordinator.transfer_batch(
+            root,
+            &[CapabilityTransferRequest::new(capability, child)],
+        ).unwrap()[0];
+
+        let ledger_version = coordinator.capability_ledger_version();
+        let registry_version = coordinator.registry.version;
+        let return_sequence = coordinator.capability_ledger.next_return_sequence;
+        coordinator.abandon_invocation(child).unwrap();
+
+        assert_eq!(coordinator.invocation(child).unwrap().state(), InvocationState::Abandoned);
+        assert_eq!(coordinator.registry.version, registry_version + 1);
+        assert_eq!(coordinator.capability_ledger_version(), ledger_version + 1);
+        assert_eq!(coordinator.capability_ledger.next_return_sequence, return_sequence);
+        assert_eq!(
+            coordinator.capability_transfer(transfer).unwrap().state(),
+            super::super::capability_runtime::CapabilityTransferState::Abandoned
+        );
+        assert_eq!(coordinator.capability_transfer(transfer).unwrap().returned_at(), None);
+        assert_eq!(
+            coordinator.capability_instance(capability).unwrap().state(),
+            super::super::capability_runtime::CapabilityInstanceState::Available
+        );
+        assert!(coordinator.capability_ledger.validate_structure().is_ok());
+    }
+
+    #[test]
+    fn nested_abandonment_restores_parent_transfer_without_return_sequence() {
+        let mut coordinator = RuntimeCoordinator::new().unwrap();
+        let root = executing_root(&mut coordinator);
+        let child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(child).unwrap();
+        coordinator.begin_execution(child).unwrap();
+        let grandchild = coordinator.prepare_child(child).unwrap();
+        coordinator.commit(grandchild).unwrap();
+        coordinator.begin_execution(grandchild).unwrap();
+
+        let capability = coordinator.grant_capability(
+            root,
+            super::super::identity::CapabilityId::ReadFile,
+        ).unwrap();
+        let parent_transfer = coordinator.transfer_batch(
+            root,
+            &[CapabilityTransferRequest::new(capability, child)],
+        ).unwrap()[0];
+        let child_transfer = coordinator.transfer_batch(
+            child,
+            &[CapabilityTransferRequest::new(capability, grandchild)],
+        ).unwrap()[0];
+
+        coordinator.abandon_invocation(grandchild).unwrap();
+        assert_eq!(
+            coordinator.capability_transfer(child_transfer).unwrap().state(),
+            super::super::capability_runtime::CapabilityTransferState::Abandoned
+        );
+        assert_eq!(coordinator.capability_transfer(child_transfer).unwrap().returned_at(), None);
+        assert_eq!(
+            coordinator.capability_instance(capability).unwrap().state(),
+            super::super::capability_runtime::CapabilityInstanceState::InTransit {
+                transfer: parent_transfer
+            }
+        );
+        coordinator.abandon_invocation(child).unwrap();
+        assert_eq!(coordinator.capability_transfer(parent_transfer).unwrap().state(),
+            super::super::capability_runtime::CapabilityTransferState::Abandoned);
+        assert_eq!(coordinator.capability_transfer(parent_transfer).unwrap().returned_at(), None);
+        assert_eq!(coordinator.capability_ledger.validate_structure(), Ok(()));
+    }
+
+    #[test]
+    fn forged_registry_record_rejects_termination_plan_without_mutation() {
+        let mut coordinator = RuntimeCoordinator::new().unwrap();
+        let root = executing_root(&mut coordinator);
+        let plan = coordinator.prepare_termination(root).unwrap();
+        let registry_version = coordinator.registry.version;
+        let ledger_version = coordinator.capability_ledger_version();
+
+        coordinator.registry.records.get_mut(&root).unwrap().owner =
+            CapabilityOwnerId::new_for_test(99);
+
+        assert_eq!(
+            coordinator.commit_termination(&plan),
+            Err(RuntimeError::RegistryInvariantViolation)
+        );
+        assert_eq!(coordinator.registry.version, registry_version);
+        assert_eq!(coordinator.capability_ledger_version(), ledger_version);
+        assert_eq!(coordinator.invocation(root).unwrap().state(), InvocationState::Executing);
+    }
+
+    #[test]
+    fn forged_registry_record_rejects_abandonment_plan_without_mutation() {
+        let mut coordinator = RuntimeCoordinator::new().unwrap();
+        let root = executing_root(&mut coordinator);
+        let plan = coordinator.prepare_abandonment(root).unwrap();
+        let registry_version = coordinator.registry.version;
+        let ledger_version = coordinator.capability_ledger_version();
+
+        coordinator.registry.records.get_mut(&root).unwrap().owner =
+            CapabilityOwnerId::new_for_test(99);
+
+        assert_eq!(
+            coordinator.commit_abandonment(&plan),
+            Err(RuntimeError::RegistryInvariantViolation)
+        );
+        assert_eq!(coordinator.registry.version, registry_version);
+        assert_eq!(coordinator.capability_ledger_version(), ledger_version);
+        assert_eq!(coordinator.invocation(root).unwrap().state(), InvocationState::Executing);
+    }
+
+    #[test]
+    fn three_level_return_plan_rejects_forged_registry_ancestry_atomically() {
+        let mut coordinator = RuntimeCoordinator::new().unwrap();
+        let root = executing_root(&mut coordinator);
+        let child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(child).unwrap();
+        coordinator.begin_execution(child).unwrap();
+        let grandchild = coordinator.prepare_child(child).unwrap();
+        coordinator.commit(grandchild).unwrap();
+        coordinator.begin_execution(grandchild).unwrap();
+
+        let capability = coordinator
+            .grant_capability(root, super::super::identity::CapabilityId::ReadFile)
+            .unwrap();
+        let parent_transfer = coordinator
+            .transfer_batch(
+                root,
+                &[CapabilityTransferRequest::new(capability, child)],
+            )
+            .unwrap()[0];
+        let child_transfer = coordinator
+            .transfer_batch(
+                child,
+                &[CapabilityTransferRequest::new(capability, grandchild)],
+            )
+            .unwrap()[0];
+
+        let plan = coordinator.prepare_termination(grandchild).unwrap();
+        let registry_version = coordinator.registry.version;
+        let ledger_version = coordinator.capability_ledger_version();
+
+        coordinator.registry.records.get_mut(&grandchild).unwrap().parent = Some(root);
+
+        assert_eq!(
+            coordinator.commit_termination(&plan),
+            Err(RuntimeError::RegistryInvariantViolation)
+        );
+        assert_eq!(coordinator.registry.version, registry_version);
+        assert_eq!(coordinator.capability_ledger_version(), ledger_version);
+        assert_eq!(
+            coordinator.invocation(grandchild).unwrap().parent(),
+            Some(root)
+        );
+        assert_eq!(
+            coordinator.capability_transfer(child_transfer).unwrap().state(),
+            super::super::capability_runtime::CapabilityTransferState::Active
+        );
+        assert_eq!(
+            coordinator.capability_instance(capability).unwrap().state(),
+            super::super::capability_runtime::CapabilityInstanceState::InTransit {
+                transfer: child_transfer
+            }
+        );
+        assert_eq!(
+            coordinator.capability_transfer(parent_transfer).unwrap().state(),
+            super::super::capability_runtime::CapabilityTransferState::Active
+        );
+    }
+
+    #[test]
+    fn three_level_abandonment_plan_rejects_forged_registry_owner_atomically() {
+        let mut coordinator = RuntimeCoordinator::new().unwrap();
+        let root = executing_root(&mut coordinator);
+        let child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(child).unwrap();
+        coordinator.begin_execution(child).unwrap();
+        let grandchild = coordinator.prepare_child(child).unwrap();
+        coordinator.commit(grandchild).unwrap();
+        coordinator.begin_execution(grandchild).unwrap();
+
+        let capability = coordinator
+            .grant_capability(root, super::super::identity::CapabilityId::ReadFile)
+            .unwrap();
+        let parent_transfer = coordinator
+            .transfer_batch(
+                root,
+                &[CapabilityTransferRequest::new(capability, child)],
+            )
+            .unwrap()[0];
+        let child_transfer = coordinator
+            .transfer_batch(
+                child,
+                &[CapabilityTransferRequest::new(capability, grandchild)],
+            )
+            .unwrap()[0];
+
+        let plan = coordinator.prepare_abandonment(grandchild).unwrap();
+        let registry_version = coordinator.registry.version;
+        let ledger_version = coordinator.capability_ledger_version();
+
+        let forged_owner = CapabilityOwnerId::new_for_test(99);
+        coordinator.registry.records.get_mut(&child).unwrap().owner = forged_owner;
+
+        assert_eq!(
+            coordinator.commit_abandonment(&plan),
+            Err(RuntimeError::RegistryInvariantViolation)
+        );
+        assert_eq!(coordinator.registry.version, registry_version);
+        assert_eq!(coordinator.capability_ledger_version(), ledger_version);
+        assert_eq!(
+            coordinator.invocation(child).unwrap().owner(),
+            forged_owner
+        );
+        assert_eq!(
+            coordinator.capability_transfer(child_transfer).unwrap().state(),
+            super::super::capability_runtime::CapabilityTransferState::Active
+        );
+        assert_eq!(
+            coordinator.capability_instance(capability).unwrap().state(),
+            super::super::capability_runtime::CapabilityInstanceState::InTransit {
+                transfer: child_transfer
+            }
+        );
+        assert_eq!(
+            coordinator.capability_transfer(parent_transfer).unwrap().state(),
+            super::super::capability_runtime::CapabilityTransferState::Active
+        );
+    }
+
+    #[test]
+    fn stale_abandonment_plan_rejects_registry_version_change_atomically() {
+        let mut coordinator = RuntimeCoordinator::new().unwrap();
+        let root = executing_root(&mut coordinator);
+        let plan = coordinator.prepare_abandonment(root).unwrap();
+        let ledger_version = coordinator.capability_ledger_version();
+        let child = coordinator.prepare_child(root).unwrap();
+        let registry_version = coordinator.registry.version;
+
+        assert!(matches!(
+            coordinator.commit_abandonment(&plan),
+            Err(RuntimeError::StaleTerminationPlan { .. })
+        ));
+        assert_eq!(coordinator.registry.version, registry_version);
+        assert_eq!(coordinator.capability_ledger_version(), ledger_version);
+        assert_eq!(coordinator.invocation(root).unwrap().state(), InvocationState::Executing);
+        assert_eq!(coordinator.invocation(child).unwrap().state(), InvocationState::Prepared);
+    }
+
+    #[test]
+    fn rejected_abandonment_preserves_registry_and_ledger_state_and_versions() {
+        let mut coordinator = RuntimeCoordinator::new().unwrap();
+        let root = executing_root(&mut coordinator);
+        let child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(child).unwrap();
+        coordinator.begin_execution(child).unwrap();
+        let capability = coordinator.grant_capability(
+            root,
+            super::super::identity::CapabilityId::ReadFile,
+        ).unwrap();
+        let transfer = coordinator.transfer_batch(
+            root,
+            &[CapabilityTransferRequest::new(capability, child)],
+        ).unwrap()[0];
+        let registry_version = coordinator.registry.version;
+        let ledger_version = coordinator.capability_ledger_version();
+
+        assert_eq!(
+            coordinator.abandon_invocation(root),
+            Err(RuntimeError::NonTerminalDescendant(child))
+        );
+        assert_eq!(coordinator.registry.version, registry_version);
+        assert_eq!(coordinator.capability_ledger_version(), ledger_version);
+        assert_eq!(coordinator.invocation(root).unwrap().state(), InvocationState::Executing);
+        assert_eq!(coordinator.invocation(child).unwrap().state(), InvocationState::Executing);
+        assert_eq!(coordinator.capability_transfer(transfer).unwrap().state(),
+            super::super::capability_runtime::CapabilityTransferState::Active);
+        assert_eq!(coordinator.capability_instance(capability).unwrap().state(),
+            super::super::capability_runtime::CapabilityInstanceState::InTransit { transfer });
+    }
+
+    #[test]
+    fn stale_abandonment_plan_preserves_both_ledgers() {
+        let mut coordinator = RuntimeCoordinator::new().unwrap();
+        let root = executing_root(&mut coordinator);
+        let plan = coordinator.prepare_abandonment(root).unwrap();
+        let registry_version = coordinator.registry.version;
+        let ledger_version = coordinator.capability_ledger_version();
+
+        coordinator.grant_capability(root, super::super::identity::CapabilityId::ReadFile).unwrap();
+        let changed_ledger_version = coordinator.capability_ledger_version();
+        assert!(changed_ledger_version > ledger_version);
+        assert!(matches!(
+            coordinator.commit_abandonment(&plan),
+            Err(RuntimeError::Capability(CapabilityRuntimeError::StaleTerminationPlan { .. }))
+        ));
+        assert_eq!(coordinator.registry.version, registry_version);
+        assert_eq!(coordinator.invocation(root).unwrap().state(), InvocationState::Executing);
+        assert_eq!(coordinator.capability_ledger_version(), changed_ledger_version);
+    }
+
+    #[test]
+    fn staged_termination_is_stale_after_an_unrelated_registry_mutation() {
+        let mut coordinator = RuntimeCoordinator::new().unwrap();
+        let root = executing_root(&mut coordinator);
+        let child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(child).unwrap();
+        coordinator.begin_execution(child).unwrap();
+
+        let plan = coordinator.prepare_termination(child).unwrap();
+        let sibling = coordinator.prepare_child(root).unwrap();
+        assert_eq!(sibling.registry_id(), coordinator.registry_id());
+
+        assert!(matches!(
+            coordinator.commit_termination(&plan),
+            Err(RuntimeError::StaleTerminationPlan { .. })
+        ));
+        assert_eq!(
+            coordinator.invocation(child).unwrap().state(),
+            InvocationState::Executing
+        );
+    }
+
+    #[test]
+    fn nested_capability_termination_is_descendant_first_and_atomic() {
+        let mut coordinator = RuntimeCoordinator::new().unwrap();
+        let root = executing_root(&mut coordinator);
+        let child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(child).unwrap();
+        coordinator.begin_execution(child).unwrap();
+        let grandchild = coordinator.prepare_child(child).unwrap();
+        coordinator.commit(grandchild).unwrap();
+        coordinator.begin_execution(grandchild).unwrap();
+
+        let capability = coordinator
+            .grant_capability(root, super::super::identity::CapabilityId::ReadFile)
+            .unwrap();
+        let parent_transfer = coordinator
+            .transfer_batch(
+                root,
+                &[CapabilityTransferRequest::new(capability, child)],
+            )
+            .unwrap()[0];
+        let child_transfer = coordinator
+            .transfer_batch(
+                child,
+                &[CapabilityTransferRequest::new(capability, grandchild)],
+            )
+            .unwrap()[0];
+
+        assert_eq!(
+            coordinator.return_invocation(child),
+            Err(RuntimeError::NonTerminalDescendant(grandchild))
+        );
+        assert_eq!(
+            coordinator.capability_transfer(child_transfer).unwrap().state(),
+            super::super::capability_runtime::CapabilityTransferState::Active
+        );
+
+        coordinator.return_invocation(grandchild).unwrap();
+        assert_eq!(
+            coordinator.capability_transfer(child_transfer).unwrap().returned_at(),
+            Some(1)
+        );
+        assert_eq!(
+            coordinator.capability_instance(capability).unwrap().state(),
+            super::super::capability_runtime::CapabilityInstanceState::InTransit {
+                transfer: parent_transfer
+            }
+        );
+
+        coordinator.return_invocation(child).unwrap();
+        assert_eq!(
+            coordinator.capability_transfer(parent_transfer).unwrap().returned_at(),
+            Some(2)
+        );
+        assert_eq!(
+            coordinator.capability_instance(capability).unwrap().state(),
+            super::super::capability_runtime::CapabilityInstanceState::Available
+        );
+        coordinator.return_invocation(root).unwrap();
+    }
+
 }
