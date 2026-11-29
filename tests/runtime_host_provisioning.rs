@@ -86,6 +86,26 @@ fn host_manager_cannot_grant_to_non_executing_or_foreign_invocations() {
         version_before_committed
     );
 
+    // Keep pre-existing capability and transfer records in the ledger so
+    // every rejected grant can prove that observable records remain identical.
+    let executing = executing_root(&mut coordinator);
+    let capability = coordinator
+        .grant_capability(&manager, executing, CapabilityId::ReadFile)
+        .unwrap();
+    let child = coordinator.prepare_child(executing).unwrap();
+    coordinator.commit(child).unwrap();
+    coordinator.begin_execution(child).unwrap();
+    let transfer = coordinator
+        .transfer_batch(
+            executing,
+            &[syntra_lang::engine::CapabilityTransferRequest::new(
+                capability, child,
+            )],
+        )
+        .unwrap()[0];
+    let instance_before = coordinator.capability_instance(capability).unwrap();
+    let transfer_before = coordinator.capability_transfer(transfer).unwrap();
+
     let (mut foreign_coordinator, foreign_manager) =
         RuntimeCoordinator::new_with_host_provision_manager().unwrap();
     let foreign_invocation = foreign_coordinator.prepare_root().unwrap();
@@ -107,6 +127,8 @@ fn host_manager_cannot_grant_to_non_executing_or_foreign_invocations() {
         coordinator.capability_ledger_version(),
         version_before_foreign
     );
+    assert_eq!(coordinator.capability_instance(capability), Some(instance_before));
+    assert_eq!(coordinator.capability_transfer(transfer), Some(transfer_before));
 
     // The manager remains bound to its own coordinator; the foreign manager
     // cannot be substituted to provision into this coordinator either.
@@ -126,4 +148,6 @@ fn host_manager_cannot_grant_to_non_executing_or_foreign_invocations() {
         coordinator.capability_ledger_version(),
         version_before_wrong_manager
     );
+    assert_eq!(coordinator.capability_instance(capability), Some(instance_before));
+    assert_eq!(coordinator.capability_transfer(transfer), Some(transfer_before));
 }
