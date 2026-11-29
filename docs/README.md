@@ -24,6 +24,13 @@ This directory is the maintained technical documentation set. Source code and te
 - [Cognitive Syntax](COGNITIVE_SYNTAX_STAGING.md)
 - [Parser Architecture for Cognitive Primitives](PARSER_COGNITIVE_PRIMITIVES_SPEC.md)
 
+## Wiki source pages
+
+- [Wiki Home](../wiki/Home.md)
+- [Developer Guide](../wiki/Developer-Guide.md)
+
+These pages are version-controlled wiki source. Publishing them to GitHub's separate Wiki service is a separate operation.
+
 ## Community and project operations
 
 - [Contributing](../CONTRIBUTING.md)
