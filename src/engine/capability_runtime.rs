@@ -252,6 +252,10 @@ impl CapabilityLedger {
         self.version
     }
 
+    pub(crate) const fn next_return_sequence(&self) -> Option<u64> {
+        self.next_return_sequence
+    }
+
     pub fn instance(&self, id: CapabilityInstanceId) -> Option<&CapabilityInstanceRecord> {
         self.instances.get(&id)
     }
@@ -897,7 +901,7 @@ impl CapabilityLedger {
     /// Validate all internal ownership, transfer, ancestry, and sequence invariants.
     pub(crate) fn validate_structure(&self) -> Result<(), CapabilityRuntimeError> {
         let mut seen_return_sequences = BTreeSet::new();
-        let mut max_return_sequence = None;
+        let mut max_return_sequence: Option<u64> = None;
 
         for (id, instance) in &self.instances {
             if *id != instance.id {
@@ -1752,11 +1756,11 @@ mod tests {
         let capability = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
 
         ledger
-            .consume(root, capability, |id| (id == root).then_some(root_owner))
+            .consume(root, capability, |id| (id == root).then_some((root_owner, InvocationState::Executing)))
             .unwrap();
 
         assert_eq!(
-            ledger.consume(root, capability, |id| (id == root).then_some(root_owner)),
+            ledger.consume(root, capability, |id| (id == root).then_some((root_owner, InvocationState::Executing))),
             Err(CapabilityRuntimeError::CapabilityNotAvailable(capability))
         );
         assert_eq!(
@@ -1871,7 +1875,7 @@ mod tests {
             .unwrap()[0];
         ledger
             .consume(grandchild, capability, |id| {
-                (id == grandchild).then_some(grandchild_owner)
+                (id == grandchild).then_some((grandchild_owner, InvocationState::Executing))
             })
             .unwrap();
 
