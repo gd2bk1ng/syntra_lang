@@ -1417,4 +1417,93 @@ mod tests {
         );
         coordinator.return_invocation(root).unwrap();
     }
+
+    #[test]
+    fn capability_transfer_rejects_return_to_ancestor_without_mutation() {
+        let mut coordinator = RuntimeCoordinator::new().unwrap();
+        let root = executing_root(&mut coordinator);
+        let child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(child).unwrap();
+        coordinator.begin_execution(child).unwrap();
+
+        let capability = coordinator
+            .grant_capability(root, super::super::identity::CapabilityId::ReadFile)
+            .unwrap();
+        let incoming = coordinator
+            .transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)])
+            .unwrap()[0];
+        let registry_version = coordinator.registry.version;
+        let ledger_version = coordinator.capability_ledger_version();
+
+        let reverse = coordinator.transfer_batch(
+            child,
+            &[CapabilityTransferRequest::new(capability, root)],
+        );
+
+        assert!(
+            reverse.is_err(),
+            "a child must not transfer an inherited capability back to an ancestor"
+        );
+        assert_eq!(coordinator.registry.version, registry_version);
+        assert_eq!(coordinator.capability_ledger_version(), ledger_version);
+        assert_eq!(
+            coordinator.capability_instance(capability).unwrap().state(),
+            super::super::capability_runtime::CapabilityInstanceState::InTransit {
+                transfer: incoming
+            }
+        );
+        assert_eq!(
+            coordinator.capability_transfer(incoming).unwrap().state(),
+            super::super::capability_runtime::CapabilityTransferState::Active
+        );
+    }
+
+    #[test]
+    fn capability_transfer_rejects_sibling_handoff_without_mutation() {
+        let mut coordinator = RuntimeCoordinator::new().unwrap();
+        let root = executing_root(&mut coordinator);
+
+        let first_child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(first_child).unwrap();
+        coordinator.begin_execution(first_child).unwrap();
+
+        let sibling = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(sibling).unwrap();
+        coordinator.begin_execution(sibling).unwrap();
+
+        let capability = coordinator
+            .grant_capability(root, super::super::identity::CapabilityId::ReadFile)
+            .unwrap();
+        let incoming = coordinator
+            .transfer_batch(
+                root,
+                &[CapabilityTransferRequest::new(capability, first_child)],
+            )
+            .unwrap()[0];
+        let registry_version = coordinator.registry.version;
+        let ledger_version = coordinator.capability_ledger_version();
+
+        let sibling_handoff = coordinator.transfer_batch(
+            first_child,
+            &[CapabilityTransferRequest::new(capability, sibling)],
+        );
+
+        assert!(
+            sibling_handoff.is_err(),
+            "capability transfer ancestry must follow the invocation tree"
+        );
+        assert_eq!(coordinator.registry.version, registry_version);
+        assert_eq!(coordinator.capability_ledger_version(), ledger_version);
+        assert_eq!(
+            coordinator.capability_instance(capability).unwrap().state(),
+            super::super::capability_runtime::CapabilityInstanceState::InTransit {
+                transfer: incoming
+            }
+        );
+        assert_eq!(
+            coordinator.capability_transfer(incoming).unwrap().state(),
+            super::super::capability_runtime::CapabilityTransferState::Active
+        );
+    }
+
 }
