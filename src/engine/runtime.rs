@@ -196,13 +196,11 @@ impl RuntimeInvocationRegistry {
         }
 
         let id = self.allocate_id()?;
-        if let Some(parent_id) = parent {
-            if parent_id >= id {
-                return Err(RuntimeError::ParentIdNotLessThanChild {
-                    parent: parent_id,
-                    child: id,
-                });
-            }
+        if let Some(parent_id) = parent.filter(|parent_id| *parent_id >= id) {
+            return Err(RuntimeError::ParentIdNotLessThanChild {
+                parent: parent_id,
+                child: id,
+            });
         }
 
         self.records.insert(
@@ -247,10 +245,11 @@ impl RuntimeInvocationRegistry {
             return Err(RuntimeError::InvalidTransition { from, to });
         }
 
-        if matches!(to, InvocationState::Returned | InvocationState::Abandoned) {
-            if let Some(descendant) = self.first_nonterminal_descendant(id) {
-                return Err(RuntimeError::NonTerminalDescendant(descendant));
-            }
+        if let Some(descendant) = self
+            .first_nonterminal_descendant(id)
+            .filter(|_| matches!(to, InvocationState::Returned | InvocationState::Abandoned))
+        {
+            return Err(RuntimeError::NonTerminalDescendant(descendant));
         }
         let next_version = self
             .version
