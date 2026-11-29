@@ -58,3 +58,74 @@ fn foreign_host_manager_is_rejected_without_mutation() {
         CapabilityInstanceState::Available
     );
 }
+
+
+#[test]
+fn host_manager_cannot_grant_to_non_executing_or_foreign_invocations() {
+    let (mut coordinator, manager) =
+        RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+
+    let prepared = coordinator.prepare_root().unwrap();
+    let version_before_prepared = coordinator.capability_ledger_version();
+    assert_eq!(
+        coordinator.grant_capability(&manager, prepared, CapabilityId::ReadFile),
+        Err(CapabilityRuntimeError::InvalidInvocationState(prepared))
+    );
+    assert_eq!(
+        coordinator.capability_ledger_version(),
+        version_before_prepared
+    );
+    assert_eq!(coordinator.capability_instance_count_for_test(), None);
+
+    coordinator.commit(prepared).unwrap();
+    let version_before_committed = coordinator.capability_ledger_version();
+    assert_eq!(
+        coordinator.grant_capability(&manager, prepared, CapabilityId::ReadFile),
+        Err(CapabilityRuntimeError::InvalidInvocationState(prepared))
+    );
+    assert_eq!(
+        coordinator.capability_ledger_version(),
+        version_before_committed
+    );
+
+    let (mut foreign_coordinator, foreign_manager) =
+        RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+    let foreign_invocation = foreign_coordinator.prepare_root().unwrap();
+    foreign_coordinator.commit(foreign_invocation).unwrap();
+    foreign_coordinator.begin_execution(foreign_invocation).unwrap();
+
+    let version_before_foreign = coordinator.capability_ledger_version();
+    assert_eq!(
+        coordinator.grant_capability(
+            &manager,
+            foreign_invocation,
+            CapabilityId::ReadFile
+        ),
+        Err(CapabilityRuntimeError::InvalidInvocationState(
+            foreign_invocation
+        ))
+    );
+    assert_eq!(
+        coordinator.capability_ledger_version(),
+        version_before_foreign
+    );
+
+    // The manager remains bound to its own coordinator; the foreign manager
+    // cannot be substituted to provision into this coordinator either.
+    let executing = coordinator.prepare_root().unwrap();
+    coordinator.commit(executing).unwrap();
+    coordinator.begin_execution(executing).unwrap();
+    let version_before_wrong_manager = coordinator.capability_ledger_version();
+    assert_eq!(
+        coordinator.grant_capability(
+            &foreign_manager,
+            executing,
+            CapabilityId::ReadFile
+        ),
+        Err(CapabilityRuntimeError::InvalidProvisioningAuthority)
+    );
+    assert_eq!(
+        coordinator.capability_ledger_version(),
+        version_before_wrong_manager
+    );
+}
