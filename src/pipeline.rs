@@ -28,7 +28,7 @@ pub enum PipelineError<'src> {
     /// Parsing failed before a complete raw program could be constructed.
     Parse {
         diagnostic: Diagnostic<'src>,
-        error: ParseError<'src>,
+        error: Box<ParseError<'src>>,
     },
     /// The parser produced an AST whose structural invariants are invalid.
     Invariants {
@@ -83,7 +83,7 @@ pub fn compile_source<'src>(
         .parse_program()
         .map_err(|error| PipelineError::Parse {
             diagnostic: DiagnosticEngine::parse_error(source, error.clone()),
-            error,
+            error: Box::new(error),
         })?;
 
     let validated = validate_program_invariants(program, source)
@@ -122,7 +122,7 @@ pub fn validate_source<'src>(
         .parse_program()
         .map_err(|error| PipelineError::Parse {
             diagnostic: DiagnosticEngine::parse_error(source, error.clone()),
-            error,
+            error: Box::new(error),
         })?;
 
     validate_program_invariants(program, source)
