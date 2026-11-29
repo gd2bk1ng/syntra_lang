@@ -1,6 +1,6 @@
 # R79 Adversarial Runtime Audit
 
-**Status:** Audit complete by source inspection; regression hardening in progress.  
+**Status:** Audit complete by source inspection; regression-hardening changes committed, awaiting local verification.  
 **Branch:** `r79-adversarial-ledger-identity`  
 **Reviewed shared checkpoint:** `d33b5eac03b0486675d49407e2553331b5a1557c`  
 **Local-only formatting checkpoint reported by the developer:** `6c8d73d` (formatting-only relative to the shared checkpoint).
@@ -48,10 +48,13 @@ Existing tests already cover:
 - forged registry and transfer snapshots;
 - rejected lifecycle operations preserving versions and relevant state.
 
-The audit identified opportunities to make this evidence more comprehensive, not a demonstrated runtime mutation defect:
-- host provisioning rejection tests should compare complete records for pre-existing observable instances and transfers, not only ledger versions;
-- stale return and abandonment plan tests should snapshot the full internal instance and transfer maps around the rejected commit;
-- consumption should explicitly test a valid executing invocation that does not own the capability, with a complete unchanged-state assertion.
+The audit identified opportunities to make this evidence more comprehensive, not a demonstrated runtime mutation defect. The follow-up regression changes now:
+- compare existing capability-instance and transfer records for prepared, committed, foreign-invocation, and wrong-manager provisioning rejection paths;
+- snapshot complete instance and transfer maps plus the return-sequence cursor around stale return-plan rejection;
+- add the equivalent stale abandonment-plan ledger regression with complete map/cursor preservation;
+- add a valid-but-non-owning executing invocation consumption rejection test with complete map/version preservation.
+
+The existing multi-entry transfer test already proves that rejection of a later invalid request leaves earlier capabilities available and creates no transfer records, so it was retained rather than duplicated.
 
 ## Trust-boundary constraint
 
@@ -59,19 +62,19 @@ The audit identified opportunities to make this evidence more comprehensive, not
 
 Rust visibility cannot protect agents from a trusted host that passes them the coordinator or manager. The future Syntra Kernel must retain these authority-bearing objects within the trusted host boundary and expose narrower policy-controlled interfaces to agents. This is an architectural integration requirement, not a defect that can be solved solely by changing Rust visibility.
 
-## Regression-hardening plan
+## Regression-hardening changes
 
-1. Strengthen host-provisioning rejection tests with snapshots of existing capability-instance and transfer records, in addition to version checks.
-2. Preserve and rely on the existing multi-capability transfer atomicity regression; strengthen adjacent assertions only where needed.
-3. Add a non-owner consumption rejection regression with complete state/version preservation.
-4. Strengthen stale return-plan rejection to compare the complete instance and transfer maps and return-sequence cursor.
-5. Add the equivalent stale abandonment-plan ledger regression and full-state preservation checks.
+1. Host-provisioning rejection paths now assert unchanged versions and unchanged pre-existing capability-instance and transfer records.
+2. The existing multi-capability transfer atomicity regression remains in place; it already verifies no partial capability mutation and no transfer creation.
+3. A non-owner consumption regression verifies the error, version, complete instance map, and complete transfer map remain unchanged.
+4. Stale return-plan rejection now compares complete instance and transfer maps and the return-sequence cursor.
+5. A stale abandonment-plan ledger regression performs the same complete-state checks and confirms the active transfer remains active.
 
 ## Verification status
 
 The developer reported the following latest local verification before this audit: `cargo fmt --all -- --check`, `git diff --check`, `cargo check --all-targets`, `cargo clippy --all-targets --all-features -- -D warnings`, and `cargo test --all-targets` all passed, with 210 tests passing and no failures.
 
-Those results predate the regression-hardening changes described above. This audit itself was read-only source inspection; it did not independently execute Rust commands. The hardening changes must be formatted and tested locally before being considered verified.
+Those results predate the regression-hardening changes described above. The hardening changes are committed on the feature branch but remain **UNVERIFIED** until the developer runs formatting, targeted tests, and the full validation suite locally. This audit and implementation session did not execute Rust commands.
 
 ## Change-control boundary
 
