@@ -132,11 +132,19 @@ struct RuntimeInvocationRegistry {
 
 impl RuntimeInvocationRegistry {
     fn new() -> Result<Self, RuntimeError> {
-        let id = NEXT_REGISTRY_ID
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |next| {
-                next.checked_add(1)
-            })
-            .map_err(|_| RuntimeError::RegistryIdExhausted)?;
+        let mut next = NEXT_REGISTRY_ID.load(Ordering::Relaxed);
+        let id = loop {
+            let following = next.checked_add(1).ok_or(RuntimeError::RegistryIdExhausted)?;
+            match NEXT_REGISTRY_ID.compare_exchange_weak(
+                next,
+                following,
+                Ordering::Relaxed,
+                Ordering::Relaxed,
+            ) {
+                Ok(_) => break next,
+                Err(actual) => next = actual,
+            }
+        };
         Ok(Self {
             id: RegistryId(id),
             next_invocation_id: Some(1),
@@ -432,7 +440,7 @@ impl RuntimeCoordinator {
             return Err(RuntimeError::NonTerminalDescendant(descendant));
         }
 
-        let next_registry_version = self
+        let _next_registry_version = self
             .registry
             .version
             .checked_add(1)
@@ -959,7 +967,7 @@ mod tests {
 
         let ledger_version = coordinator.capability_ledger_version();
         let registry_version = coordinator.registry.version;
-        let return_sequence = coordinator.capability_ledger.next_return_sequence;
+        let return_sequence = coordinator.capability_ledger.next_return_sequence();
         coordinator.abandon_invocation(child).unwrap();
 
         assert_eq!(
@@ -969,7 +977,7 @@ mod tests {
         assert_eq!(coordinator.registry.version, registry_version + 1);
         assert_eq!(coordinator.capability_ledger_version(), ledger_version + 1);
         assert_eq!(
-            coordinator.capability_ledger.next_return_sequence,
+            coordinator.capability_ledger.next_return_sequence(),
             return_sequence
         );
         assert_eq!(
