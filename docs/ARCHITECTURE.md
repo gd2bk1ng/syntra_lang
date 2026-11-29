@@ -58,7 +58,9 @@ The runtime engine is separate from the semantic verifier. The verifier capabili
 
 The runtime foundation includes registry-qualified invocation identities; invocation states Prepared -> Committed -> Executing -> Returned or Abandoned; parent/child lifecycle constraints and descendant-first termination; unique capability-instance and transfer identities; affine capability states Available -> InTransit -> Consumed; staged transfer and termination with preflight/version checks; and a separate abandonment path that does not allocate return chronology.
 
-These are foundational authority mechanisms, not a complete program execution environment or a claim of production security. They require the full local test suite and adversarial review before being relied on for host effects.
+Capability provisioning is a separate host authority boundary. `RuntimeCoordinator::new_with_host_provision_manager()` creates a coordinator together with a non-cloneable `HostProvisionManager` bound to both that coordinator's `RegistryId` and `LedgerId`. Public `grant_capability` requires that manager; a manager from another coordinator is rejected before ledger mutation. `RuntimeCoordinator::new()` does not provide a provisioning token. The host must keep the manager inside its trusted boundary and must not delegate it to an untrusted agent.
+
+These are foundational authority mechanisms, not a complete program execution environment or a claim of production security. They require the full local test suite and adversarial review before being relied on for host effects. Possession of the manager is provisioning authority, not proof that the host operation itself is safe or policy-approved.
 
 ## Cognitive IR and provider neutrality
 

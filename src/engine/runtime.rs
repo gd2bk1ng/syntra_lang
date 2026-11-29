@@ -931,7 +931,7 @@ mod tests {
 
     #[test]
     fn foreign_host_provision_manager_is_rejected_without_mutation() {
-        let (mut first, first_manager) =
+        let (first, first_manager) =
             RuntimeCoordinator::new_with_host_provision_manager().unwrap();
         let (mut second, second_manager) =
             RuntimeCoordinator::new_with_host_provision_manager().unwrap();

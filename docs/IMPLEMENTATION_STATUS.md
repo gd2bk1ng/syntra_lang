@@ -23,7 +23,7 @@ Last reconciled against `docs-and-publication-integration` at source checkpoint 
 | Normalized semantic model | Implemented foundation | Derived from verified programs; intents, goals, effects, uncertainty, governance, callables |
 | Provider-neutral Cognitive IR | Implemented contract | Capabilities, execution mechanisms, resource budgets, network/cost/audit constraints; no inference engine |
 | Invocation lifecycle coordinator | Implemented foundation | Registry-qualified IDs, parent-child lifecycle, terminal-state constraints |
-| Runtime capability ledger | Implemented foundation | Separate from verifier ledger; unique instances, ownership, affine transfer/consume and staged termination/abandonment |
+| Runtime capability ledger | Implemented foundation | Separate from verifier ledger; unique instances, ownership, affine transfer/consume, staged termination/abandonment, and host-manager-gated provisioning |
 | Foundation-model/provider adapters | Not implemented here | Syntra Kernel / SMAL responsibility |
 | Local inference engines | Not implemented here | Kernel/provider integration responsibility |
 | Persistent semantic/episodic memory | Not implemented here | Kernel responsibility |
@@ -61,6 +61,7 @@ The IR includes CPU, memory, latency, energy, and cost budgets. It does not coll
 - Parsed effects/governance declarations are not grants of authority.
 - The verifier capability ledger and runtime capability ledger have different purposes and must remain decoupled.
 - The runtime ledger is a foundational authority mechanism, not a complete sandbox.
+- Public capability provisioning requires a non-cloneable host manager bound to the target coordinator; possession of that token is itself authority and must remain inside the trusted host boundary.
 - Do not execute untrusted programs or expose host effects on the strength of language syntax alone.
 
 ## Verification record
@@ -88,3 +89,12 @@ The exact source checkpoint, toolchain, hardware class, commands, and results ar
 - Add license text files matching Cargo metadata (MIT OR Apache-2.0) after maintainer confirmation.
 - Establish versioned language/API/IR compatibility policy.
 - Document a reproducible release process and publish release notes only for actual releases.
+
+## R79 runtime adversarial-review checkpoint
+
+The dedicated `r79-adversarial-ledger-identity` branch currently contains the following review changes:
+
+- `302f4fd`: cross-ledger capability transfer regression test, asserting rejection without mutation.
+- `5c4fb98`: non-cloneable, coordinator-bound `HostProvisionManager`; public capability grants require the matching manager; mismatched-manager rejection and no-mutation tests.
+
+Status for this review delta: **UNVERIFIED LOCALLY**. The GitHub edits are committed, but they have not been run through rustfmt, cargo check, the Rust test suite, or clippy on the maintainer's machine. Do not treat this branch's new runtime changes as verified until those gates pass.
