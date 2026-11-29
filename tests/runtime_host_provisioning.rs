@@ -37,20 +37,36 @@ fn foreign_host_manager_is_rejected_without_mutation() {
     let (mut second, valid_manager) =
         RuntimeCoordinator::new_with_host_provision_manager().unwrap();
     let root = executing_root(&mut second);
+    let existing = second
+        .grant_capability(&valid_manager, root, CapabilityId::ReadFile)
+        .unwrap();
+    let child = second.prepare_child(root).unwrap();
+    second.commit(child).unwrap();
+    second.begin_execution(child).unwrap();
+    let transfer = second
+        .transfer_batch(
+            root,
+            &[CapabilityTransferRequest::new(existing, child)],
+        )
+        .unwrap()[0];
+    let instance_before = second.capability_instance(existing).unwrap();
+    let transfer_before = second.capability_transfer(transfer).unwrap();
 
     let first_before = first.capability_ledger_version();
     let second_before = second.capability_ledger_version();
 
     assert_eq!(
-        second.grant_capability(&foreign_manager, root, CapabilityId::ReadFile),
+        second.grant_capability(&foreign_manager, root, CapabilityId::WriteFile),
         Err(CapabilityRuntimeError::InvalidProvisioningAuthority)
     );
 
     assert_eq!(first.capability_ledger_version(), first_before);
     assert_eq!(second.capability_ledger_version(), second_before);
+    assert_eq!(second.capability_instance(existing), Some(instance_before));
+    assert_eq!(second.capability_transfer(transfer), Some(transfer_before));
 
     let capability = second
-        .grant_capability(&valid_manager, root, CapabilityId::ReadFile)
+        .grant_capability(&valid_manager, root, CapabilityId::WriteFile)
         .unwrap();
     assert_eq!(second.capability_ledger_version(), second_before + 1);
     assert_eq!(
