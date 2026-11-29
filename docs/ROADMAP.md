@@ -51,7 +51,7 @@ This roadmap is directional, not a delivery-date promise. A stage is complete on
 - [x] Unique capability instances and affine ownership states.
 - [x] Staged transfer/return/abandonment architecture.
 - [x] Complete the integrated branch CI gate: formatting, check, tests, and Clippy.
-- [ ] Run the maintainer's local development-rig verification.
+- [x] Run the full Rust gate on the maintainer's 8 GB fanless Linux rig (rustc/cargo 1.99.1; 200 tests passed, zero failures) at source checkpoint `de131804545a373378e0f8fab829bd0a65815efb`.
 - [ ] Complete an independent adversarial audit of runtime authority transitions.
 - [ ] Add property/state-machine tests for lifecycle and transfer invariants.
 - [ ] Define trusted host bootstrap and audited host-effect adapter contract.
