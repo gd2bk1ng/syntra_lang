@@ -322,6 +322,27 @@ impl RuntimeInvocationRegistry {
             None
         })
     }
+
+    /// Return whether the first invocation is the same as, or an ancestor of,
+    /// the second invocation in this registry's invocation tree.
+    fn is_ancestor_or_self(&self, ancestor: InvocationId, descendant: InvocationId) -> bool {
+        if ancestor.registry != self.id || descendant.registry != self.id {
+            return false;
+        }
+
+        let mut visited = std::collections::BTreeSet::new();
+        let mut cursor = Some(descendant);
+        while let Some(current) = cursor {
+            if !visited.insert(current) {
+                return false;
+            }
+            if current == ancestor {
+                return true;
+            }
+            cursor = self.records.get(&current).and_then(|record| record.parent);
+        }
+        false
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -684,6 +705,21 @@ impl RuntimeCoordinator {
         source: InvocationId,
         requests: &[CapabilityTransferRequest],
     ) -> Result<Vec<super::capability_runtime::TransferId>, CapabilityRuntimeError> {
+        // Capability transfers must move down the invocation tree. The
+        // descendant-first termination protocol cannot safely reconcile
+        // ancestor or sibling handoffs when a source invocation terminates.
+        for request in requests {
+            if !self
+                .registry
+                .is_ancestor_or_self(source, request.destination())
+            {
+                return Err(CapabilityRuntimeError::InvalidTransferRelationship {
+                    source,
+                    destination: request.destination(),
+                });
+            }
+        }
+
         let snapshot = self
             .registry
             .records
