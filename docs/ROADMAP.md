@@ -50,7 +50,9 @@ This roadmap is directional, not a delivery-date promise. A stage is complete on
 - [x] Separate production runtime capability ledger from verifier ledger.
 - [x] Unique capability instances and affine ownership states.
 - [x] Staged transfer/return/abandonment architecture.
-- [ ] Complete local verification and adversarial audit on the integrated branch.
+- [x] Complete the integrated branch CI gate: formatting, check, tests, and Clippy.
+- [ ] Run the maintainer's local development-rig verification.
+- [ ] Complete an independent adversarial audit of runtime authority transitions.
 - [ ] Add property/state-machine tests for lifecycle and transfer invariants.
 - [ ] Define trusted host bootstrap and audited host-effect adapter contract.
 - [ ] Keep untrusted program execution disabled until runtime authority is independently reviewed.
