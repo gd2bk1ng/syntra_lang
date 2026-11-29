@@ -294,7 +294,7 @@ mod tests {
             " goal deploy { description \"ship\" priority 1 target 1 }",
             " effects { network }",
             " uncertainty { confidence 0.8 assumption \"staging\" evidence 1 source \"telemetry\" }",
-            " governance { requires \"human\" approval \"operator\" policy \"release\" constraint risk <= 0.8 }",
+            " governance { requires human approval operator policy \"release\" constraint risk <= 0.8 }",
             "}"
         );
 
