@@ -95,6 +95,7 @@ The exact source checkpoint, toolchain, hardware class, commands, and results ar
 The dedicated `r79-adversarial-ledger-identity` branch currently contains the following review changes:
 
 - `302f4fd`: cross-ledger capability transfer regression test, asserting rejection without mutation.
-- `5c4fb98`: non-cloneable, coordinator-bound `HostProvisionManager`; public capability grants require the matching manager; mismatched-manager rejection and no-mutation tests.
+- `5c4fb98`: non-cloneable, coordinator-bound `HostProvisionManager`; public capability grants require the matching manager; mismatched-manager rejection and no-mutation unit tests.
+- `7d234d6`: integration tests exercise the exported host-provisioning API through the public crate surface.
 
 Status for this review delta: **UNVERIFIED LOCALLY**. The GitHub edits are committed, but they have not been run through rustfmt, cargo check, the Rust test suite, or clippy on the maintainer's machine. Do not treat this branch's new runtime changes as verified until those gates pass.
