@@ -67,11 +67,12 @@ The IR includes CPU, memory, latency, energy, and cost budgets. It does not coll
 
 - Integrated source branch: docs-and-publication-integration.
 - Verified source checkpoint: f47e1d32567e12e04905628bdd41ec90b883b6c0.
-- GitHub Actions run: **#347 — success** on the exact source checkpoint.
+- Latest fully verified PR head: 6469f63a7164e073ff56f1e90e550e47d9c8747f.
+- GitHub Actions run: **#349 — success** on that exact PR head (run #347 also passed the source checkpoint).
 - Passed steps: cargo fmt --all -- --check; cargo check --all-targets; cargo test --all-targets; cargo clippy --all-targets --all-features -- -D warnings.
 - Test results: **200 passed, 0 failed** across the library and integration-test targets.
 - The successful run supersedes earlier failed attempts while integrating the runtime and documentation work.
-- The final local development-rig verification remains pending; CI verification is not a substitute for the maintainer's target hardware/toolchain check.
+- The final local development-rig verification remains pending; CI verification is not a substitute for the maintainer's target hardware/toolchain check. Subsequent documentation-only updates do not alter the verified Rust source.
 
 Status: **VERIFIED IN CI** for the source checkpoint above. Production readiness and security assurance remain unclaimed; independent runtime adversarial review is still required.
 
