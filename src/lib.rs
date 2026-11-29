@@ -33,7 +33,7 @@ pub use invariants::*;
 pub use lexer::{LexError, Lexer};
 pub use diagnostics::{Diagnostic, DiagnosticEngine, DiagnosticSeverity};
 pub use parser::{ParseError, ParseReport, Parser, TokenCursor};
-pub use pipeline::{compile_source, validate_source, PipelineError};
+pub use pipeline::{compile_cognitive_ir, compile_source, validate_source, PipelineError};
 pub use semantic::{
     CallableKind, SemanticCallable, SemanticEffect, SemanticExpression, SemanticGoal,
     SemanticGovernance, SemanticIntent, SemanticParameter, SemanticProgram, SemanticText,
