@@ -173,11 +173,11 @@ The long-term compilation model is expected to evolve toward:
 
 `SyntraLang source -> AST -> semantic model -> Cognitive IR -> runtime/backend`
 
-The Cognitive IR is a future design target. It is not implemented by the
-current lexical milestone.
+The Cognitive IR foundation is now implemented as a provider-neutral contract.
+It preserves semantic information and declares execution requirements without
+selecting a model, provider, network service, or runtime backend.
 
-The IR should preserve semantic information that would otherwise disappear
-during ordinary lowering.
+Full runtime execution remains outside the language layer.
 
 ## 5. Design constraints
 
@@ -219,10 +219,16 @@ At the current milestone:
 - strict malformed-input handling exists;
 - Unicode XID-based identifiers exist;
 - the formal grammar is still a draft;
-- parser/AST integration is not yet complete;
-- semantic implementations for the concepts above are not yet complete;
-- Cognitive IR is not yet implemented;
-- governance and self-modification remain research/design concerns.
+- parser/AST integration for the currently staged cognitive constructs exists;
+- structural validation and the ValidatedProgram -> VerifiedProgram proof-state
+  boundary are implemented;
+- a normalized semantic model exists for intents, goals, effects, uncertainty,
+  governance, and callable declarations;
+- provider-neutral Cognitive IR execution contracts exist;
+- runtime model execution, persistent memory, adaptive execution, and hardware
+  telemetry remain outside SyntraLang and belong to Syntra Kernel/SMAL;
+- governance enforcement remains split between language verification and the
+  separate runtime capability system.
 
 The contract will be updated as implementation and testing establish stronger
 evidence.
