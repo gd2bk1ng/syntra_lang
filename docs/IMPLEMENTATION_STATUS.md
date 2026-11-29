@@ -65,20 +65,21 @@ The IR includes CPU, memory, latency, energy, and cost budgets. It does not coll
 
 ## Verification record
 
-- Original integrated source checkpoint: a324da982d1e7ace73b01575d55f73bb70d8a284.
-- Documentation and engineering integration branch: docs-and-publication-integration.
-- Rustfmt cleanup was applied through the official stable rustfmt tool. The formatter's own verification step passed.
-- GitHub Actions run 324 initially failed at formatting; compilation and later stages were skipped.
-- After the formatting-only cleanup, GitHub Actions run 328 passed formatting but failed at cargo check. The compiler identified type inference, callback contract, ledger accessor visibility, deprecated atomic update calls, and one unused preflight variable in the runtime integration.
-- Focused source fixes for those diagnostics have since been committed. A fresh full CI run is still pending; no compilation, test, or Clippy success is claimed yet.
+- Integrated source branch: docs-and-publication-integration.
+- Verified source checkpoint: f47e1d32567e12e04905628bdd41ec90b883b6c0.
+- GitHub Actions run: **#347 — success** on the exact source checkpoint.
+- Passed steps: cargo fmt --all -- --check; cargo check --all-targets; cargo test --all-targets; cargo clippy --all-targets --all-features -- -D warnings.
+- Test results: **200 passed, 0 failed** across the library and integration-test targets.
+- The successful run supersedes earlier failed attempts while integrating the runtime and documentation work.
+- The final local development-rig verification remains pending; CI verification is not a substitute for the maintainer's target hardware/toolchain check.
 
-Current status: **UNVERIFIED** for cargo check, cargo test, and Clippy on the latest integration branch. Formatting passed on the immediately preceding source checkpoint; the exact latest commit still needs the complete CI gate.
+Status: **VERIFIED IN CI** for the source checkpoint above. Production readiness and security assurance remain unclaimed; independent runtime adversarial review is still required.
 
-The exact commit must pass all required checks before it is described as green or merged.
+The exact source checkpoint and named checks are recorded so later documentation-only commits do not obscure which code was verified.
 
 ## Release-readiness gaps
 
-- Fresh full Rust verification on the integrated branch.
+- Run the full Rust gate on the maintainer's local development rig and record the toolchain/hardware result.
 - Adversarial review of the runtime capability ledger and invocation lifecycle.
 - Reconcile grammar and examples against parser fixtures.
 - Fuzz/property testing for lexer, parser, invariants, and runtime state machines.
