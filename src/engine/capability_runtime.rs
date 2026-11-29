@@ -1461,7 +1461,7 @@ mod tests {
 
         assert_eq!(
             ledger.commit_abandonment(&plan),
-            Err(CapabilityRuntimeError::InvalidTerminationAncestry(transfer))
+            Err(CapabilityRuntimeError::InvalidTerminationTransfer(transfer))
         );
         assert_eq!(ledger.version(), version);
         assert_eq!(
@@ -1738,7 +1738,7 @@ mod tests {
 
         assert_eq!(
             ledger.commit_abandonment(&plan),
-            Err(CapabilityRuntimeError::InvalidTerminationTransfer(transfer))
+            Err(CapabilityRuntimeError::InvalidTerminationAncestry(transfer))
         );
         assert_eq!(ledger.version(), version);
         assert_eq!(
