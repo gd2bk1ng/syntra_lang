@@ -10,10 +10,12 @@
 //! In particular, semantic verification cannot be invoked through this API on a
 //! raw AST.
 
+use crate::cognitive_ir::CognitiveIrProgram;
 use crate::diagnostics::{Diagnostic, DiagnosticEngine};
 use crate::invariants::{validate_program_invariants, AstInvariantReport};
 use crate::lexer::{LexError, Lexer};
 use crate::parser::{ParseError, Parser};
+use crate::semantic::SemanticProgram;
 use crate::validated::ValidatedProgram;
 use crate::verify::{SemanticVerifier, VerifiedProgram};
 
@@ -119,6 +121,20 @@ fn error_source_from_invariant<'src>(
 ///
 /// This is useful to compiler tooling that needs the proof-state boundary but
 /// does not yet want semantic diagnostics.
+/// Compile source through verification and lower the verified result into
+/// provider-neutral Cognitive IR.
+pub fn compile_cognitive_ir<'src>(
+    source: &'src str,
+) -> Result<CognitiveIrProgram<'src>, PipelineError<'src>> {
+    let verified = compile_source(source)?;
+    let semantic = SemanticProgram::from_verified(&verified);
+    Ok(CognitiveIrProgram::from_semantic(semantic))
+}
+
+/// Parse and structurally validate source without performing semantic verification.
+///
+/// This is useful to compiler tooling that needs the proof-state boundary but
+/// does not yet want semantic diagnostics.
 pub fn validate_source<'src>(source: &'src str) -> Result<ValidatedProgram<'src>, PipelineError<'src>> {
     let tokens = Lexer::new(source).tokenize().map_err(PipelineError::Lex)?;
     let mut parser = Parser::new(&tokens);
@@ -155,6 +171,17 @@ mod tests {
         let source = "fn compute() {}";
         let result = validate_source(source).expect("parser-generated AST should be structurally valid");
         assert_eq!(result.source(), source);
+    }
+
+    #[test]
+    #[test]
+    fn canonical_pipeline_can_lower_verified_source_into_cognitive_ir() {
+        let ir = compile_cognitive_ir("intent release { goal deploy { description \"ship\" } }")
+            .expect("source should lower into Cognitive IR");
+
+        assert_eq!(ir.semantic.intents[0].name, "release");
+        assert!(ir.execution.constraints.local_only);
+        assert!(!ir.execution.constraints.allow_network);
     }
 
     #[test]
