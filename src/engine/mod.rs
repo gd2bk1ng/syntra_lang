@@ -16,6 +16,6 @@ pub use capability_runtime::{
     CapabilityTransferState, TransferId,
 };
 pub use runtime::{
-    InvocationId, InvocationState, RegistryId, RuntimeCoordinator, RuntimeError,
-    RuntimeInvocationRecord,
+    HostProvisionManager, InvocationId, InvocationState, RegistryId, RuntimeCoordinator,
+    RuntimeError, RuntimeInvocationRecord,
 };

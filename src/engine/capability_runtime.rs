@@ -123,6 +123,7 @@ pub enum CapabilityRuntimeError {
     InstanceIdExhausted,
     TransferIdExhausted,
     VersionExhausted,
+    InvalidProvisioningAuthority,
     UnknownCapability(CapabilityInstanceId),
     UnknownTransfer(TransferId),
     DuplicateCapability(CapabilityInstanceId),

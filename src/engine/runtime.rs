@@ -370,6 +370,18 @@ pub struct RuntimeCoordinator {
     capability_ledger: CapabilityLedger,
 }
 
+/// Host-held authority to provision capability instances into exactly one
+/// runtime coordinator.
+///
+/// This token is intentionally non-cloneable and has no public constructor.
+/// Keep it within the trusted host boundary; do not pass it to untrusted agents.
+#[must_use = "the host provisioning manager is required to grant runtime capabilities"]
+#[derive(Debug)]
+pub struct HostProvisionManager {
+    registry_id: RegistryId,
+    ledger_id: LedgerId,
+}
+
 impl RuntimeCoordinator {
     pub fn new() -> Result<Self, RuntimeError> {
         let ledger_id = LedgerId::mint().ok_or(RuntimeError::LedgerIdExhausted)?;
@@ -378,6 +390,22 @@ impl RuntimeCoordinator {
             authority: CoordinatorPrivilegeToken::new(),
             capability_ledger: CapabilityLedger::new(ledger_id),
         })
+    }
+
+    /// Create a coordinator together with the host-only authority required to
+    /// provision capability instances into it.
+    ///
+    /// The returned manager is bound to this coordinator's registry and ledger.
+    /// It is deliberately not stored on the coordinator or made globally
+    /// obtainable from an existing coordinator.
+    pub fn new_with_host_provision_manager(
+    ) -> Result<(Self, HostProvisionManager), RuntimeError> {
+        let coordinator = Self::new()?;
+        let manager = HostProvisionManager {
+            registry_id: coordinator.registry_id(),
+            ledger_id: coordinator.capability_ledger_id(),
+        };
+        Ok((coordinator, manager))
     }
 
     pub const fn registry_id(&self) -> RegistryId {
@@ -691,7 +719,26 @@ impl RuntimeCoordinator {
         self.capability_ledger.version()
     }
 
+    /// Grant a capability only when supplied with the host manager created
+    /// alongside this exact coordinator.
     pub fn grant_capability(
+        &mut self,
+        manager: &HostProvisionManager,
+        invocation: InvocationId,
+        kind: super::identity::CapabilityId,
+    ) -> Result<CapabilityInstanceId, CapabilityRuntimeError> {
+        if manager.registry_id != self.registry.id
+            || manager.ledger_id != self.capability_ledger.ledger_id()
+        {
+            return Err(CapabilityRuntimeError::InvalidProvisioningAuthority);
+        }
+
+        self.grant_capability_unchecked(invocation, kind)
+    }
+
+    /// Internal grant path. Kept private to this module so ordinary crate
+    /// callers cannot bypass the host provisioning token.
+    fn grant_capability_unchecked(
         &mut self,
         invocation: InvocationId,
         kind: super::identity::CapabilityId,
@@ -774,10 +821,10 @@ mod tests {
     fn capability_instance_ids_are_bound_to_their_ledger() {
         let mut first = RuntimeCoordinator::new().unwrap();
         let first_root = executing_root(&mut first);
-        let first_cap = first.grant_capability(first_root, super::super::identity::CapabilityId::ReadFile).unwrap();
+        let first_cap = first.grant_capability_unchecked(first_root, super::super::identity::CapabilityId::ReadFile).unwrap();
         let mut second = RuntimeCoordinator::new().unwrap();
         let second_root = executing_root(&mut second);
-        let second_cap = second.grant_capability(second_root, super::super::identity::CapabilityId::ReadFile).unwrap();
+        let second_cap = second.grant_capability_unchecked(second_root, super::super::identity::CapabilityId::ReadFile).unwrap();
         assert_ne!(first.capability_ledger_id(), second.capability_ledger_id());
         assert_ne!(first_cap, second_cap);
         assert_eq!(first_cap.value(), second_cap.value());
@@ -793,14 +840,14 @@ mod tests {
         let first_child = first.prepare_child(first_root).unwrap();
         first.commit(first_child).unwrap();
         first.begin_execution(first_child).unwrap();
-        let first_cap = first.grant_capability(first_root, super::super::identity::CapabilityId::ReadFile).unwrap();
+        let first_cap = first.grant_capability_unchecked(first_root, super::super::identity::CapabilityId::ReadFile).unwrap();
         let first_transfer = first.transfer_batch(first_root, &[CapabilityTransferRequest::new(first_cap, first_child)]).unwrap()[0];
         let mut second = RuntimeCoordinator::new().unwrap();
         let second_root = executing_root(&mut second);
         let second_child = second.prepare_child(second_root).unwrap();
         second.commit(second_child).unwrap();
         second.begin_execution(second_child).unwrap();
-        let second_cap = second.grant_capability(second_root, super::super::identity::CapabilityId::ReadFile).unwrap();
+        let second_cap = second.grant_capability_unchecked(second_root, super::super::identity::CapabilityId::ReadFile).unwrap();
         let second_transfer = second.transfer_batch(second_root, &[CapabilityTransferRequest::new(second_cap, second_child)]).unwrap()[0];
         assert_ne!(first_transfer, second_transfer);
         assert_eq!(first_transfer.value(), second_transfer.value());
@@ -813,7 +860,7 @@ mod tests {
         let mut first = RuntimeCoordinator::new().unwrap();
         let first_root = executing_root(&mut first);
         let first_capability = first
-            .grant_capability(first_root, super::super::identity::CapabilityId::ReadFile)
+            .grant_capability_unchecked(first_root, super::super::identity::CapabilityId::ReadFile)
             .unwrap();
 
         let mut second = RuntimeCoordinator::new().unwrap();
@@ -822,7 +869,7 @@ mod tests {
         second.commit(second_child).unwrap();
         second.begin_execution(second_child).unwrap();
         let second_capability = second
-            .grant_capability(second_root, super::super::identity::CapabilityId::ReadFile)
+            .grant_capability_unchecked(second_root, super::super::identity::CapabilityId::ReadFile)
             .unwrap();
 
         assert_eq!(first_capability.value(), second_capability.value());
@@ -855,6 +902,73 @@ mod tests {
         );
         assert_eq!(
             second.capability_instance(second_capability).unwrap().state(),
+            super::super::capability_runtime::CapabilityInstanceState::Available
+        );
+    }
+
+    #[test]
+    fn host_provision_manager_can_grant_to_its_bound_coordinator() {
+        let (mut coordinator, manager) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let root = executing_root(&mut coordinator);
+        let ledger_version = coordinator.capability_ledger_version();
+
+        let capability = coordinator
+            .grant_capability(
+                &manager,
+                root,
+                super::super::identity::CapabilityId::ReadFile,
+            )
+            .unwrap();
+
+        assert_eq!(coordinator.capability_ledger_version(), ledger_version + 1);
+        assert_eq!(
+            coordinator.capability_instance(capability).unwrap().state(),
+            super::super::capability_runtime::CapabilityInstanceState::Available
+        );
+        assert_eq!(capability.ledger_id(), coordinator.capability_ledger_id());
+    }
+
+    #[test]
+    fn foreign_host_provision_manager_is_rejected_without_mutation() {
+        let (mut first, first_manager) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let (mut second, second_manager) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let second_root = executing_root(&mut second);
+
+        let first_version = first.capability_ledger_version();
+        let second_version = second.capability_ledger_version();
+        let first_instances = first.capability_ledger.instances().count();
+        let first_transfers = first.capability_ledger.transfers().count();
+        let second_instances = second.capability_ledger.instances().count();
+        let second_transfers = second.capability_ledger.transfers().count();
+
+        assert_eq!(
+            second.grant_capability(
+                &first_manager,
+                second_root,
+                super::super::identity::CapabilityId::ReadFile,
+            ),
+            Err(CapabilityRuntimeError::InvalidProvisioningAuthority)
+        );
+
+        assert_eq!(first.capability_ledger_version(), first_version);
+        assert_eq!(second.capability_ledger_version(), second_version);
+        assert_eq!(first.capability_ledger.instances().count(), first_instances);
+        assert_eq!(first.capability_ledger.transfers().count(), first_transfers);
+        assert_eq!(second.capability_ledger.instances().count(), second_instances);
+        assert_eq!(second.capability_ledger.transfers().count(), second_transfers);
+
+        let capability = second
+            .grant_capability(
+                &second_manager,
+                second_root,
+                super::super::identity::CapabilityId::ReadFile,
+            )
+            .unwrap();
+        assert_eq!(
+            second.capability_instance(capability).unwrap().state(),
             super::super::capability_runtime::CapabilityInstanceState::Available
         );
     }
@@ -1049,7 +1163,7 @@ mod tests {
         coordinator.begin_execution(child).unwrap();
 
         let capability = coordinator
-            .grant_capability(root, super::super::identity::CapabilityId::ReadFile)
+            .grant_capability_unchecked(root, super::super::identity::CapabilityId::ReadFile)
             .unwrap();
 
         let transfer = coordinator
@@ -1092,7 +1206,7 @@ mod tests {
         coordinator.commit(child).unwrap();
         coordinator.begin_execution(child).unwrap();
         let capability = coordinator
-            .grant_capability(root, super::super::identity::CapabilityId::ReadFile)
+            .grant_capability_unchecked(root, super::super::identity::CapabilityId::ReadFile)
             .unwrap();
         let transfer = coordinator
             .transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)])
@@ -1143,7 +1257,7 @@ mod tests {
         coordinator.begin_execution(grandchild).unwrap();
 
         let capability = coordinator
-            .grant_capability(root, super::super::identity::CapabilityId::ReadFile)
+            .grant_capability_unchecked(root, super::super::identity::CapabilityId::ReadFile)
             .unwrap();
         let parent_transfer = coordinator
             .transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)])
@@ -1252,7 +1366,7 @@ mod tests {
         coordinator.begin_execution(grandchild).unwrap();
 
         let capability = coordinator
-            .grant_capability(root, super::super::identity::CapabilityId::ReadFile)
+            .grant_capability_unchecked(root, super::super::identity::CapabilityId::ReadFile)
             .unwrap();
         let parent_transfer = coordinator
             .transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)])
@@ -1319,7 +1433,7 @@ mod tests {
         coordinator.begin_execution(grandchild).unwrap();
 
         let capability = coordinator
-            .grant_capability(root, super::super::identity::CapabilityId::ReadFile)
+            .grant_capability_unchecked(root, super::super::identity::CapabilityId::ReadFile)
             .unwrap();
         let parent_transfer = coordinator
             .transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)])
@@ -1400,7 +1514,7 @@ mod tests {
         coordinator.commit(child).unwrap();
         coordinator.begin_execution(child).unwrap();
         let capability = coordinator
-            .grant_capability(root, super::super::identity::CapabilityId::ReadFile)
+            .grant_capability_unchecked(root, super::super::identity::CapabilityId::ReadFile)
             .unwrap();
         let transfer = coordinator
             .transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)])
@@ -1441,7 +1555,7 @@ mod tests {
         let ledger_version = coordinator.capability_ledger_version();
 
         coordinator
-            .grant_capability(root, super::super::identity::CapabilityId::ReadFile)
+            .grant_capability_unchecked(root, super::super::identity::CapabilityId::ReadFile)
             .unwrap();
         let changed_ledger_version = coordinator.capability_ledger_version();
         assert!(changed_ledger_version > ledger_version);
@@ -1496,7 +1610,7 @@ mod tests {
         coordinator.begin_execution(grandchild).unwrap();
 
         let capability = coordinator
-            .grant_capability(root, super::super::identity::CapabilityId::ReadFile)
+            .grant_capability_unchecked(root, super::super::identity::CapabilityId::ReadFile)
             .unwrap();
         let parent_transfer = coordinator
             .transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)])
@@ -1559,7 +1673,7 @@ mod tests {
         coordinator.begin_execution(child).unwrap();
 
         let capability = coordinator
-            .grant_capability(root, super::super::identity::CapabilityId::ReadFile)
+            .grant_capability_unchecked(root, super::super::identity::CapabilityId::ReadFile)
             .unwrap();
         let incoming = coordinator
             .transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)])
@@ -1604,7 +1718,7 @@ mod tests {
         coordinator.begin_execution(sibling).unwrap();
 
         let capability = coordinator
-            .grant_capability(root, super::super::identity::CapabilityId::ReadFile)
+            .grant_capability_unchecked(root, super::super::identity::CapabilityId::ReadFile)
             .unwrap();
         let incoming = coordinator
             .transfer_batch(
