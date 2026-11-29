@@ -282,6 +282,20 @@ pub struct SemanticText<'src> {
     pub span: Span,
 }
 
+
+fn expression_span(expression: &Expression<'_>) -> Span {
+    match expression {
+        Expression::Identifier(_, span)
+        | Expression::Literal(_, span)
+        | Expression::Symbolic { span, .. }
+        | Expression::SelfModify { span, .. }
+        | Expression::Unary { span, .. }
+        | Expression::Binary { span, .. }
+        | Expression::Call { span, .. } => *span,
+        Expression::Block(block) => block.span,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -315,18 +329,5 @@ mod tests {
     fn semantic_model_is_not_constructible_from_semantically_invalid_source() {
         let result = compile_source("fn compute() -> Int { return true; }");
         assert!(matches!(result, Err(PipelineError::Semantic(_))));
-    }
-}
-
-fn expression_span(expression: &Expression<'_>) -> Span {
-    match expression {
-        Expression::Identifier(_, span)
-        | Expression::Literal(_, span)
-        | Expression::Symbolic { span, .. }
-        | Expression::SelfModify { span, .. }
-        | Expression::Unary { span, .. }
-        | Expression::Binary { span, .. }
-        | Expression::Call { span, .. } => *span,
-        Expression::Block(block) => block.span,
     }
 }
