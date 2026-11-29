@@ -210,6 +210,17 @@ impl RuntimeInvocationRegistry {
     /// Public APIs maintain these invariants; the full scan also makes future
     /// staged/replacement-state integration fail closed on malformed ancestry.
     fn validate_structure(&self) -> Result<(), RuntimeError> {
+        let mut expected_invocation_id = Some(1u64);
+        for id in self.records.keys() {
+            if expected_invocation_id != Some(id.sequence) {
+                return Err(RuntimeError::RegistryInvariantViolation);
+            }
+            expected_invocation_id = id.sequence.checked_add(1);
+        }
+        if expected_invocation_id != self.next_invocation_id {
+            return Err(RuntimeError::RegistryInvariantViolation);
+        }
+
         for (key, record) in &self.records {
             if *key != record.id
                 || key.registry != self.id
@@ -639,6 +650,24 @@ mod tests {
         coordinator.commit(root).unwrap();
         coordinator.begin_execution(root).unwrap();
         root
+    }
+
+    #[test]
+    fn forged_invocation_counter_cannot_replace_existing_record() {
+        let mut coordinator = RuntimeCoordinator::new().unwrap();
+        let root = coordinator.prepare_root().unwrap();
+        let original = coordinator.invocation(root).unwrap().clone();
+        let version = coordinator.registry.version;
+
+        coordinator.registry.next_invocation_id = Some(root.value());
+
+        assert_eq!(
+            coordinator.prepare_root(),
+            Err(RuntimeError::RegistryInvariantViolation)
+        );
+        assert_eq!(coordinator.registry.version, version);
+        assert_eq!(coordinator.invocation(root), Some(&original));
+        assert_eq!(coordinator.invocations().count(), 1);
     }
 
     #[test]
