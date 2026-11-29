@@ -34,6 +34,29 @@ impl CapabilityId {
 pub struct CapabilityOwnerId(u64);
 
 impl CapabilityOwnerId {
+    /// Mint an authority identity inside the engine's trusted bootstrap path.
+    ///
+    /// This constructor is intentionally restricted to the engine module tree;
+    /// callers outside the engine cannot manufacture an owner from an integer.
+    pub(super) fn mint() -> Option<Self> {
+        static NEXT_OWNER_ID: std::sync::atomic::AtomicU64 =
+            std::sync::atomic::AtomicU64::new(1);
+
+        NEXT_OWNER_ID
+            .fetch_update(
+                std::sync::atomic::Ordering::Relaxed,
+                std::sync::atomic::Ordering::Relaxed,
+                |next| next.checked_add(1),
+            )
+            .ok()
+            .map(Self)
+    }
+
+    #[cfg(test)]
+    pub(crate) const fn new_for_test(value: u64) -> Self {
+        Self(value)
+    }
+
     /// Return the stable numeric representation without exposing construction.
     pub const fn value(self) -> u64 {
         self.0
