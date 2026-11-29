@@ -136,6 +136,10 @@ pub enum CapabilityRuntimeError {
     CapabilityNotAvailable(CapabilityInstanceId),
     InvalidInvocationState(InvocationId),
     SameInvocationTransfer(InvocationId),
+    InvalidTransferRelationship {
+        source: InvocationId,
+        destination: InvocationId,
+    },
     InvalidTransferState(TransferId),
     RegistryInvariantViolation,
     ReturnSequenceExhausted,
