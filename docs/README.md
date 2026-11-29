@@ -1,0 +1,38 @@
+# SyntraLang Documentation
+
+This directory is the maintained technical documentation set. Source code and tests define implemented behavior; design contracts describe intended direction and must not be read as proof that every planned feature exists.
+
+## Start here
+
+1. [Getting Started](GETTING_STARTED.md)
+2. [Language Reference](LANGUAGE_REFERENCE.md)
+3. [Architecture](ARCHITECTURE.md)
+4. [Implementation Status](IMPLEMENTATION_STATUS.md)
+5. [Roadmap](ROADMAP.md)
+6. [FAQ](FAQ.md)
+
+## Compilation and semantic contracts
+
+- [Cognitive Compilation Contract](COGNITIVE_COMPILATION_CONTRACT.md)
+- [SyntraLang Language Contract](SYNTRALANG_LANGUAGE_CONTRACT.md)
+- [Implemented grammar snapshot](../syntra_grammar.ebnf)
+
+## Language and parser internals
+
+- [Lexical Contract Matrix](LEXICAL_CONTRACT_MATRIX.md)
+- [Borrowed Token and AST Architecture](BORROWED_TOKEN_ARCHITECTURE.md)
+- [Cognitive Syntax](COGNITIVE_SYNTAX_STAGING.md)
+- [Parser Architecture for Cognitive Primitives](PARSER_COGNITIVE_PRIMITIVES_SPEC.md)
+
+## Community and project operations
+
+- [Contributing](../CONTRIBUTING.md)
+- [Security Policy](../SECURITY.md)
+- [Support](../SUPPORT.md)
+- [Changelog](../CHANGELOG.md)
+- [Social Media Kit](SOCIAL_MEDIA_KIT.md)
+- [Citation metadata](../CITATION.cff)
+
+## Documentation policy
+
+Every behavior claim must be traceable to implementation, tests, or a clearly labelled design decision. Distinguish implemented foundation, partial/experimental, planned, verified, and unverified. Update relevant documentation in the same change as public API, grammar, or behavior changes.
