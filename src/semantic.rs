@@ -25,7 +25,7 @@ impl<'src> SemanticProgram<'src> {
     ///
     /// This conversion is intentionally infallible: semantic verification has
     /// already established the admissibility of the source structure.
-    pub fn from_verified(program: &'src VerifiedProgram<'src>) -> Self {
+    pub fn from_verified(program: &VerifiedProgram<'src>) -> Self {
         let mut callables = Vec::new();
         let mut intents = Vec::new();
 
@@ -101,7 +101,7 @@ pub struct SemanticIntent<'src> {
 }
 
 impl<'src> SemanticIntent<'src> {
-    fn from_ast(intent: &'src crate::ast::Intent<'src>) -> Self {
+    fn from_ast(intent: &crate::ast::Intent<'src>) -> Self {
         let mut goals = Vec::new();
         let mut effects = Vec::new();
         let mut uncertainty = SemanticUncertainty::default();
@@ -148,7 +148,7 @@ pub struct SemanticGoal<'src> {
 }
 
 impl<'src> SemanticGoal<'src> {
-    fn from_ast(goal: &'src crate::ast::Goal<'src>) -> Self {
+    fn from_ast(goal: &crate::ast::Goal<'src>) -> Self {
         let mut semantic = Self {
             name: goal.name,
             description: None,
@@ -186,7 +186,7 @@ pub struct SemanticUncertainty<'src> {
 }
 
 impl<'src> SemanticUncertainty<'src> {
-    fn from_ast(value: &'src crate::ast::Uncertainty<'src>) -> Self {
+    fn from_ast(value: &crate::ast::Uncertainty<'src>) -> Self {
         let mut result = Self::default();
 
         for member in &value.members {
@@ -215,7 +215,7 @@ pub struct SemanticGovernance<'src> {
 }
 
 impl<'src> SemanticGovernance<'src> {
-    fn from_ast(value: &'src crate::ast::Governance<'src>) -> Self {
+    fn from_ast(value: &crate::ast::Governance<'src>) -> Self {
         let mut result = Self::default();
 
         for member in &value.members {
