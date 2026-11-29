@@ -195,7 +195,7 @@ impl<'src> SemanticUncertainty<'src> {
                 UncertaintyMember::Assumption { value, span } => {
                     result.assumptions.push(SemanticText { value, span: *span });
                 }
-                UncertaintyMember::Evidence { value, .. } => result.evidence.push(SemanticExpression::from_ast(value)),
+                UncertaintyMember::Evidence { value, .. } => result.evidence.push(SemanticExpression::from_ast(value, source)),
                 UncertaintyMember::Source { value, span } => {
                     result.sources.push(SemanticText { value, span: *span });
                 }
@@ -230,7 +230,7 @@ impl<'src> SemanticGovernance<'src> {
                     result.policies.push(SemanticText { value, span: *span });
                 }
                 GovernanceMember::Constraint { value, .. } => {
-                    result.constraints.push(value);
+                    result.constraints.push(SemanticExpression::from_ast(value, source));
                 }
             }
         }
@@ -280,3 +280,4 @@ mod tests {
         assert!(matches!(result, Err(PipelineError::Semantic(_))));
     }
 }
+\nfn expression_span(expression: &Expression<'_>) -> Span {\n    match expression {\n        Expression::Identifier(_, span)\n        | Expression::Literal(_, span)\n        | Expression::Symbolic { span, .. }\n        | Expression::SelfModify { span, .. }\n        | Expression::Unary { span, .. }\n        | Expression::Binary { span, .. }\n        | Expression::Call { span, .. } => *span,\n        Expression::Block(block) => block.span,\n    }\n}\n
