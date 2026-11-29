@@ -24,7 +24,7 @@ fn host_manager_grants_capability_to_its_bound_coordinator() {
 
     assert_eq!(coordinator.capability_ledger_version(), before + 1);
     assert_eq!(
-        coordinator.capability_instance(capability).unwrap().state(),
+        coordinator.capability_instance(capability).copied().unwrap().state(),
         CapabilityInstanceState::Available
     );
     assert_eq!(capability.ledger_id(), coordinator.capability_ledger_id());
@@ -49,8 +49,8 @@ fn foreign_host_manager_is_rejected_without_mutation() {
             &[CapabilityTransferRequest::new(existing, child)],
         )
         .unwrap()[0];
-    let instance_before = *second.capability_instance(existing).unwrap();
-    let transfer_before = *second.capability_transfer(transfer).unwrap();
+    let instance_before = *second.capability_instance(existing).copied().unwrap();
+    let transfer_before = *second.capability_transfer(transfer).copied().unwrap();
 
     let first_before = first.capability_ledger_version();
     let second_before = second.capability_ledger_version();
@@ -62,15 +62,15 @@ fn foreign_host_manager_is_rejected_without_mutation() {
 
     assert_eq!(first.capability_ledger_version(), first_before);
     assert_eq!(second.capability_ledger_version(), second_before);
-    assert_eq!(second.capability_instance(existing), Some(instance_before));
-    assert_eq!(second.capability_transfer(transfer), Some(transfer_before));
+    assert_eq!(second.capability_instance(existing).copied(), Some(instance_before));
+    assert_eq!(second.capability_transfer(transfer).copied(), Some(transfer_before));
 
     let capability = second
         .grant_capability(&valid_manager, root, CapabilityId::WriteFile)
         .unwrap();
     assert_eq!(second.capability_ledger_version(), second_before + 1);
     assert_eq!(
-        second.capability_instance(capability).unwrap().state(),
+        second.capability_instance(capability).copied().unwrap().state(),
         CapabilityInstanceState::Available
     );
 }
@@ -95,8 +95,8 @@ fn host_manager_cannot_grant_to_non_executing_or_foreign_invocations() {
             &[CapabilityTransferRequest::new(capability, child)],
         )
         .unwrap()[0];
-    let instance_before = *coordinator.capability_instance(capability).unwrap();
-    let transfer_before = *coordinator.capability_transfer(transfer).unwrap();
+    let instance_before = *coordinator.capability_instance(capability).copied().unwrap();
+    let transfer_before = *coordinator.capability_transfer(transfer).copied().unwrap();
 
     let prepared = coordinator.prepare_root().unwrap();
     let version_before_prepared = coordinator.capability_ledger_version();
@@ -105,8 +105,8 @@ fn host_manager_cannot_grant_to_non_executing_or_foreign_invocations() {
         Err(CapabilityRuntimeError::InvalidInvocationState(prepared))
     );
     assert_eq!(coordinator.capability_ledger_version(), version_before_prepared);
-    assert_eq!(coordinator.capability_instance(capability), Some(instance_before));
-    assert_eq!(coordinator.capability_transfer(transfer), Some(transfer_before));
+    assert_eq!(coordinator.capability_instance(capability).copied(), Some(instance_before));
+    assert_eq!(coordinator.capability_transfer(transfer).copied(), Some(transfer_before));
 
     coordinator.commit(prepared).unwrap();
     let version_before_committed = coordinator.capability_ledger_version();
@@ -115,8 +115,8 @@ fn host_manager_cannot_grant_to_non_executing_or_foreign_invocations() {
         Err(CapabilityRuntimeError::InvalidInvocationState(prepared))
     );
     assert_eq!(coordinator.capability_ledger_version(), version_before_committed);
-    assert_eq!(coordinator.capability_instance(capability), Some(instance_before));
-    assert_eq!(coordinator.capability_transfer(transfer), Some(transfer_before));
+    assert_eq!(coordinator.capability_instance(capability).copied(), Some(instance_before));
+    assert_eq!(coordinator.capability_transfer(transfer).copied(), Some(transfer_before));
 
     let (mut foreign_coordinator, foreign_manager) =
         RuntimeCoordinator::new_with_host_provision_manager().unwrap();
@@ -134,8 +134,8 @@ fn host_manager_cannot_grant_to_non_executing_or_foreign_invocations() {
         Err(CapabilityRuntimeError::InvalidInvocationState(foreign_invocation))
     );
     assert_eq!(coordinator.capability_ledger_version(), version_before_foreign);
-    assert_eq!(coordinator.capability_instance(capability), Some(instance_before));
-    assert_eq!(coordinator.capability_transfer(transfer), Some(transfer_before));
+    assert_eq!(coordinator.capability_instance(capability).copied(), Some(instance_before));
+    assert_eq!(coordinator.capability_transfer(transfer).copied(), Some(transfer_before));
 
     // The manager remains bound to its own coordinator; the foreign manager
     // cannot be substituted to provision into this coordinator either.
@@ -149,6 +149,6 @@ fn host_manager_cannot_grant_to_non_executing_or_foreign_invocations() {
         Err(CapabilityRuntimeError::InvalidProvisioningAuthority)
     );
     assert_eq!(coordinator.capability_ledger_version(), version_before_wrong_manager);
-    assert_eq!(coordinator.capability_instance(capability), Some(instance_before));
-    assert_eq!(coordinator.capability_transfer(transfer), Some(transfer_before));
+    assert_eq!(coordinator.capability_instance(capability).copied(), Some(instance_before));
+    assert_eq!(coordinator.capability_transfer(transfer).copied(), Some(transfer_before));
 }
