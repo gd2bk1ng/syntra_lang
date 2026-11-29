@@ -294,4 +294,16 @@ mod tests {
         assert!(matches!(result, Err(PipelineError::Semantic(_))));
     }
 }
-\nfn expression_span(expression: &Expression<'_>) -> Span {\n    match expression {\n        Expression::Identifier(_, span)\n        | Expression::Literal(_, span)\n        | Expression::Symbolic { span, .. }\n        | Expression::SelfModify { span, .. }\n        | Expression::Unary { span, .. }\n        | Expression::Binary { span, .. }\n        | Expression::Call { span, .. } => *span,\n        Expression::Block(block) => block.span,\n    }\n}\n
+
+fn expression_span(expression: &Expression<'_>) -> Span {
+    match expression {
+        Expression::Identifier(_, span)
+        | Expression::Literal(_, span)
+        | Expression::Symbolic { span, .. }
+        | Expression::SelfModify { span, .. }
+        | Expression::Unary { span, .. }
+        | Expression::Binary { span, .. }
+        | Expression::Call { span, .. } => *span,
+        Expression::Block(block) => block.span,
+    }
+}
