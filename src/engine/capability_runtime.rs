@@ -7,25 +7,23 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::identity::{CapabilityId, CapabilityOwnerId};
+use super::identity::{CapabilityId, CapabilityOwnerId, LedgerId};
 use super::runtime::{InvocationId, InvocationState};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct CapabilityInstanceId(u64);
+pub struct CapabilityInstanceId { ledger: LedgerId, sequence: u64 }
 
 impl CapabilityInstanceId {
-    pub const fn value(self) -> u64 {
-        self.0
-    }
+    pub const fn ledger_id(self) -> LedgerId { self.ledger }
+    pub const fn value(self) -> u64 { self.sequence }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct TransferId(u64);
+pub struct TransferId { ledger: LedgerId, sequence: u64 }
 
 impl TransferId {
-    pub const fn value(self) -> u64 {
-        self.0
-    }
+    pub const fn ledger_id(self) -> LedgerId { self.ledger }
+    pub const fn value(self) -> u64 { self.sequence }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -233,6 +231,7 @@ struct PlannedTransfer {
 
 #[derive(Debug)]
 pub struct CapabilityLedger {
+    ledger_id: LedgerId,
     version: u64,
     next_instance_id: Option<u64>,
     next_transfer_id: Option<u64>,
@@ -244,8 +243,9 @@ pub struct CapabilityLedger {
 }
 
 impl CapabilityLedger {
-    pub(crate) fn new() -> Self {
+    pub(crate) fn new(ledger_id: LedgerId) -> Self {
         Self {
+            ledger_id,
             version: 0,
             next_instance_id: Some(1),
             next_transfer_id: Some(1),
@@ -256,6 +256,8 @@ impl CapabilityLedger {
             transfers: BTreeMap::new(),
         }
     }
+
+    pub const fn ledger_id(&self) -> LedgerId { self.ledger_id }
 
     pub const fn version(&self) -> u64 {
         self.version
@@ -300,7 +302,7 @@ impl CapabilityLedger {
             .ok_or(CapabilityRuntimeError::InstanceIdExhausted)?;
         let next_instance_id = sequence.checked_add(1);
 
-        let id = CapabilityInstanceId(sequence);
+        let id = CapabilityInstanceId { ledger: self.ledger_id, sequence };
         self.instances.insert(
             id,
             CapabilityInstanceRecord {
@@ -416,7 +418,7 @@ impl CapabilityLedger {
             };
 
             planned.push(PlannedTransfer {
-                id: TransferId(transfer_sequence),
+                id: TransferId { ledger: self.ledger_id, sequence: transfer_sequence },
                 capability: request.capability,
                 source_invocation,
                 destination_invocation: request.destination,
@@ -635,7 +637,7 @@ impl CapabilityLedger {
                 .any(|(id, snapshot)| *id != snapshot.id)
         {
             return Err(CapabilityRuntimeError::InvalidTerminationTransfer(
-                plan.transfers.first().copied().unwrap_or(TransferId(0)),
+                plan.transfers.first().copied().unwrap_or(TransferId { ledger: self.ledger_id, sequence: 0 }),
             ));
         }
 
@@ -671,7 +673,7 @@ impl CapabilityLedger {
             .collect();
         if expected != plan.transfers {
             return Err(CapabilityRuntimeError::InvalidTerminationTransfer(
-                plan.transfers.first().copied().unwrap_or(TransferId(0)),
+                plan.transfers.first().copied().unwrap_or(TransferId { ledger: self.ledger_id, sequence: 0 }),
             ));
         }
 
@@ -795,7 +797,7 @@ impl CapabilityLedger {
                 .any(|(id, snapshot)| *id != snapshot.id)
         {
             return Err(CapabilityRuntimeError::InvalidTerminationTransfer(
-                plan.transfers.first().copied().unwrap_or(TransferId(0)),
+                plan.transfers.first().copied().unwrap_or(TransferId { ledger: self.ledger_id, sequence: 0 }),
             ));
         }
 
@@ -934,7 +936,7 @@ impl CapabilityLedger {
         let mut max_return_sequence: Option<u64> = None;
 
         for (id, instance) in &self.instances {
-            if *id != instance.id {
+            if id.ledger_id() != self.ledger_id || instance.id.ledger_id() != self.ledger_id || *id != instance.id {
                 return Err(CapabilityRuntimeError::RegistryInvariantViolation);
             }
 
@@ -953,7 +955,7 @@ impl CapabilityLedger {
         }
 
         for (id, transfer) in &self.transfers {
-            if *id != transfer.id {
+            if id.ledger_id() != self.ledger_id || transfer.id.ledger_id() != self.ledger_id || transfer.capability.ledger_id() != self.ledger_id || transfer.parent_transfer.is_some_and(|parent| parent.ledger_id() != self.ledger_id) || *id != transfer.id {
                 return Err(CapabilityRuntimeError::RegistryInvariantViolation);
             }
 
@@ -1272,7 +1274,7 @@ mod tests {
 
     #[test]
     fn forged_zero_return_sequence_is_rejected() {
-        let mut ledger = CapabilityLedger::new();
+        let mut ledger = CapabilityLedger::new(LedgerId::mint().expect("test ledger identity available"));
         let (root, child, root_owner, child_owner) = ids();
         let capability = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
         let transfer = ledger
@@ -1300,7 +1302,7 @@ mod tests {
 
     #[test]
     fn forged_return_sequence_gap_is_rejected() {
-        let mut ledger = CapabilityLedger::new();
+        let mut ledger = CapabilityLedger::new(LedgerId::mint().expect("test ledger identity available"));
         let (root, child, root_owner, child_owner) = ids();
         let capability = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
         let transfer = ledger
@@ -1329,7 +1331,7 @@ mod tests {
 
     #[test]
     fn return_sequence_counter_rejects_missing_intermediate_sequence() {
-        let mut ledger = CapabilityLedger::new();
+        let mut ledger = CapabilityLedger::new(LedgerId::mint().expect("test ledger identity available"));
         let (root, child, root_owner, child_owner) = ids();
         let first = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
         let second = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
@@ -1368,7 +1370,7 @@ mod tests {
     #[test]
     fn forged_replacement_parent_link_is_rejected_by_structure_validation() {
         let (root, child, grandchild, root_owner, child_owner, grandchild_owner) = ids_three();
-        let mut ledger = CapabilityLedger::new();
+        let mut ledger = CapabilityLedger::new(LedgerId::mint().expect("test ledger identity available"));
         let capability = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
         let parent_transfer = ledger
             .transfer_batch(
@@ -1436,7 +1438,7 @@ mod tests {
     #[test]
     fn forged_replacement_capability_is_rejected_by_abandonment_snapshot() {
         let (root, child, root_owner, child_owner) = ids();
-        let mut ledger = CapabilityLedger::new();
+        let mut ledger = CapabilityLedger::new(LedgerId::mint().expect("test ledger identity available"));
         let capability = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
         let replacement = ledger.grant(root_owner, CapabilityId::WriteFile).unwrap();
         let transfer = ledger
@@ -1485,7 +1487,7 @@ mod tests {
     #[test]
     fn forged_replacement_transfer_is_rejected_by_termination_snapshot() {
         let (root, child, root_owner, child_owner) = ids();
-        let mut ledger = CapabilityLedger::new();
+        let mut ledger = CapabilityLedger::new(LedgerId::mint().expect("test ledger identity available"));
         let capability = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
         let transfer = ledger
             .transfer_batch(
@@ -1534,7 +1536,7 @@ mod tests {
 
     #[test]
     fn forged_parent_link_is_rejected_by_termination_snapshot() {
-        let mut ledger = CapabilityLedger::new();
+        let mut ledger = CapabilityLedger::new(LedgerId::mint().expect("test ledger identity available"));
         let (root, child, root_owner, child_owner) = ids();
         let capability = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
         let parent = ledger
@@ -1556,7 +1558,7 @@ mod tests {
             })
             .unwrap();
 
-        let forged_parent = TransferId(parent.0 + 1);
+        let forged_parent = TransferId { ledger: ledger.ledger_id, sequence: parent.value() + 1 };
         ledger.transfers.get_mut(&parent).unwrap().parent_transfer = Some(forged_parent);
         let version = ledger.version;
 
@@ -1580,7 +1582,7 @@ mod tests {
 
     #[test]
     fn forged_destination_invocation_is_rejected_by_abandonment_snapshot() {
-        let mut ledger = CapabilityLedger::new();
+        let mut ledger = CapabilityLedger::new(LedgerId::mint().expect("test ledger identity available"));
         let (root, child, root_owner, child_owner) = ids();
         let capability = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
         let transfer = ledger
@@ -1626,7 +1628,7 @@ mod tests {
 
     #[test]
     fn forged_capability_association_is_rejected_by_termination_snapshot() {
-        let mut ledger = CapabilityLedger::new();
+        let mut ledger = CapabilityLedger::new(LedgerId::mint().expect("test ledger identity available"));
         let (root, child, root_owner, child_owner) = ids();
         let first = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
         let second = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
@@ -1673,7 +1675,7 @@ mod tests {
 
     #[test]
     fn forged_source_owner_is_rejected_by_abandonment_snapshot() {
-        let mut ledger = CapabilityLedger::new();
+        let mut ledger = CapabilityLedger::new(LedgerId::mint().expect("test ledger identity available"));
         let (root, child, root_owner, child_owner) = ids();
         let capability = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
         let transfer = ledger
@@ -1717,7 +1719,7 @@ mod tests {
     #[test]
     fn forged_replacement_source_owner_is_rejected_by_abandonment_snapshot() {
         let (root, child, root_owner, child_owner) = ids();
-        let mut ledger = CapabilityLedger::new();
+        let mut ledger = CapabilityLedger::new(LedgerId::mint().expect("test ledger identity available"));
         let capability = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
         let transfer = ledger
             .transfer_batch(
@@ -1762,7 +1764,7 @@ mod tests {
     #[test]
     fn capability_kind_and_instance_identity_are_distinct() {
         let (_, _, root_owner, _) = ids();
-        let mut ledger = CapabilityLedger::new();
+        let mut ledger = CapabilityLedger::new(LedgerId::mint().expect("test ledger identity available"));
         let first = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
         let second = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
 
@@ -1780,7 +1782,7 @@ mod tests {
     #[test]
     fn transfer_batch_preflights_all_entries_before_mutation() {
         let (root, child, root_owner, child_owner) = ids();
-        let mut ledger = CapabilityLedger::new();
+        let mut ledger = CapabilityLedger::new(LedgerId::mint().expect("test ledger identity available"));
         let first = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
         let second = ledger.grant(root_owner, CapabilityId::WriteFile).unwrap();
         let version = ledger.version();
@@ -1817,7 +1819,7 @@ mod tests {
     #[test]
     fn consumption_requires_an_executing_authority() {
         let (root, _, root_owner, _) = ids();
-        let mut ledger = CapabilityLedger::new();
+        let mut ledger = CapabilityLedger::new(LedgerId::mint().expect("test ledger identity available"));
         let capability = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
 
         assert_eq!(
@@ -1837,7 +1839,7 @@ mod tests {
     #[test]
     fn consumed_capability_cannot_be_consumed_again() {
         let (root, _, root_owner, _) = ids();
-        let mut ledger = CapabilityLedger::new();
+        let mut ledger = CapabilityLedger::new(LedgerId::mint().expect("test ledger identity available"));
         let capability = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
 
         ledger
@@ -1862,7 +1864,7 @@ mod tests {
         let (root, child, root_owner, child_owner) = ids();
         let grandchild = InvocationId::new_for_test(3);
         let grandchild_owner = CapabilityOwnerId::new_for_test(3);
-        let mut ledger = CapabilityLedger::new();
+        let mut ledger = CapabilityLedger::new(LedgerId::mint().expect("test ledger identity available"));
         let capability = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
 
         let parent_transfer = ledger
@@ -1936,7 +1938,7 @@ mod tests {
         let (root, child, root_owner, child_owner) = ids();
         let grandchild = InvocationId::new_for_test(3);
         let grandchild_owner = CapabilityOwnerId::new_for_test(3);
-        let mut ledger = CapabilityLedger::new();
+        let mut ledger = CapabilityLedger::new(LedgerId::mint().expect("test ledger identity available"));
         let capability = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
 
         let parent_transfer = ledger
@@ -2010,7 +2012,7 @@ mod tests {
     #[test]
     fn stale_termination_plan_cannot_mutate_the_ledger() {
         let (root, child, root_owner, child_owner) = ids();
-        let mut ledger = CapabilityLedger::new();
+        let mut ledger = CapabilityLedger::new(LedgerId::mint().expect("test ledger identity available"));
         let capability = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
         ledger
             .transfer_batch(
@@ -2045,7 +2047,7 @@ mod tests {
     #[test]
     fn forged_return_sequence_state_is_rejected() {
         let (root, child, root_owner, child_owner) = ids();
-        let mut ledger = CapabilityLedger::new();
+        let mut ledger = CapabilityLedger::new(LedgerId::mint().expect("test ledger identity available"));
         let capability = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
         let transfer = ledger
             .transfer_batch(
@@ -2073,7 +2075,7 @@ mod tests {
     #[test]
     fn duplicate_return_sequences_are_rejected_independently() {
         let (root, child, root_owner, child_owner) = ids();
-        let mut ledger = CapabilityLedger::new();
+        let mut ledger = CapabilityLedger::new(LedgerId::mint().expect("test ledger identity available"));
         let first = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
         let second = ledger.grant(root_owner, CapabilityId::WriteFile).unwrap();
         ledger
@@ -2115,7 +2117,7 @@ mod tests {
     #[test]
     fn missing_return_sequence_is_rejected_independently() {
         let (root, child, root_owner, child_owner) = ids();
-        let mut ledger = CapabilityLedger::new();
+        let mut ledger = CapabilityLedger::new(LedgerId::mint().expect("test ledger identity available"));
         let capability = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
         let transfer = ledger
             .transfer_batch(
@@ -2150,7 +2152,7 @@ mod tests {
         let (root, child, root_owner, child_owner) = ids();
         let grandchild = InvocationId::new_for_test(3);
         let grandchild_owner = CapabilityOwnerId::new_for_test(3);
-        let mut ledger = CapabilityLedger::new();
+        let mut ledger = CapabilityLedger::new(LedgerId::mint().expect("test ledger identity available"));
         let capability = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
 
         let parent_transfer = ledger
@@ -2218,7 +2220,7 @@ mod tests {
     #[test]
     fn returned_child_cannot_be_forged_after_parent_return() {
         let (root, child, root_owner, child_owner) = ids();
-        let mut ledger = CapabilityLedger::new();
+        let mut ledger = CapabilityLedger::new(LedgerId::mint().expect("test ledger identity available"));
         let capability = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
         let parent_transfer = ledger
             .transfer_batch(
@@ -2244,7 +2246,7 @@ mod tests {
         ledger.next_return_sequence = Some(2);
         assert!(ledger.validate_structure().is_ok());
 
-        let forged_child = TransferId(2);
+        let forged_child = TransferId { ledger: ledger.ledger_id, sequence: 2 };
         ledger.transfers.insert(
             forged_child,
             CapabilityTransferRecord {
@@ -2270,7 +2272,7 @@ mod tests {
     #[test]
     fn return_sequence_maximum_is_allocated_then_exhausted_atomically() {
         let (root, child, root_owner, child_owner) = ids();
-        let mut ledger = CapabilityLedger::new();
+        let mut ledger = CapabilityLedger::new(LedgerId::mint().expect("test ledger identity available"));
         let first = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
         let transfer = ledger
             .transfer_batch(
