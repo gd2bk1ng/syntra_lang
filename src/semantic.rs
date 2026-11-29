@@ -141,9 +141,9 @@ impl<'src> SemanticIntent<'src> {
 pub struct SemanticGoal<'src> {
     pub name: &'src str,
     pub description: Option<&'src str>,
-    pub priority: Option<&'src Expression<'src>>,
-    pub condition: Option<&'src Expression<'src>>,
-    pub target: Option<&'src Expression<'src>>,
+    pub priority: Option<SemanticExpression<'src>>,
+    pub condition: Option<SemanticExpression<'src>>,
+    pub target: Option<SemanticExpression<'src>>,
     pub span: Span,
 }
 
@@ -161,9 +161,9 @@ impl<'src> SemanticGoal<'src> {
         for member in &goal.members {
             match member {
                 GoalMember::Description { value, .. } => semantic.description = Some(value),
-                GoalMember::Priority { value, .. } => semantic.priority = Some(value),
-                GoalMember::Condition { value, .. } => semantic.condition = Some(value),
-                GoalMember::Target { value, .. } => semantic.target = Some(value),
+                GoalMember::Priority { value, .. } => semantic.priority = Some(SemanticExpression::from_ast(value, source)),
+                GoalMember::Condition { value, .. } => semantic.condition = Some(SemanticExpression::from_ast(value, source)),
+                GoalMember::Target { value, .. } => semantic.target = Some(SemanticExpression::from_ast(value, source)),
             }
         }
 
@@ -179,9 +179,9 @@ pub struct SemanticEffect<'src> {
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct SemanticUncertainty<'src> {
-    pub confidence: Option<&'src Expression<'src>>,
+    pub confidence: Option<SemanticExpression<'src>>,
     pub assumptions: Vec<SemanticText<'src>>,
-    pub evidence: Vec<&'src Expression<'src>>,
+    pub evidence: Vec<SemanticExpression<'src>>,
     pub sources: Vec<SemanticText<'src>>,
 }
 
@@ -236,6 +236,20 @@ impl<'src> SemanticGovernance<'src> {
         }
 
         result
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SemanticExpression<'src> {
+    pub source: &'src str,
+    pub span: Span,
+}
+
+impl<'src> SemanticExpression<'src> {
+    fn from_ast(expression: &Expression<'src>, source: &'src str) -> Self {
+        let span = expression_span(expression);
+        let expression_source = source.get(span.start..span.end).unwrap_or("");
+        Self { source: expression_source, span }
     }
 }
 
