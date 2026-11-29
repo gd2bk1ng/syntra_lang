@@ -98,4 +98,18 @@ The dedicated `r79-adversarial-ledger-identity` branch currently contains the fo
 - `5c4fb98`: non-cloneable, coordinator-bound `HostProvisionManager`; public capability grants require the matching manager; mismatched-manager rejection and no-mutation unit tests.
 - `7d234d6`: integration tests exercise the exported host-provisioning API through the public crate surface.
 
-Status for this review delta: **UNVERIFIED LOCALLY**. The GitHub edits are committed, but they have not been run through rustfmt, cargo check, the Rust test suite, or clippy on the maintainer's machine. Do not treat this branch's new runtime changes as verified until those gates pass.
+Status for this review delta: **VERIFIED LOCALLY** as of 2026-11-29 on the maintainer's 8 GB fanless Linux rig using rustc/cargo 1.99.1.
+
+The verified branch checkpoint is `c663863061dcd334e9dc4fbd360ce59caee983b2`. Local verification passed:
+- `cargo fmt --all -- --check`
+- `cargo test --lib cross_ledger_capability_transfer_is_rejected_without_mutation`
+- `cargo test --lib host_provision_manager`
+- `cargo test --test runtime_host_provisioning`
+- `cargo check --all-targets`
+- `cargo clippy --all-targets --all-features -- -D warnings`
+- `cargo test --all-targets` — **209 passed, 0 failed**
+- `git diff --check`
+
+The local working tree retained only rustfmt-only changes in four tracked files plus an untracked `Cargo.lock`; those local differences were not treated as additional semantic implementation changes. This verification establishes the runtime review delta as locally tested, not as a production-readiness or complete security assurance claim.
+
+The branch remains separate from `main`; no merge or push to `main` is implied.
