@@ -41,14 +41,19 @@ impl CapabilityOwnerId {
     pub(super) fn mint() -> Option<Self> {
         static NEXT_OWNER_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
-        NEXT_OWNER_ID
-            .fetch_update(
+        let mut next = NEXT_OWNER_ID.load(std::sync::atomic::Ordering::Relaxed);
+        loop {
+            let following = next.checked_add(1)?;
+            match NEXT_OWNER_ID.compare_exchange_weak(
+                next,
+                following,
                 std::sync::atomic::Ordering::Relaxed,
                 std::sync::atomic::Ordering::Relaxed,
-                |next| next.checked_add(1),
-            )
-            .ok()
-            .map(Self)
+            ) {
+                Ok(_) => return Some(Self(next)),
+                Err(actual) => next = actual,
+            }
+        }
     }
 
     #[cfg(test)]
