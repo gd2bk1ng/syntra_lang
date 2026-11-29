@@ -10,7 +10,7 @@ use super::capability_runtime::{
     CapabilityAbandonmentPlan, CapabilityInstanceId, CapabilityLedger, CapabilityRuntimeError,
     CapabilityTerminationPlan, CapabilityTransferRecord, CapabilityTransferRequest,
 };
-use super::identity::CapabilityOwnerId;
+use super::identity::{CapabilityOwnerId, LedgerId};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 static NEXT_REGISTRY_ID: AtomicU64 = AtomicU64::new(1);
@@ -62,6 +62,7 @@ pub enum InvocationState {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RuntimeError {
     RegistryIdExhausted,
+    LedgerIdExhausted,
     InvocationIdExhausted,
     RegistryVersionExhausted,
     OwnerIdExhausted,
@@ -371,15 +372,20 @@ pub struct RuntimeCoordinator {
 
 impl RuntimeCoordinator {
     pub fn new() -> Result<Self, RuntimeError> {
+        let ledger_id = LedgerId::mint().ok_or(RuntimeError::LedgerIdExhausted)?;
         Ok(Self {
             registry: RuntimeInvocationRegistry::new()?,
             authority: CoordinatorPrivilegeToken::new(),
-            capability_ledger: CapabilityLedger::new(),
+            capability_ledger: CapabilityLedger::new(ledger_id),
         })
     }
 
     pub const fn registry_id(&self) -> RegistryId {
         self.registry.id
+    }
+
+    pub const fn capability_ledger_id(&self) -> LedgerId {
+        self.capability_ledger.ledger_id()
     }
 
     pub fn prepare_root(&mut self) -> Result<InvocationId, RuntimeError> {
@@ -761,6 +767,45 @@ mod tests {
         coordinator.commit(root).unwrap();
         coordinator.begin_execution(root).unwrap();
         root
+    }
+
+
+    #[test]
+    fn capability_instance_ids_are_bound_to_their_ledger() {
+        let mut first = RuntimeCoordinator::new().unwrap();
+        let first_root = executing_root(&mut first);
+        let first_cap = first.grant_capability(first_root, super::super::identity::CapabilityId::ReadFile).unwrap();
+        let mut second = RuntimeCoordinator::new().unwrap();
+        let second_root = executing_root(&mut second);
+        let second_cap = second.grant_capability(second_root, super::super::identity::CapabilityId::ReadFile).unwrap();
+        assert_ne!(first.capability_ledger_id(), second.capability_ledger_id());
+        assert_ne!(first_cap, second_cap);
+        assert_eq!(first_cap.value(), second_cap.value());
+        assert_eq!(first_cap.ledger_id(), first.capability_ledger_id());
+        assert!(second.capability_instance(first_cap).is_none());
+        assert_eq!(second.consume_capability(second_root, first_cap), Err(CapabilityRuntimeError::UnknownCapability(first_cap)));
+    }
+
+    #[test]
+    fn transfer_ids_are_bound_to_their_ledger() {
+        let mut first = RuntimeCoordinator::new().unwrap();
+        let first_root = executing_root(&mut first);
+        let first_child = first.prepare_child(first_root).unwrap();
+        first.commit(first_child).unwrap();
+        first.begin_execution(first_child).unwrap();
+        let first_cap = first.grant_capability(first_root, super::super::identity::CapabilityId::ReadFile).unwrap();
+        let first_transfer = first.transfer_batch(first_root, &[CapabilityTransferRequest::new(first_cap, first_child)]).unwrap()[0];
+        let mut second = RuntimeCoordinator::new().unwrap();
+        let second_root = executing_root(&mut second);
+        let second_child = second.prepare_child(second_root).unwrap();
+        second.commit(second_child).unwrap();
+        second.begin_execution(second_child).unwrap();
+        let second_cap = second.grant_capability(second_root, super::super::identity::CapabilityId::ReadFile).unwrap();
+        let second_transfer = second.transfer_batch(second_root, &[CapabilityTransferRequest::new(second_cap, second_child)]).unwrap()[0];
+        assert_ne!(first_transfer, second_transfer);
+        assert_eq!(first_transfer.value(), second_transfer.value());
+        assert_eq!(first_transfer.ledger_id(), first.capability_ledger_id());
+        assert!(second.capability_transfer(first_transfer).is_none());
     }
 
     #[test]
