@@ -27,7 +27,7 @@ The long-term design is model-agnostic. OpenAI, Anthropic, Gemini, local models,
 
 ## Current implementation
 
-These statuses describe code present in the integration branch; they do **not** imply that the branch has passed a fresh build or test run.
+These statuses describe code present at the verified integration checkpoint. Commit `de131804545a373378e0f8fab829bd0a65815efb` passed the complete local Rust gate on the maintainer's 8 GB fanless Linux rig (rustc/cargo 1.99.1): formatting, all-target compilation, all-target tests (**200 passed, 0 failed**), and Clippy with warnings denied. GitHub Actions run **#350** also passed on that exact commit. This is verification evidence for that source checkpoint, not a claim of production readiness or security assurance.
 
 | Area | Status | Meaning |
 |---|---|---|
