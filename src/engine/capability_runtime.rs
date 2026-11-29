@@ -852,6 +852,28 @@ impl CapabilityLedger {
 
     /// Validate all internal ownership, transfer, ancestry, and sequence invariants.
     pub(crate) fn validate_structure(&self) -> Result<(), CapabilityRuntimeError> {
+        let mut expected_instance_id = Some(1u64);
+        for id in self.instances.keys() {
+            if expected_instance_id != Some(id.0) {
+                return Err(CapabilityRuntimeError::RegistryInvariantViolation);
+            }
+            expected_instance_id = id.0.checked_add(1);
+        }
+        if expected_instance_id != self.next_instance_id {
+            return Err(CapabilityRuntimeError::RegistryInvariantViolation);
+        }
+
+        let mut expected_transfer_id = Some(1u64);
+        for id in self.transfers.keys() {
+            if expected_transfer_id != Some(id.0) {
+                return Err(CapabilityRuntimeError::RegistryInvariantViolation);
+            }
+            expected_transfer_id = id.0.checked_add(1);
+        }
+        if expected_transfer_id != self.next_transfer_id {
+            return Err(CapabilityRuntimeError::RegistryInvariantViolation);
+        }
+
         let mut seen_return_sequences = BTreeSet::new();
         let mut max_return_sequence = None;
 
@@ -1102,6 +1124,66 @@ mod tests {
         let root_owner = CapabilityOwnerId::new_for_test(1);
         let child_owner = CapabilityOwnerId::new_for_test(2);
         (root, child, root_owner, child_owner)
+    }
+
+    #[test]
+    fn forged_instance_counter_cannot_overwrite_existing_instance() {
+        let mut ledger = CapabilityLedger::new();
+        let (_, _, root_owner, _) = ids();
+        let capability = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
+        let original = *ledger.instance(capability).unwrap();
+        let version = ledger.version();
+
+        ledger.next_instance_id = Some(capability.value());
+
+        assert_eq!(
+            ledger.grant(root_owner, CapabilityId::WriteFile),
+            Err(CapabilityRuntimeError::RegistryInvariantViolation)
+        );
+        assert_eq!(ledger.version(), version);
+        assert_eq!(ledger.instance(capability), Some(&original));
+        assert_eq!(ledger.instances().count(), 1);
+    }
+
+    #[test]
+    fn forged_transfer_counter_cannot_overwrite_existing_transfer() {
+        let mut ledger = CapabilityLedger::new();
+        let (root, child, root_owner, child_owner) = ids();
+        let first = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
+        let second = ledger.grant(root_owner, CapabilityId::WriteFile).unwrap();
+        let transfer = ledger
+            .transfer_batch(
+                root,
+                &[CapabilityTransferRequest::new(first, child)],
+                |id| match id {
+                    id if id == root => Some((root_owner, InvocationState::Executing)),
+                    id if id == child => Some((child_owner, InvocationState::Executing)),
+                    _ => None,
+                },
+            )
+            .unwrap()[0];
+        let original_transfer = *ledger.transfer(transfer).unwrap();
+        let original_instance = *ledger.instance(second).unwrap();
+        let version = ledger.version();
+
+        ledger.next_transfer_id = Some(transfer.value());
+
+        assert_eq!(
+            ledger.transfer_batch(
+                root,
+                &[CapabilityTransferRequest::new(second, child)],
+                |id| match id {
+                    id if id == root => Some((root_owner, InvocationState::Executing)),
+                    id if id == child => Some((child_owner, InvocationState::Executing)),
+                    _ => None,
+                },
+            ),
+            Err(CapabilityRuntimeError::RegistryInvariantViolation)
+        );
+        assert_eq!(ledger.version(), version);
+        assert_eq!(ledger.transfer(transfer), Some(&original_transfer));
+        assert_eq!(ledger.instance(second), Some(&original_instance));
+        assert_eq!(ledger.transfers().count(), 1);
     }
 
     #[test]
