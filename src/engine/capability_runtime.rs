@@ -1838,6 +1838,34 @@ mod tests {
     }
 
     #[test]
+    fn consumption_rejects_non_owner_without_mutation() {
+        let (_, child, root_owner, child_owner) = ids();
+        let mut ledger = CapabilityLedger::new(LedgerId::mint().expect("test ledger identity available"));
+        let capability = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
+        let version = ledger.version();
+        let instances = ledger.instances.clone();
+        let transfers = ledger.transfers.clone();
+
+        assert_eq!(
+            ledger.consume(child, capability, |id| {
+                (id == child).then_some((child_owner, InvocationState::Executing))
+            }),
+            Err(CapabilityRuntimeError::CapabilityNotOwned {
+                capability,
+                expected: child_owner,
+                actual: root_owner,
+            })
+        );
+        assert_eq!(ledger.version(), version);
+        assert_eq!(ledger.instances, instances);
+        assert_eq!(ledger.transfers, transfers);
+        assert_eq!(
+            ledger.instance(capability).unwrap().state(),
+            CapabilityInstanceState::Available
+        );
+    }
+
+    #[test]
     fn consumed_capability_cannot_be_consumed_again() {
         let (root, _, root_owner, _) = ids();
         let mut ledger = CapabilityLedger::new(LedgerId::mint().expect("test ledger identity available"));
@@ -2033,14 +2061,59 @@ mod tests {
             .unwrap();
         ledger.grant(root_owner, CapabilityId::WriteFile).unwrap();
         let version = ledger.version();
+        let instances = ledger.instances.clone();
+        let transfers = ledger.transfers.clone();
+        let next_return_sequence = ledger.next_return_sequence;
+
         assert!(matches!(
             ledger.commit_termination(&plan, |id| (id == child)
                 .then_some(InvocationState::Executing)),
             Err(CapabilityRuntimeError::StaleTerminationPlan { .. })
         ));
         assert_eq!(ledger.version(), version);
+        assert_eq!(ledger.instances, instances);
+        assert_eq!(ledger.transfers, transfers);
+        assert_eq!(ledger.next_return_sequence, next_return_sequence);
+    }
+
+    #[test]
+    fn stale_abandonment_plan_cannot_mutate_the_ledger() {
+        let (root, child, root_owner, child_owner) = ids();
+        let mut ledger = CapabilityLedger::new(LedgerId::mint().expect("test ledger identity available"));
+        let capability = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
+        ledger
+            .transfer_batch(
+                root,
+                &[CapabilityTransferRequest::new(capability, child)],
+                |id| match id {
+                    id if id == root => Some((root_owner, InvocationState::Executing)),
+                    id if id == child => Some((child_owner, InvocationState::Executing)),
+                    _ => None,
+                },
+            )
+            .unwrap();
+        let plan = ledger
+            .plan_abandonment(child, |id| {
+                (id == child).then_some(InvocationState::Executing)
+            })
+            .unwrap();
+
+        ledger.grant(root_owner, CapabilityId::WriteFile).unwrap();
+        let version = ledger.version();
+        let instances = ledger.instances.clone();
+        let transfers = ledger.transfers.clone();
+        let next_return_sequence = ledger.next_return_sequence;
+
+        assert!(matches!(
+            ledger.commit_abandonment(&plan),
+            Err(CapabilityRuntimeError::StaleTerminationPlan { .. })
+        ));
+        assert_eq!(ledger.version(), version);
+        assert_eq!(ledger.instances, instances);
+        assert_eq!(ledger.transfers, transfers);
+        assert_eq!(ledger.next_return_sequence, next_return_sequence);
         assert_eq!(
-            ledger.transfer(plan.transfers()[0]).unwrap().state(),
+            ledger.transfer(plan.transfers[0]).unwrap().state(),
             CapabilityTransferState::Active
         );
     }
