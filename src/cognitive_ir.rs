@@ -1,0 +1,199 @@
+//! Execution-neutral Cognitive IR contracts.
+//!
+//! This layer records what a verified cognitive program requires without
+//! selecting a foundation model, provider, network service, or runtime.
+//! Provider selection belongs downstream to the Syntra Kernel execution planner.
+
+use crate::semantic::SemanticProgram;
+
+/// Provider-neutral model capabilities that a cognitive operation may require.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ModelCapability {
+    TextGeneration,
+    StructuredOutput,
+    Reasoning,
+    Vision,
+    Audio,
+    ToolCalling,
+    LongContext,
+}
+
+/// Execution mechanisms available to a future runtime.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ExecutionMechanism {
+    Deterministic,
+    Cache,
+    Memory,
+    LocalModel,
+    LargeLocalModel,
+    Hybrid,
+    RemoteModel,
+}
+
+/// Resource limits expressed independently of a particular device.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ResourceBudget {
+    pub max_cpu_percent: Option<u8>,
+    pub max_memory_percent: Option<u8>,
+    pub max_latency_ms: Option<u64>,
+    pub max_energy_milliwatt_hours: Option<u64>,
+    pub max_cost_units: Option<u32>,
+}
+
+impl Default for ResourceBudget {
+    fn default() -> Self {
+        Self {
+            max_cpu_percent: None,
+            max_memory_percent: None,
+            max_latency_ms: None,
+            max_energy_milliwatt_hours: None,
+            max_cost_units: Some(0),
+        }
+    }
+}
+
+/// Privacy and network constraints for cognitive execution.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ExecutionConstraints {
+    pub local_only: bool,
+    pub allow_network: bool,
+    pub allow_paid_services: bool,
+    pub require_audit_trail: bool,
+}
+
+impl Default for ExecutionConstraints {
+    fn default() -> Self {
+        Self {
+            local_only: true,
+            allow_network: false,
+            allow_paid_services: false,
+            require_audit_trail: true,
+        }
+    }
+}
+
+/// Model requirements expressed as capabilities rather than provider names.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModelRequirements {
+    pub capabilities: Vec<ModelCapability>,
+    pub preferred_mechanisms: Vec<ExecutionMechanism>,
+    pub minimum_reliability_percent: Option<u8>,
+}
+
+impl Default for ModelRequirements {
+    fn default() -> Self {
+        Self {
+            capabilities: Vec::new(),
+            preferred_mechanisms: vec![
+                ExecutionMechanism::Deterministic,
+                ExecutionMechanism::Cache,
+                ExecutionMechanism::Memory,
+                ExecutionMechanism::LocalModel,
+            ],
+            minimum_reliability_percent: None,
+        }
+    }
+}
+
+/// Execution policy attached to a cognitive IR program.
+///
+/// This is a declarative contract, not an execution engine. The Kernel may
+/// refine it using live hardware measurements and available capabilities.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExecutionPolicy {
+    pub mechanisms: Vec<ExecutionMechanism>,
+    pub model: ModelRequirements,
+    pub resources: ResourceBudget,
+    pub constraints: ExecutionConstraints,
+}
+
+impl Default for ExecutionPolicy {
+    fn default() -> Self {
+        Self {
+            mechanisms: vec![
+                ExecutionMechanism::Deterministic,
+                ExecutionMechanism::Cache,
+                ExecutionMechanism::Memory,
+                ExecutionMechanism::LocalModel,
+            ],
+            model: ModelRequirements::default(),
+            resources: ResourceBudget::default(),
+            constraints: ExecutionConstraints::default(),
+        }
+    }
+}
+
+/// A provider-neutral Cognitive IR program.
+#[derive(Debug, PartialEq)]
+pub struct CognitiveIrProgram<'src> {
+    pub semantic: SemanticProgram<'src>,
+    pub execution: ExecutionPolicy,
+}
+
+impl<'src> CognitiveIrProgram<'src> {
+    /// Lower a verified program into execution-neutral Cognitive IR.
+    ///
+    /// No model, provider, network service, or paid API is selected here.
+    pub fn from_semantic(semantic: SemanticProgram<'src>) -> Self {
+        Self {
+            semantic,
+            execution: ExecutionPolicy::default(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{compile_source, SemanticProgram};
+
+    #[test]
+    fn verified_source_can_lower_into_provider_neutral_ir() {
+        let verified = compile_source(
+            "intent release { goal deploy { description \"ship\" } effects { network } }",
+        )
+        .expect("source should verify");
+
+        let semantic = SemanticProgram::from_verified(&verified);
+        let ir = CognitiveIrProgram::from_semantic(semantic);
+
+        assert_eq!(ir.semantic.intents.len(), 1);
+        assert_eq!(
+            ir.execution.constraints.local_only,
+            true
+        );
+        assert_eq!(
+            ir.execution.constraints.allow_paid_services,
+            false
+        );
+        assert!(ir.execution.model.preferred_mechanisms.contains(
+            &ExecutionMechanism::LocalModel
+        ));
+    }
+
+    #[test]
+    fn model_requirements_do_not_name_providers() {
+        let requirements = ModelRequirements {
+            capabilities: vec![
+                ModelCapability::Reasoning,
+                ModelCapability::StructuredOutput,
+            ],
+            ..Default::default()
+        };
+
+        assert_eq!(requirements.capabilities.len(), 2);
+        assert!(requirements.preferred_mechanisms.contains(
+            &ExecutionMechanism::LocalModel
+        ));
+    }
+
+    #[test]
+    fn paid_and_remote_execution_are_not_default_capabilities() {
+        let policy = ExecutionPolicy::default();
+
+        assert!(policy.constraints.local_only);
+        assert!(!policy.constraints.allow_network);
+        assert!(!policy.constraints.allow_paid_services);
+        assert_eq!(policy.resources.max_cost_units, Some(0));
+    }
+}
