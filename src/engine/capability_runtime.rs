@@ -1756,11 +1756,14 @@ mod tests {
         let capability = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
 
         ledger
-            .consume(root, capability, |id| (id == root).then_some((root_owner, InvocationState::Executing)))
+            .consume(root, capability, |id| {
+                (id == root).then_some((root_owner, InvocationState::Executing))
+            })
             .unwrap();
 
         assert_eq!(
-            ledger.consume(root, capability, |id| (id == root).then_some((root_owner, InvocationState::Executing))),
+            ledger.consume(root, capability, |id| (id == root)
+                .then_some((root_owner, InvocationState::Executing))),
             Err(CapabilityRuntimeError::CapabilityNotAvailable(capability))
         );
         assert_eq!(

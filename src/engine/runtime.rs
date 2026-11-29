@@ -134,7 +134,9 @@ impl RuntimeInvocationRegistry {
     fn new() -> Result<Self, RuntimeError> {
         let mut next = NEXT_REGISTRY_ID.load(Ordering::Relaxed);
         let id = loop {
-            let following = next.checked_add(1).ok_or(RuntimeError::RegistryIdExhausted)?;
+            let following = next
+                .checked_add(1)
+                .ok_or(RuntimeError::RegistryIdExhausted)?;
             match NEXT_REGISTRY_ID.compare_exchange_weak(
                 next,
                 following,
