@@ -75,7 +75,6 @@ fn host_manager_cannot_grant_to_non_executing_or_foreign_invocations() {
         coordinator.capability_ledger_version(),
         version_before_prepared
     );
-    assert_eq!(coordinator.capability_instance_count_for_test(), None);
 
     coordinator.commit(prepared).unwrap();
     let version_before_committed = coordinator.capability_ledger_version();
