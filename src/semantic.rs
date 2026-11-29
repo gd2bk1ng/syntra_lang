@@ -58,7 +58,7 @@ impl<'src> SemanticProgram<'src> {
                     });
                 }
                 crate::ast::Declaration::Intent(intent) => {
-                    intents.push(SemanticIntent::from_ast(intent));
+                    intents.push(SemanticIntent::from_ast(intent, program.source()));
                 }
             }
         }
@@ -101,7 +101,7 @@ pub struct SemanticIntent<'src> {
 }
 
 impl<'src> SemanticIntent<'src> {
-    fn from_ast(intent: &crate::ast::Intent<'src>) -> Self {
+    fn from_ast(intent: &crate::ast::Intent<'src>, source: &'src str) -> Self {
         let mut goals = Vec::new();
         let mut effects = Vec::new();
         let mut uncertainty = SemanticUncertainty::default();
@@ -109,7 +109,7 @@ impl<'src> SemanticIntent<'src> {
 
         for member in &intent.members {
             match &member.value {
-                IntentValue::Goal(goal) => goals.push(SemanticGoal::from_ast(goal)),
+                IntentValue::Goal(goal) => goals.push(SemanticGoal::from_ast(goal, source)),
                 IntentValue::Effects(value) => {
                     effects.extend(value.items.iter().map(|item| SemanticEffect {
                         name: item.name,
@@ -117,10 +117,10 @@ impl<'src> SemanticIntent<'src> {
                     }));
                 }
                 IntentValue::Uncertainty(value) => {
-                    uncertainty = SemanticUncertainty::from_ast(value);
+                    uncertainty = SemanticUncertainty::from_ast(value, source);
                 }
                 IntentValue::Governance(value) => {
-                    governance = SemanticGovernance::from_ast(value);
+                    governance = SemanticGovernance::from_ast(value, source);
                 }
                 IntentValue::String(_) | IntentValue::Block(_) => {}
             }
@@ -148,7 +148,7 @@ pub struct SemanticGoal<'src> {
 }
 
 impl<'src> SemanticGoal<'src> {
-    fn from_ast(goal: &crate::ast::Goal<'src>) -> Self {
+    fn from_ast(goal: &crate::ast::Goal<'src>, source: &'src str) -> Self {
         let mut semantic = Self {
             name: goal.name,
             description: None,
@@ -186,12 +186,12 @@ pub struct SemanticUncertainty<'src> {
 }
 
 impl<'src> SemanticUncertainty<'src> {
-    fn from_ast(value: &crate::ast::Uncertainty<'src>) -> Self {
+    fn from_ast(value: &crate::ast::Uncertainty<'src>, source: &'src str) -> Self {
         let mut result = Self::default();
 
         for member in &value.members {
             match member {
-                UncertaintyMember::Confidence { value, .. } => result.confidence = Some(SemanticExpression::from_ast(value)),
+                UncertaintyMember::Confidence { value, .. } => result.confidence = Some(SemanticExpression::from_ast(value, source)),
                 UncertaintyMember::Assumption { value, span } => {
                     result.assumptions.push(SemanticText { value, span: *span });
                 }
@@ -215,7 +215,7 @@ pub struct SemanticGovernance<'src> {
 }
 
 impl<'src> SemanticGovernance<'src> {
-    fn from_ast(value: &crate::ast::Governance<'src>) -> Self {
+    fn from_ast(value: &crate::ast::Governance<'src>, source: &'src str) -> Self {
         let mut result = Self::default();
 
         for member in &value.members {
