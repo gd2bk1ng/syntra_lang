@@ -449,11 +449,13 @@ impl RuntimeCoordinator {
             })
             .map_err(RuntimeError::Capability)?;
 
+        // The registry snapshot and target-state checks above guarantee
+        // this record exists; do not add a fallible path after ledger commit.
         let record = self
             .registry
             .records
             .get_mut(&plan.invocation)
-            .ok_or(RuntimeError::UnknownInvocation(plan.invocation))?;
+            .expect("invocation was preflighted before capability commit");
         record.state = InvocationState::Returned;
         self.registry.version = next_registry_version;
         debug_assert!(self.registry.validate_structure().is_ok());
