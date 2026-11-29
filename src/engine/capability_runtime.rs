@@ -705,7 +705,8 @@ impl CapabilityLedger {
 
         let next_version = self.next_version()?;
         let mut next_return_sequence = self.next_return_sequence;
-        let mut staged_returns = Vec::new();
+        let mut staged_returns = Vec::with_capacity(plan.transfers.len());
+        let mut staged_mutations = Vec::with_capacity(plan.transfers.len());
 
         if plan.transfers.len() != plan.snapshots.len()
             || plan.transfers.iter().zip(&plan.snapshots).any(|(id, snapshot)| {
@@ -717,6 +718,9 @@ impl CapabilityLedger {
             ));
         }
 
+        // Build the complete mutation set before changing any ledger state.
+        // The tuple retains every field needed by the commit phase, so that
+        // phase does not need to perform even a fallible read from the ledger.
         for (transfer_id, snapshot) in plan.transfers.iter().zip(&plan.snapshots) {
             let record = self
                 .transfers
@@ -736,7 +740,7 @@ impl CapabilityLedger {
                 .get(&record.capability)
                 .ok_or(CapabilityRuntimeError::RegistryInvariantViolation)?;
 
-            match instance.state {
+            let returned_at = match instance.state {
                 CapabilityInstanceState::InTransit { transfer } if transfer == *transfer_id => {
                     if let Some(parent_transfer) = record.parent_transfer {
                         let parent = self
@@ -763,75 +767,78 @@ impl CapabilityLedger {
                         transfer: *transfer_id,
                         returned_at: sequence,
                     });
+                    Some(sequence)
                 }
-                CapabilityInstanceState::Consumed => {}
+                CapabilityInstanceState::Consumed => None,
                 _ => {
                     return Err(CapabilityRuntimeError::RegistryInvariantViolation);
                 }
-            }
+            };
+
+            staged_mutations.push((
+                *transfer_id,
+                record.capability,
+                record.source_owner,
+                record.parent_transfer,
+                returned_at,
+            ));
         }
 
-        for staged in &staged_returns {
-            let record = self
-                .transfers
-                .get(&staged.transfer)
-                .ok_or(CapabilityRuntimeError::RegistryInvariantViolation)?;
-            if let Some(parent_transfer) = record.parent_transfer {
-                if let Some(parent) = self.transfers.get(&parent_transfer) {
-                    if parent.state == CapabilityTransferState::Returned {
-                        let parent_sequence = parent
-                            .returned_at
-                            .ok_or(CapabilityRuntimeError::RegistryInvariantViolation)?;
-                        if staged.returned_at >= parent_sequence {
-                            return Err(CapabilityRuntimeError::ChildReturnedAfterParent);
-                        }
-                    } else if parent.state != CapabilityTransferState::Active {
-                        return Err(CapabilityRuntimeError::InvalidTerminationAncestry(
-                            staged.transfer,
-                        ));
+        // Validate chronology against any already-returned parent before the
+        // first mutation. Active parents are handled by the ancestry checks
+        // above; a non-active, non-returned parent is never a valid ancestor.
+        for (transfer_id, _, _, parent_transfer, returned_at) in &staged_mutations {
+            if let (Some(parent_transfer), Some(returned_at)) =
+                (*parent_transfer, *returned_at)
+            {
+                let parent = self
+                    .transfers
+                    .get(&parent_transfer)
+                    .ok_or(CapabilityRuntimeError::InvalidTerminationAncestry(*transfer_id))?;
+                if parent.state == CapabilityTransferState::Returned {
+                    let parent_sequence = parent
+                        .returned_at
+                        .ok_or(CapabilityRuntimeError::RegistryInvariantViolation)?;
+                    if returned_at >= parent_sequence {
+                        return Err(CapabilityRuntimeError::ChildReturnedAfterParent);
                     }
-                } else {
+                } else if parent.state != CapabilityTransferState::Active {
                     return Err(CapabilityRuntimeError::InvalidTerminationAncestry(
-                        staged.transfer,
+                        *transfer_id,
                     ));
                 }
             }
         }
 
-        for transfer_id in &plan.transfers {
-            let record = *self
-                .transfers
-                .get(transfer_id)
-                .ok_or(CapabilityRuntimeError::RegistryInvariantViolation)?;
-            // The complete mutation set was preflighted above; these lookups
-            // cannot fail without violating an internal invariant.
+        // No recoverable failure path remains after this point.
+        for (transfer_id, capability, source_owner, parent_transfer, returned_at) in
+            staged_mutations
+        {
             let instance = self
                 .instances
-                .get_mut(&record.capability)
+                .get_mut(&capability)
                 .expect("preflighted capability instance");
 
-            if let Some(staged) = staged_returns.iter().find(|item| item.transfer == *transfer_id) {
-                if let Some(parent_transfer) = record.parent_transfer {
-                    instance.owner = record.source_owner;
-                    instance.state = CapabilityInstanceState::InTransit {
+            if let Some(returned_at) = returned_at {
+                instance.owner = source_owner;
+                instance.state = match parent_transfer {
+                    Some(parent_transfer) => CapabilityInstanceState::InTransit {
                         transfer: parent_transfer,
-                    };
-                } else {
-                    instance.owner = record.source_owner;
-                    instance.state = CapabilityInstanceState::Available;
-                }
+                    },
+                    None => CapabilityInstanceState::Available,
+                };
 
                 let record = self
                     .transfers
-                    .get_mut(transfer_id)
+                    .get_mut(&transfer_id)
                     .expect("preflighted transfer");
                 record.state = CapabilityTransferState::Returned;
-                record.returned_at = Some(staged.returned_at);
+                record.returned_at = Some(returned_at);
             } else {
                 instance.state = CapabilityInstanceState::Consumed;
                 let record = self
                     .transfers
-                    .get_mut(transfer_id)
+                    .get_mut(&transfer_id)
                     .expect("preflighted transfer");
                 record.state = CapabilityTransferState::Consumed;
             }
