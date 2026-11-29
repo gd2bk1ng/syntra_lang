@@ -49,8 +49,8 @@ fn foreign_host_manager_is_rejected_without_mutation() {
             &[CapabilityTransferRequest::new(existing, child)],
         )
         .unwrap()[0];
-    let instance_before = second.capability_instance(existing).unwrap();
-    let transfer_before = second.capability_transfer(transfer).unwrap();
+    let instance_before = *second.capability_instance(existing).unwrap();
+    let transfer_before = *second.capability_transfer(transfer).unwrap();
 
     let first_before = first.capability_ledger_version();
     let second_before = second.capability_ledger_version();
@@ -95,8 +95,8 @@ fn host_manager_cannot_grant_to_non_executing_or_foreign_invocations() {
             &[CapabilityTransferRequest::new(capability, child)],
         )
         .unwrap()[0];
-    let instance_before = coordinator.capability_instance(capability).unwrap();
-    let transfer_before = coordinator.capability_transfer(transfer).unwrap();
+    let instance_before = *coordinator.capability_instance(capability).unwrap();
+    let transfer_before = *coordinator.capability_transfer(transfer).unwrap();
 
     let prepared = coordinator.prepare_root().unwrap();
     let version_before_prepared = coordinator.capability_ledger_version();
