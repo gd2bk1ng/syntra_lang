@@ -282,7 +282,6 @@ pub struct SemanticText<'src> {
     pub span: Span,
 }
 
-
 fn expression_span(expression: &Expression<'_>) -> Span {
     match expression {
         Expression::Identifier(_, span)
