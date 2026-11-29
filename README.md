@@ -134,7 +134,7 @@ Additional references: [Lexical Contract Matrix](docs/LEXICAL_CONTRACT_MATRIX.md
 
 SyntraLang is pre-alpha and not yet suitable for production or security-critical use. The canonical development branch is `main`; use focused branches and reviewed pull requests. Read [Contributing](CONTRIBUTING.md) before making changes.
 
-- [Source](https://github.com/gd2bk1ng/syntra_lang) · [Issues](https://github.com/gd2bk1ng/syntra_lang/issues) · [Pull requests](https://github.com/gd2bk1ng/syntra_lang/pulls) · [Actions](https://github.com/gd2bk1ng/syntra_lang/actions) · [Releases](https://github.com/gd2bk1ng/syntra_lang/releases) · [Wiki](https://github.com/gd2bk1ng/syntra_lang/wiki)
+- [Source](https://github.com/gd2bk1ng/syntra_lang) · [Issues](https://github.com/gd2bk1ng/syntra_lang/issues) · [Pull requests](https://github.com/gd2bk1ng/syntra_lang/pulls) · [Actions](https://github.com/gd2bk1ng/syntra_lang/actions) · [Releases](https://github.com/gd2bk1ng/syntra_lang/releases) · [Wiki source pages](wiki/Home.md)
 
 ## Historical continuity
 
