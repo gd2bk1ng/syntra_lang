@@ -1,0 +1,100 @@
+# SyntraLang Language Reference
+
+Status: **implemented pre-alpha syntax subset plus canonical pipeline API**
+
+This guide documents syntax and high-level library entry points present in the integration source. It is not a stable 1.0 specification. The parser and tests remain authoritative; see [the grammar snapshot](../syntra_grammar.ebnf).
+
+## Source and token model
+
+Source is UTF-8. Tokens retain borrowed source lexemes and byte spans with line/column positions. Words such as fn, intent, and goal are generally lexed as identifiers; the parser assigns grammatical roles. Token and AST collections allocate.
+
+## Top-level declarations
+
+~~~syntra
+fn add(left: Int<64>, right: Int<64>) -> Int<64> {
+    return left + right;
+}
+
+rule within_limit(value: Float<64>) -> Bool {
+    return value <= 1.0;
+}
+
+@grad fn objective(x: Float<64>) -> Float<64> {
+    return x * x;
+}
+~~~
+
+Parameters have names and type references. Return types are optional. Generic type-reference syntax is parsed, but this does not imply a complete type system. The gradient marker is parsed; automatic differentiation is not implemented.
+
+## Intent and cognitive blocks
+
+~~~syntra
+intent deployment {
+    motive "ship a verified change"
+    goal release {
+        description "publish the release"
+        priority 10
+        condition tests_passed
+        target deploy()
+    }
+    effects { Network, IO }
+    uncertainty {
+        confidence 0.8
+        assumption "staging reflects production"
+        evidence check_staging()
+        source "deployment telemetry"
+    }
+    governance {
+        requires operator
+        approval reviewer
+        policy "release-policy"
+        constraint risk <= 0.2
+    }
+}
+~~~
+
+Intent members include generic identifier/string and identifier/block forms, plus structured goal, effects, uncertainty, and governance blocks. These are syntax and semantic-model structures. A parsed approval label does not authenticate approval, and an effect name does not grant OS permission.
+
+## Statements and expressions
+
+The current AST/parser subset includes let bindings, return statements, backtrack blocks, annotations, expression statements, identifiers and scalar literals, calls, unary operations, arithmetic/comparison/equality/logical binary operators, block expressions, symbolic(name), and modify(target, patch).
+
+The existence of a modify node does not authorize code modification.
+
+## Lexical rules
+
+- Unicode XID identifiers, with underscore accepted initially.
+- Decimal integer and finite decimal float literals.
+- .5 and 1.0 are valid examples; 1. is invalid.
+- Numeric separators are restricted to supported positions.
+- Double-quoted strings validate supported escapes while preserving raw contents.
+- // line comments and /* ... */ block comments.
+- Unknown characters and malformed literals produce errors.
+
+## Canonical library API
+
+~~~rust
+use syntra_lang::{compile_cognitive_ir, compile_source, validate_source};
+
+let source = "fn answer() -> Int { return 42; }";
+let structurally_valid = validate_source(source)?;
+let verified = compile_source(source)?;
+let cognitive_ir = compile_cognitive_ir(source)?;
+# Ok::<(), Box<dyn std::error::Error>>(())
+~~~
+
+- validate_source stops after structural validation.
+- compile_source also performs semantic verification and returns VerifiedProgram.
+- compile_cognitive_ir lowers the verified semantic model into provider-neutral IR.
+
+These APIs do not execute source or select a model provider.
+
+## Cognitive IR contract
+
+The IR can describe model capabilities (text generation, structured output, reasoning, vision, audio, tool calling, long context), execution mechanisms (deterministic, cache, memory, local model, large local model, hybrid, remote model), resource budgets (CPU, memory, latency, energy, cost), and constraints (local-only, network, paid services, audit trail).
+
+Defaults are local-first, network-disabled, paid-service-disabled, and audit-required. These are declarative constraints for downstream execution, not runtime enforcement by this crate.
+
+## Not implemented as complete language features
+
+Do not assume support for imports/modules, match/pattern matching, lambdas, a complete type system, function-level effect contracts, macros, a standard library, compiler backend, interpreter, or production host execution. Check [Implementation Status](IMPLEMENTATION_STATUS.md) before relying on any feature.
