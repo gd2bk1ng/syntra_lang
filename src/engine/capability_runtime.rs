@@ -1362,7 +1362,7 @@ mod tests {
     }
 
     #[test]
-    fn forged_replacement_parent_link_is_rejected_by_termination_snapshot() {
+    fn forged_replacement_parent_link_is_rejected_by_structure_validation() {
         let (root, child, grandchild, root_owner, child_owner, grandchild_owner) = ids_three();
         let mut ledger = CapabilityLedger::new();
         let capability = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
@@ -1410,9 +1410,7 @@ mod tests {
             ledger.commit_termination(&plan, |id| {
                 (id == grandchild).then_some(InvocationState::Executing)
             }),
-            Err(CapabilityRuntimeError::InvalidTerminationTransfer(
-                child_transfer
-            ))
+            Err(CapabilityRuntimeError::RegistryInvariantViolation)
         );
         assert_eq!(ledger.version(), version);
         assert_eq!(
@@ -1463,7 +1461,7 @@ mod tests {
 
         assert_eq!(
             ledger.commit_abandonment(&plan),
-            Err(CapabilityRuntimeError::InvalidTerminationTransfer(transfer))
+            Err(CapabilityRuntimeError::InvalidTerminationAncestry(transfer))
         );
         assert_eq!(ledger.version(), version);
         assert_eq!(
@@ -1713,7 +1711,7 @@ mod tests {
     }
 
     #[test]
-    fn forged_replacement_transfer_is_rejected_by_abandonment_snapshot() {
+    fn forged_replacement_source_owner_is_rejected_by_abandonment_snapshot() {
         let (root, child, root_owner, child_owner) = ids();
         let mut ledger = CapabilityLedger::new();
         let capability = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
