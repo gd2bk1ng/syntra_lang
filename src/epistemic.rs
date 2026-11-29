@@ -63,12 +63,13 @@ pub struct ContractMetadata<'src> {
     pub transition: Option<EpistemicTransitionContract>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct EpistemicBinding<'src> {
     pub name: &'src str,
     pub ty: EpistemicType<'src>,
     pub epistemic_state: EpistemicState,
     pub contract: ContractMetadata<'src>,
+    confidence: Option<f64>,
     pub span: Span,
 }
 
@@ -79,9 +80,16 @@ impl<'src> EpistemicBinding<'src> {
             ty: EpistemicType::new(type_name, state),
             epistemic_state: state,
             contract: ContractMetadata::default(),
+            confidence: None,
             span,
         }
     }
+
+    /// Return the confidence currently attached to this binding, if any.
+    pub fn confidence(&self) -> Option<f64> {
+        self.confidence
+    }
+
 
     fn update_state_unchecked(&mut self, state: EpistemicState) {
         self.epistemic_state = state;
@@ -98,7 +106,7 @@ pub enum EpistemicTransitionError {
     TargetStateNotAllowed,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct EpistemicEnvironment<'src> {
     scopes: Vec<HashMap<&'src str, EpistemicBinding<'src>>>,
 }
@@ -151,6 +159,7 @@ impl<'src> EpistemicEnvironment<'src> {
     pub fn lookup(&self, name: &str) -> Option<&EpistemicBinding<'src>> {
         self.scopes.iter().rev().find_map(|scope| scope.get(name))
     }
+
 
     /// Attach or replace the transition contract visible to this scope.
     ///
