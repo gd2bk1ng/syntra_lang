@@ -158,8 +158,8 @@ mod tests {
         let ir = CognitiveIrProgram::from_semantic(semantic);
 
         assert_eq!(ir.semantic.intents.len(), 1);
-        assert_eq!(ir.execution.constraints.local_only, true);
-        assert_eq!(ir.execution.constraints.allow_paid_services, false);
+        assert!(ir.execution.constraints.local_only);
+        assert!(!ir.execution.constraints.allow_paid_services);
         assert!(
             ir.execution
                 .model
