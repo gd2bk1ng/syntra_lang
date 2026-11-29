@@ -11,6 +11,7 @@ pub mod epistemic;
 pub mod invariants;
 pub mod lexer;
 pub mod parser;
+pub mod pipeline;
 pub mod tokens;
 pub mod verify;
 pub mod validated;
@@ -26,6 +27,7 @@ pub use invariants::*;
 pub use lexer::{LexError, Lexer};
 pub use diagnostics::{Diagnostic, DiagnosticEngine, DiagnosticSeverity};
 pub use parser::{ParseError, ParseReport, Parser, TokenCursor};
+pub use pipeline::{compile_source, validate_source, PipelineError};
 pub use tokens::{Span, Token, TokenKind};
 pub use verify::{
     Capability, CapabilityError, CapabilityLedger, SemanticReport,
