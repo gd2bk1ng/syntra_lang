@@ -18,7 +18,8 @@ All notable changes to SyntraLang are recorded here. The project is pre-1.0; ent
 - Corrected CI branch targeting to canonical main.
 
 ### Verification
-- The integrated branch remains unverified until the exact commit passes formatting, check, tests, and Clippy on the development rig or CI. No green status is claimed by this changelog entry.
+- GitHub Actions run #347 passed formatting, cargo check, all tests (200 passed), and Clippy on source checkpoint f47e1d32567e12e04905628bdd41ec90b883b6c0.
+- Maintainer development-rig verification and independent runtime security review remain outstanding.
 
 ## 0.1.0
 
