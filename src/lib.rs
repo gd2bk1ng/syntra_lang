@@ -5,6 +5,7 @@
 //! from the compiler, runtime, AI tooling, and Syntra Kernel layers.
 
 pub mod ast;
+pub mod cognitive_ir;
 pub mod diagnostics;
 pub mod engine;
 pub mod epistemic;
@@ -22,6 +23,10 @@ pub mod validated;
 // a second owned token representation.
 
 pub use ast::*;
+pub use cognitive_ir::{
+    CognitiveIrProgram, ExecutionConstraints, ExecutionMechanism, ExecutionPolicy,
+    ModelCapability, ModelRequirements, ResourceBudget,
+};
 pub use engine::identity::{CapabilityId, CapabilityOwnerId};
 pub use epistemic::*;
 pub use invariants::*;
