@@ -36,7 +36,7 @@ pub use parser::{ParseError, ParseReport, Parser, TokenCursor};
 pub use pipeline::{compile_source, validate_source, PipelineError};
 pub use semantic::{
     CallableKind, SemanticCallable, SemanticEffect, SemanticGoal, SemanticGovernance,
-    SemanticIntent, SemanticParameter, SemanticProgram, SemanticText, SemanticUncertainty,
+    SemanticExpression, SemanticIntent, SemanticParameter, SemanticProgram, SemanticText, SemanticUncertainty,
 };
 pub use tokens::{Span, Token, TokenKind};
 pub use verify::{
