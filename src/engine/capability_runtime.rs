@@ -2169,4 +2169,96 @@ mod tests {
             Some(u64::MAX - 1)
         );
     }
+
+    #[test]
+    fn capability_instance_allocator_issues_maximum_id_once_then_exhausts() {
+        let (_, _, root_owner, _) = ids();
+        let mut ledger = CapabilityLedger::new();
+        ledger.next_instance_id = Some(u64::MAX);
+
+        let final_id = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
+        assert_eq!(final_id.value(), u64::MAX);
+        assert_eq!(ledger.next_instance_id, None);
+        assert_eq!(
+            ledger.grant(root_owner, CapabilityId::WriteFile),
+            Err(CapabilityRuntimeError::InstanceIdExhausted)
+        );
+        assert_eq!(ledger.instances().count(), 1);
+        assert!(ledger.validate_structure().is_ok());
+    }
+
+    #[test]
+    fn transfer_allocator_issues_maximum_id_once_then_exhausts() {
+        let (root, child, root_owner, child_owner) = ids();
+        let mut ledger = CapabilityLedger::new();
+        let first = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
+        ledger.next_transfer_id = Some(u64::MAX);
+
+        let final_transfer = ledger
+            .transfer_batch(
+                root,
+                &[CapabilityTransferRequest::new(first, child)],
+                |id| match id {
+                    id if id == root => Some((root_owner, InvocationState::Executing)),
+                    id if id == child => Some((child_owner, InvocationState::Executing)),
+                    _ => None,
+                },
+            )
+            .unwrap()[0];
+
+        assert_eq!(final_transfer.value(), u64::MAX);
+        assert_eq!(ledger.next_transfer_id, None);
+        assert_eq!(
+            ledger.transfer_batch(
+                root,
+                &[],
+                |id| match id {
+                    id if id == root => Some((root_owner, InvocationState::Executing)),
+                    id if id == child => Some((child_owner, InvocationState::Executing)),
+                    _ => None,
+                },
+            ),
+            Ok(Vec::new())
+        );
+
+        let second = ledger.grant(root_owner, CapabilityId::WriteFile).unwrap();
+        let before_version = ledger.version();
+        assert_eq!(
+            ledger.transfer_batch(
+                root,
+                &[CapabilityTransferRequest::new(second, child)],
+                |id| match id {
+                    id if id == root => Some((root_owner, InvocationState::Executing)),
+                    id if id == child => Some((child_owner, InvocationState::Executing)),
+                    _ => None,
+                },
+            ),
+            Err(CapabilityRuntimeError::TransferIdExhausted)
+        );
+        assert_eq!(ledger.version(), before_version);
+        assert_eq!(
+            ledger.instance(second).unwrap().state(),
+            CapabilityInstanceState::Available
+        );
+        assert!(ledger.validate_structure().is_ok());
+    }
+
+    #[test]
+    fn version_overflow_is_rejected_before_capability_mutation() {
+        let (_, _, root_owner, _) = ids();
+        let mut ledger = CapabilityLedger::new();
+        let capability = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
+        let original = *ledger.instance(capability).unwrap();
+        ledger.version = u64::MAX;
+        let before_instances = ledger.instances().count();
+
+        assert_eq!(
+            ledger.grant(root_owner, CapabilityId::WriteFile),
+            Err(CapabilityRuntimeError::VersionExhausted)
+        );
+        assert_eq!(ledger.version, u64::MAX);
+        assert_eq!(ledger.instances().count(), before_instances);
+        assert_eq!(ledger.instance(capability), Some(&original));
+    }
+
 }
