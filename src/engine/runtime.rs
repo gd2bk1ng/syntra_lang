@@ -572,19 +572,19 @@ impl RuntimeCoordinator {
                 }
                 self.validate_transfer_owner_bindings(*transfer)?;
 
-                if event.kind() == RuntimeAuditEventKind::CapabilityTransferStarted {
-                    if let Some(parent_transfer) = transfer.parent_transfer() {
-                        let parent = self
-                            .capability_ledger
-                            .transfer(parent_transfer)
-                            .ok_or(RuntimeAuditError::UnknownTransfer(parent_transfer))?;
-                        if parent.state() != CapabilityTransferState::Active {
-                            return Err(RuntimeAuditError::TransferStateMismatch {
-                                transfer: parent_transfer,
-                                expected: CapabilityTransferState::Active,
-                                actual: parent.state(),
-                            });
-                        }
+                if event.kind() == RuntimeAuditEventKind::CapabilityTransferStarted
+                    && let Some(parent_transfer) = transfer.parent_transfer()
+                {
+                    let parent = self
+                        .capability_ledger
+                        .transfer(parent_transfer)
+                        .ok_or(RuntimeAuditError::UnknownTransfer(parent_transfer))?;
+                    if parent.state() != CapabilityTransferState::Active {
+                        return Err(RuntimeAuditError::TransferStateMismatch {
+                            transfer: parent_transfer,
+                            expected: CapabilityTransferState::Active,
+                            actual: parent.state(),
+                        });
                     }
                 }
 
