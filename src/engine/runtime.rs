@@ -710,23 +710,54 @@ impl RuntimeCoordinator {
         }
     }
 
-    /// Check that the retained transfer endpoints still have the ancestry required at creation.
+    /// Check invocation ancestry and endpoint continuity across the retained
+    /// transfer and every ancestor transfer in its parent chain.
     ///
-    /// This is a consistency check over current retained registry state; it does
-    /// not authenticate that state or reconstruct historical ancestry.
+    /// This is a consistency check over current retained state; it does not
+    /// authenticate that state or reconstruct historical ancestry.
     fn validate_transfer_invocation_ancestry(
         &self,
         transfer: CapabilityTransferRecord,
     ) -> Result<(), RuntimeAuditError> {
-        let source = transfer.source_invocation();
-        let destination = transfer.destination_invocation();
-        if !self.registry.is_ancestor_or_self(source, destination) {
-            return Err(RuntimeAuditError::InvocationAncestryMismatch {
-                source,
-                destination,
-            });
+        let mut current = transfer;
+        let mut visited = std::collections::BTreeSet::new();
+
+        loop {
+            if !visited.insert(current.id()) {
+                return Err(RuntimeAuditError::TransferAncestryMismatch {
+                    child: current.id(),
+                    parent: current.parent_transfer().unwrap_or(current.id()),
+                });
+            }
+
+            self.validate_transfer_owner_bindings(current)?;
+            let source = current.source_invocation();
+            let destination = current.destination_invocation();
+            if !self.registry.is_ancestor_or_self(source, destination) {
+                return Err(RuntimeAuditError::InvocationAncestryMismatch {
+                    source,
+                    destination,
+                });
+            }
+
+            let Some(parent_id) = current.parent_transfer() else {
+                return Ok(());
+            };
+            let parent = self
+                .capability_ledger
+                .transfer(parent_id)
+                .ok_or(RuntimeAuditError::UnknownTransfer(parent_id))?;
+            if parent.capability() != current.capability()
+                || parent.destination_invocation() != current.source_invocation()
+                || parent.destination_owner() != current.source_owner()
+            {
+                return Err(RuntimeAuditError::TransferAncestryMismatch {
+                    child: current.id(),
+                    parent: parent_id,
+                });
+            }
+            current = *parent;
         }
-        Ok(())
     }
 
     /// Check both retained transfer endpoints against the registry's immutable owner identities.
@@ -4248,10 +4279,7 @@ mod tests {
             .grant_capability_internal(root, CapabilityId::ReadFile)
             .unwrap();
         let parent_transfer = coordinator
-            .transfer_batch(
-                root,
-                &[CapabilityTransferRequest::new(capability, child)],
-            )
+            .transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)])
             .unwrap()[0];
         let child_transfer = coordinator
             .transfer_batch(
@@ -4270,15 +4298,8 @@ mod tests {
 
         // The child transfer remains locally ancestry-valid, but its parent
         // transfer no longer has a valid source→destination invocation path.
-        coordinator
-            .registry
-            .records
-            .get_mut(&child)
-            .unwrap()
-            .parent = Some(unrelated_root);
-        assert!(coordinator
-            .registry
-            .is_ancestor_or_self(child, grandchild));
+        coordinator.registry.records.get_mut(&child).unwrap().parent = Some(unrelated_root);
+        assert!(coordinator.registry.is_ancestor_or_self(child, grandchild));
 
         let before_events = coordinator.audit_events().to_vec();
         let before_registry_version = coordinator.registry.version;
@@ -4300,5 +4321,4 @@ mod tests {
         );
         assert_ne!(parent_transfer, child_transfer);
     }
-
 }
