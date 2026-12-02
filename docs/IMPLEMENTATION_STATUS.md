@@ -17,7 +17,7 @@ Historical baseline: the general implementation matrix below was last reconciled
 | Recursive-descent parser and borrowed AST | Partial foundation | Functions, rules, intents, goals, effects, uncertainty, governance, blocks, bounded expressions/statements |
 | Parser recovery and diagnostics | Implemented foundation | Fail-fast/recovering modes and source-aware diagnostics; recovery is conservative |
 | AST invariant validation | Implemented foundation | Structural/source-provenance checks before semantic verification |
-| Provenance primitives and validated AST sidecar | Partial foundation (P0 and P1.1 verified locally; P1.2 implemented, local verification pending) | Context-scoped identities, source origins, trust classifications, and immutable recursive AST index on `ValidatedProgram`; semantic/Cognitive IR propagation remains incomplete |
+| Provenance primitives and validated AST sidecar | Partial foundation (P0 and P1.1/P1.2 verified locally) | Context-scoped identities, source origins, trust classifications, and immutable recursive AST index on `ValidatedProgram`; semantic/Cognitive IR propagation remains incomplete |
 | ValidatedProgram proof-state | Implemented foundation | Created through structural validation; owns immutable P1.1 AST provenance sidecar |
 | Semantic verifier and VerifiedProgram | Partial foundation | Bounded callable/type/return-flow, epistemic, effect/capability, and governance checks |
 | Canonical source pipeline | Implemented foundation | validate_source, compile_source, compile_cognitive_ir |
@@ -66,8 +66,17 @@ Recursive indexing integrity tests cover nested-node ordering, contiguous local 
 context ownership, record lookup, and representative coverage of the nested AST.
 Semantic and Cognitive IR propagation remain future stages.
 
-**Local verification:** pending maintainer execution on the P1.2 implementation
-checkpoint.
+**Local verification:** **VERIFIED** on published checkpoint `a7eca56`.
+The maintainer reported `cargo fmt --all -- --check`, the focused
+`cargo test --test invariant_hardening` suite with **11 passed and 0 failed**,
+`cargo check --all-targets`, `cargo clippy --all-targets --all-features -- -D warnings`,
+`git diff --check`, and `cargo test --all-targets` passing. The full suite reported
+**221 tests passed and 0 failed** across the library and integration targets. The
+working tree retained only the untracked local `Cargo.lock`.
+
+The verification covers the recursive AST index implementation and its invariant
+hardening fixtures. It does not establish semantic/Cognitive IR propagation,
+runtime provenance auditing, cryptographic attestation, or production readiness.
 
 ## Canonical pipeline
 
