@@ -439,6 +439,10 @@ impl RuntimeCoordinator {
         &self,
         event: RuntimeAuditEvent,
     ) -> Result<(), RuntimeAuditError> {
+        self.registry
+            .validate_structure()
+            .map_err(|_| RuntimeAuditError::InvalidInvocationRegistryStructure)?;
+
         if let Some(binding) = self.program_binding {
             binding.validate_event(event)?;
         } else {
@@ -1279,6 +1283,10 @@ impl RuntimeCoordinator {
         source: InvocationId,
         requests: &[CapabilityTransferRequest],
     ) -> Result<Vec<super::capability_runtime::TransferId>, CapabilityRuntimeError> {
+        self.registry
+            .validate_structure()
+            .map_err(|_| CapabilityRuntimeError::RegistryInvariantViolation)?;
+
         // Capability transfers must move down the invocation tree. The
         // descendant-first termination protocol cannot safely reconcile
         // ancestor or sibling handoffs when a source invocation terminates.
