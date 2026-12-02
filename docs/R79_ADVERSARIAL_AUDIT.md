@@ -349,3 +349,40 @@ On feature-branch checkpoint `43d338385ec3befcd0915ec8a719246404784c21`, the mai
 The branch was synchronized with origin; only the intentionally preserved untracked local `Cargo.lock` remained. This is local verification only, not CI success or independent security review.
 
 R-A25 does not establish authorization, provenance authenticity, host authentication, cryptographic integrity, durable persistence, external-effect proof, or production readiness.
+
+
+## R-A26 — Terminal state in an ancestor transfer during transfer start
+
+**Status: VERIFIED LOCALLY** — production fix checkpoint `9c1f050f86b2d5625b7c42394b3718fa82b57117` (2026-12-02).
+
+### Finding
+
+R-A25 made coordinator audit validation traverse the complete retained parent-transfer chain and validate identity, ownership, and invocation ancestry at every link. A remaining lifecycle-state gap existed for `CapabilityTransferStarted`: validation checked the referenced transfer and its direct parent, but a higher ancestor could be `Returned` or `Abandoned` while the direct parent and referenced transfer remained `Active`.
+
+This was a retained-state audit-consistency gap. It did not demonstrate that legitimate public runtime operations could produce the corrupted state.
+
+### Regression
+
+`state_backed_audit_validation_rejects_terminal_ancestor_transfer_state` constructs a root → child → grandchild → great-grandchild invocation chain and three nested transfers (T1, T2, T3). It captures the `CapabilityTransferStarted` event for T3, then changes T1 to `Returned` through the private test-only ledger seam while T2 and T3 remain `Active`.
+
+Before the fix, validation incorrectly accepted the event. The regression failed with `Ok(())` instead of the expected `InvalidTerminalParentState`, reproducing the finding. It also snapshots audit history, registry version, and ledger version to verify validation does not mutate them.
+
+### Correction
+
+The ancestry validator now receives the event kind. During validation of `CapabilityTransferStarted`, every ancestor above the direct parent must be `Active`; otherwise it returns `InvalidTerminalParentState` with the referenced child transfer, terminal ancestor transfer, event kind, and actual state. The direct parent continues through the existing event-specific state validation. The production change is confined to `src/engine/runtime.rs` and does not change normal transfer lifecycle transitions.
+
+### Local verification
+
+On production checkpoint `9c1f050f86b2d5625b7c42394b3718fa82b57117`, the maintainer reported:
+
+- focused R-A26 regression — **1 passed, 0 failed**;
+- `cargo test engine::runtime::tests --lib` — **67 passed, 0 failed**;
+- `cargo fmt --all -- --check` — **PASS**;
+- `cargo check --all-targets` — **PASS**;
+- `cargo clippy --all-targets --all-features -- -D warnings` — **PASS**;
+- `cargo test --all-targets` — **282 passed, 0 failed** (159 library, 123 integration, 0 binary);
+- `git diff --check` — **PASS**.
+
+The branch was synchronized with origin. The only tracked local modification afterward was the rustfmt-only formatting of the regression test; the intentionally preserved untracked `Cargo.lock` was left untouched. This records local verification only, not CI success or independent security review.
+
+R-A26 does not establish authorization, provenance authenticity, host authentication, cryptographic integrity, durable persistence, proof of external effects, or production readiness.
