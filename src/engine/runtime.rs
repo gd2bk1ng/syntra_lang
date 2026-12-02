@@ -6,7 +6,9 @@
 
 use std::collections::BTreeMap;
 
-use super::audit::{RuntimeAuditEvent, RuntimeAuditEventKind, RuntimeAuditLog, RuntimeProgramBinding};
+use super::audit::{
+    RuntimeAuditEvent, RuntimeAuditEventKind, RuntimeAuditLog, RuntimeProgramBinding,
+};
 use super::capability_runtime::{
     CapabilityAbandonmentPlan, CapabilityInstanceId, CapabilityLedger, CapabilityRuntimeError,
     CapabilityTerminationPlan, CapabilityTransferRecord, CapabilityTransferRequest,
@@ -424,13 +426,8 @@ impl RuntimeCoordinator {
     }
 
     fn record_audit_event(&mut self, invocation: InvocationId, kind: RuntimeAuditEventKind) {
-        self.audit_log.record(RuntimeAuditEvent::new(
-            invocation,
-            kind,
-            None,
-            None,
-            None,
-        ));
+        self.audit_log
+            .record(RuntimeAuditEvent::new(invocation, kind, None, None, None));
     }
 
     /// Bind one Cognitive IR program's existing provenance root to this
@@ -491,7 +488,9 @@ impl RuntimeCoordinator {
         // identity. Capability ownership therefore cannot alias merely because
         // two invocations share an ancestry chain.
         let owner = CapabilityOwnerId::mint().ok_or(RuntimeError::OwnerIdExhausted)?;
-        let invocation = self.registry.prepare(&self.authority, Some(parent), owner)?;
+        let invocation = self
+            .registry
+            .prepare(&self.authority, Some(parent), owner)?;
         self.record_audit_event(invocation, RuntimeAuditEventKind::InvocationPrepared);
         Ok(invocation)
     }
@@ -2090,5 +2089,4 @@ mod tests {
                 .all(|event| event.kind() != RuntimeAuditEventKind::InvocationReturned)
         );
     }
-
 }
