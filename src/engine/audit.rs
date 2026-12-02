@@ -7,9 +7,7 @@
 //! Audit events may associate runtime identities with compiler provenance, but
 //! each identity remains owned by its original authority boundary.
 
-use super::capability_runtime::{
-    CapabilityInstanceId, CapabilityTransferState, TransferId,
-};
+use super::capability_runtime::{CapabilityInstanceId, CapabilityTransferState, TransferId};
 use super::identity::LedgerId;
 use super::runtime::{InvocationId, RegistryId};
 use crate::provenance::{ProvenanceContextId, ProvenanceId};
