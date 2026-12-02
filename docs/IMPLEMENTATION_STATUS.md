@@ -25,7 +25,7 @@ Historical baseline: the general implementation matrix below was last reconciled
 | Provider-neutral Cognitive IR | Implemented contract | Capabilities, execution mechanisms, resource budgets, network/cost/audit constraints; no inference engine |
 | Invocation lifecycle coordinator | Implemented foundation | Registry-qualified IDs, parent-child lifecycle, terminal-state constraints |
 | Runtime capability ledger | Implemented foundation | Separate from verifier ledger; unique instances, ownership, affine transfer/consume, staged termination/abandonment, and host-manager-gated provisioning |
-| Runtime audit boundary | Implemented foundation (R-A1/R-A2 verified; R-A3 local verification pending) | Observational event vocabulary, typed cross-domain references, and immutable Cognitive IR program/runtime binding; no authority, effect proof, persistence, or host authentication |
+| Runtime audit boundary | Implemented foundation (R-A1/R-A2/R-A3 verified; R-A4 in progress) | Observational event vocabulary, typed cross-domain references, immutable Cognitive IR program/runtime binding, and coordinator lifecycle audit observations; no authority, effect proof, persistence, or host authentication |
 | Foundation-model/provider adapters | Not implemented here | Syntra Kernel / SMAL responsibility |
 | Local inference engines | Not implemented here | Kernel/provider integration responsibility |
 | Persistent semantic/episodic memory | Not implemented here | Kernel responsibility |
@@ -34,6 +34,31 @@ Historical baseline: the general implementation matrix below was last reconciled
 | Complete compiler backend/interpreter | Not implemented | Future stage |
 | CLI, formatter, LSP, package manager | Not implemented | Future developer tooling |
 
+
+
+## R-A3 runtime program binding checkpoint
+
+**Published branch:** `r79-adversarial-ledger-identity`.
+
+R-A3 adds an immutable `RuntimeProgramBinding` that carries the existing Cognitive IR provenance root together with the coordinator's registry and capability-ledger identities. The binding validates observational audit events for identity-domain compatibility only. It does not authorize execution, prove provenance authenticity, or prove external effects.
+
+**Local verification:** **VERIFIED** on published checkpoint `2fd2b6e`. The maintainer reported:
+
+- `cargo fmt --all -- --check` — the source was not yet formatted, so this gate was **not PASS** at that exact checkpoint;
+- `cargo check --all-targets` — PASS;
+- `cargo test --all-targets` — **237 passed, 0 failed**;
+- `cargo clippy --all-targets --all-features -- -D warnings` — PASS;
+- `git diff --check` — PASS.
+
+The formatting differences shown by the maintainer are rustfmt-only changes in `src/engine/audit.rs`; they do not constitute a compiler/test failure, but the checkpoint is recorded accurately rather than overstating the formatting gate. The working tree retained only the untracked local `Cargo.lock`.
+
+## R-A4 coordinator lifecycle audit integration
+
+**Status:** **IN PROGRESS / UNVERIFIED**.
+
+R-A4 extends the observational audit boundary with a coordinator-owned, read-only `RuntimeAuditLog`. Successful invocation lifecycle transitions emit typed audit events for Prepared, Committed, Started, Returned, and Abandoned. Failed lifecycle operations do not append events. Abandonment remains distinct from return and receives no synthetic return event. The log is observational only and does not participate in authorization or runtime state mutation decisions.
+
+Capability grant/transfer/consume audit events remain deferred to R-A5 so the capability ledger authority boundary is not mixed into the coordinator lifecycle change.
 
 ## Provenance P1.1 checkpoint
 
