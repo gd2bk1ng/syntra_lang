@@ -180,3 +180,24 @@ This is an audit-consistency check, not a replacement for the capability ledger'
 - final formatting-only checkpoint: `b215442d6ebe3fc0c77a7e47b9896491394cc661`
 
 The full behavior/test/check gates ran before the final formatting-only commit; no behavior changed in that final checkpoint. No CI success, independent security review, cryptographic integrity, host authentication, persistence, external-effect proof, or production-readiness certification is claimed.
+
+
+## R-A20 — Terminal child transfer parent-state binding
+
+R-A20 strengthens state-backed audit validation for terminal child transfer events. A `CapabilityTransferReturned` or `CapabilityTransferAbandoned` event is rejected when its retained parent transfer is `Consumed`, using `InvalidTerminalParentState { child, parent, event, actual }`. This checks a cross-transfer lifecycle relationship at the coordinator audit boundary without changing normal runtime transitions.
+
+### Adversarial coverage
+
+`state_backed_audit_validation_rejects_terminal_transfer_with_consumed_parent` tests returned and abandoned terminal events independently. Each scenario constructs a valid nested invocation/transfer chain, performs the corresponding legitimate child termination, corrupts the retained parent transfer to `Consumed` through the private test-only seam, and validates a fabricated terminal event. Both scenarios assert the exact rejection and verify no changes to the audit log, registry version, or capability-ledger version. The seam is `#[cfg(test)] pub(super)` and absent from non-test builds.
+
+### Local verification
+
+- `cargo test engine::runtime::tests --lib` — **61 passed, 0 failed**
+- `cargo fmt --all -- --check` — **PASS**
+- `git diff --check` — **PASS**
+- `cargo check --all-targets` — **PASS**
+- `cargo clippy --all-targets --all-features -- -D warnings` — **PASS**
+- `cargo test --all-targets` — **275 passed, 0 failed** (152 library, 123 integration, 0 binary)
+- source checkpoint: `0f52fbea2c77c1deafbc45912e19b1b3cdf284e2`
+
+R-A20 is local verification only. It does not establish CI success, independent security review, cryptographic integrity, host authentication, persistence, external-effect proof, or production readiness.
