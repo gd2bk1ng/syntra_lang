@@ -707,7 +707,12 @@ mod tests {
         }
 
         for intent in &model.intents {
-            assert_record_matches(index, intent.provenance, AstArtifactKind::Intent, intent.span);
+            assert_record_matches(
+                index,
+                intent.provenance,
+                AstArtifactKind::Intent,
+                intent.span,
+            );
             for effect in &intent.effects {
                 assert_record_matches(
                     index,
