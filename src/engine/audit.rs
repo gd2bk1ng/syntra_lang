@@ -77,7 +77,14 @@ impl RuntimeProgramBinding {
     /// does not prove that the referenced provenance artifact is semantically
     /// related to the event, nor that any external effect occurred.
     pub fn validate_event(self, event: RuntimeAuditEvent) -> Result<(), RuntimeAuditError> {
-        event.validate_against(self.audit)
+        event.validate_against(self.audit)?;
+        if event.provenance() != Some(self.provenance_root) {
+            return Err(RuntimeAuditError::ProgramProvenanceMismatch {
+                expected: self.provenance_root,
+                actual: event.provenance(),
+            });
+        }
+        Ok(())
     }
 }
 
@@ -134,6 +141,11 @@ pub enum RuntimeAuditError {
     },
     ProgramBindingAlreadyConfigured,
     ProgramBindingAfterRuntimeStart,
+    /// A bound coordinator event must carry the exact Cognitive IR provenance root.
+    ProgramProvenanceMismatch {
+        expected: ProvenanceId,
+        actual: Option<ProvenanceId>,
+    },
     UnknownInvocation(InvocationId),
     InvocationStateMismatch {
         invocation: InvocationId,
@@ -459,6 +471,37 @@ mod tests {
             binding.validate_event(event),
             Err(RuntimeAuditError::ForeignProvenance { .. })
         ));
+    }
+
+    #[test]
+    fn program_binding_rejects_different_provenance_id_in_same_context() {
+        let verified =
+            crate::compile_source("intent release { goal deploy { description \"ship\" } }")
+                .expect("source should verify");
+        let semantic = crate::SemanticProgram::from_verified(&verified);
+        let program = crate::CognitiveIrProgram::from_semantic(semantic);
+        let (mut coordinator, _) = RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let binding = coordinator.bind_cognitive_ir(&program).unwrap();
+        let root = binding.provenance_root();
+        let invocation = coordinator.prepare_root().unwrap();
+        let same_context_different_id = ProvenanceId::new(root.context(), root.local() + 1);
+
+        for actual in [Some(same_context_different_id), None] {
+            let event = RuntimeAuditEvent::new(
+                invocation,
+                RuntimeAuditEventKind::InvocationPrepared,
+                actual,
+                None,
+                None,
+            );
+            assert_eq!(
+                binding.validate_event(event),
+                Err(RuntimeAuditError::ProgramProvenanceMismatch {
+                    expected: root,
+                    actual,
+                })
+            );
+        }
     }
 
     #[test]
