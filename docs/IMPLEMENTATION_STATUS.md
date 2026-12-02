@@ -548,7 +548,18 @@ The maintainer reported:
 - `cargo test --all-targets` — **269 passed, 0 failed** (146 library tests and 123 integration tests).
 - `cargo clippy --all-targets --all-features -- -D warnings` — PASS.
 - `git diff --check` — PASS.
-- `cargo fmt --all -- --check` — initially reported one layout-only difference; corrected in `10f455f`. Final formatting check is pending maintainer confirmation.
-- Branch was synchronized before the formatting-only correction; only the untracked local `Cargo.lock` remained and was preserved.
+- `cargo fmt --all -- --check` — PASS after pulling `10f455f`.
+- `git diff --check` — PASS.
+- Branch synchronized at `8506c82542ad9ef5613059ee49cefad0fce6a63b`; only the untracked local `Cargo.lock` remained and was preserved.
 
-The full test, check, and Clippy gates were run against the implementation before the formatting-only correction. This is local verification, not CI success or independent security review. It does not establish cryptographic integrity, host authentication, persistence, external-effect proof, or production readiness.
+The full test, check, and Clippy gates were run against the implementation before the final formatting-only correction; the maintainer subsequently confirmed formatting and diff checks on the final checkpoint. This is local verification, not CI success or independent security review. It does not establish cryptographic integrity, host authentication, persistence, external-effect proof, or production readiness.
+
+## R-A16 — Exact bound program-provenance identity
+
+**Status: IMPLEMENTED — local verification pending.** Source commits: `4114977` (exact-root check in `RuntimeProgramBinding`) and `b76d2de` (coordinator state-backed validation and regression test).
+
+A coordinator bound to a `CognitiveIrProgram` now requires each audit event to carry exactly the provenance root captured by that binding. Matching only the `ProvenanceContextId` is insufficient: a different `ProvenanceId` from the same context, or a missing provenance reference, is rejected with `ProgramProvenanceMismatch { expected, actual }`. The check is applied both through `RuntimeProgramBinding::validate_event` and `RuntimeCoordinator::validate_audit_event_state`. Unbound coordinators retain the existing no-provenance contract.
+
+Regression tests cover a same-context alternate provenance ID and an omitted provenance reference. Coordinator-level rejection is asserted not to mutate the audit log, registry version, or capability-ledger version. This remains an exact association check against the supplied program binding; it does not authenticate provenance records, prove semantic attribution, establish host trust, or prove external effects.
+
+Local formatting, focused tests, full test suite, all-target check, Clippy, and diff verification are pending.
