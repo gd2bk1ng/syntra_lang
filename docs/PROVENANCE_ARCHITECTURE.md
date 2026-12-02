@@ -645,3 +645,14 @@ The regression test deliberately constructs a nested transfer chain and corrupts
 **Local verification:** **VERIFIED LOCALLY** on `ffc898d7b6e3c5430d3975f733560808d6b7c1fc` (2026-12-02). The maintainer reported 59 runtime tests passed; the full suite passed **275 tests, 0 failed** (150 library, 125 integration, 0 binary); `cargo fmt --all -- --check`, `cargo check --all-targets`, `cargo clippy --all-targets --all-features -- -D warnings`, and `git diff --check` all passed. The full test/check gates ran before the final behavior-preserving Clippy correction; the final formatting, diff, and Clippy gates passed afterward. Only the intentionally preserved untracked local `Cargo.lock` remained.
 
 R-A18 is an audit-consistency invariant, not an authorization rule, provenance-authentication mechanism, host-trust guarantee, cryptographic integrity mechanism, persistence guarantee, or proof of external effects.
+
+
+## R-A19 checkpoint — parent transfer return chronology
+
+**Published branch:** `r79-adversarial-ledger-identity`.
+
+R-A19 adds an audit-boundary check for the parent/child chronology relationship of retained capability transfers. For a `CapabilityTransferReturned` event whose transfer has a returned parent, the child transfer's `returned_at` must be strictly earlier than the parent's. This mirrors the existing ledger structural ordering invariant at the read-only audit-validation boundary rather than relying solely on the ledger's structural validator.
+
+The implementation returns `ChildReturnedAfterParent` for an incompatible ordering and fails closed with `TransferStateMismatch` when required return chronology is absent. The regression test uses a private `#[cfg(test)] pub(super)` seam to create an impossible retained-state ordering, then confirms the fabricated audit event is rejected without mutating audit history or registry/ledger versions.
+
+**Checkpoint:** `b215442d6ebe3fc0c77a7e47b9896491394cc661` (2026-12-02). The final checkpoint is formatting-only after the R-A19 behavior and Clippy correction. The maintainer's R-A19 implementation gates reported 60 runtime tests, 151 library + 125 integration tests (276 total), `cargo check --all-targets`, Clippy with warnings denied, and `git diff --check` passing.
