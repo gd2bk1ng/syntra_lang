@@ -556,7 +556,7 @@ The full test, check, and Clippy gates were run against the implementation befor
 
 ## R-A16 — Exact bound program-provenance identity
 
-**Status: IMPLEMENTED — local verification pending.** Source commits: `4114977` (exact-root check in `RuntimeProgramBinding`) and `b76d2de` (coordinator state-backed validation and regression test).
+**Status: IMPLEMENTED — local verification pending.** Source commits: `4114977` (exact-root check in `RuntimeProgramBinding`), `b76d2de` (coordinator state-backed validation and regression test), and `6c40900` (test expectation aligned with the exact-root invariant).
 
 A coordinator bound to a `CognitiveIrProgram` now requires each audit event to carry exactly the provenance root captured by that binding. Matching only the `ProvenanceContextId` is insufficient: a different `ProvenanceId` from the same context, or a missing provenance reference, is rejected with `ProgramProvenanceMismatch { expected, actual }`. The check is applied both through `RuntimeProgramBinding::validate_event` and `RuntimeCoordinator::validate_audit_event_state`. Unbound coordinators retain the existing no-provenance contract.
 
