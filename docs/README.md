@@ -15,6 +15,7 @@ This directory is the maintained technical documentation set. Source code and te
 
 - [Cognitive Compilation Contract](COGNITIVE_COMPILATION_CONTRACT.md)
 - [SyntraLang Language Contract](SYNTRALANG_LANGUAGE_CONTRACT.md)
+- [Cognitive Integrity Architecture](COGNITIVE_INTEGRITY_ARCHITECTURE.md)
 - [Implemented grammar snapshot](../syntra_grammar.ebnf)
 
 ## Language and parser internals
