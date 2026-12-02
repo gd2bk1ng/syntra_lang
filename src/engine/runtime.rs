@@ -6,6 +6,7 @@
 
 use std::collections::BTreeMap;
 
+use super::audit::RuntimeProgramBinding;
 use super::capability_runtime::{
     CapabilityAbandonmentPlan, CapabilityInstanceId, CapabilityLedger, CapabilityRuntimeError,
     CapabilityTerminationPlan, CapabilityTransferRecord, CapabilityTransferRequest,
@@ -413,6 +414,22 @@ impl RuntimeCoordinator {
 
     pub const fn capability_ledger_id(&self) -> LedgerId {
         self.capability_ledger.ledger_id()
+    }
+
+    /// Bind one Cognitive IR program's existing provenance root to this
+    /// coordinator's runtime identity domains.
+    ///
+    /// This is observational and immutable: it does not advance registry or
+    /// ledger versions, mutate lifecycle state, or grant any authority.
+    pub fn bind_cognitive_ir(
+        &self,
+        program: &crate::cognitive_ir::CognitiveIrProgram<'_>,
+    ) -> RuntimeProgramBinding {
+        RuntimeProgramBinding::new(
+            self.registry_id(),
+            self.capability_ledger_id(),
+            program.provenance.node().id(),
+        )
     }
 
     pub fn prepare_root(&mut self) -> Result<InvocationId, RuntimeError> {
