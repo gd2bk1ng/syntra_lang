@@ -25,7 +25,7 @@ Historical baseline: the general implementation matrix below was last reconciled
 | Provider-neutral Cognitive IR | Implemented contract | Capabilities, execution mechanisms, resource budgets, network/cost/audit constraints; no inference engine |
 | Invocation lifecycle coordinator | Implemented foundation | Registry-qualified IDs, parent-child lifecycle, terminal-state constraints |
 | Runtime capability ledger | Implemented foundation | Separate from verifier ledger; unique instances, ownership, affine transfer/consume, staged termination/abandonment, and host-manager-gated provisioning |
-| Runtime audit boundary | Implemented foundation (R-A1–R-A19 VERIFIED LOCALLY) | Observational event vocabulary, typed cross-domain references, coordinator-bound program provenance, lifecycle and capability observations; generated audit/reference-model comparison and deterministic batch/nested termination ordering coverage; no authority, effect proof, persistence, or host authentication |
+| Runtime audit boundary | Implemented foundation (R-A1–R-A21 VERIFIED LOCALLY) | Observational event vocabulary, typed cross-domain references, coordinator-bound program provenance, lifecycle and capability observations; generated audit/reference-model comparison and deterministic batch/nested termination ordering coverage; no authority, effect proof, persistence, or host authentication |
 | Foundation-model/provider adapters | Not implemented here | Syntra Kernel / SMAL responsibility |
 | Local inference engines | Not implemented here | Kernel/provider integration responsibility |
 | Persistent semantic/episodic memory | Not implemented here | Kernel responsibility |
@@ -661,3 +661,25 @@ The maintainer verified:
 - `cargo test --all-targets` — **275 passed, 0 failed** (152 library tests, 123 integration tests, and 0 binary tests).
 
 The final full-suite run was performed on the formatting checkpoint. The branch was reported synchronized with origin before that run, with only the intentionally preserved untracked local `Cargo.lock`. This is local verification, not CI success or independent security review. It does not establish cryptographic integrity, host authentication, persistence, external-effect proof, or production readiness.
+
+## R-A21 — Parent transfer identity and owner-continuity binding
+
+**Status: VERIFIED LOCALLY — feature-branch source checkpoint `3f6b2e1f9b9b7e9a93bcb4a879a0d0df496933f6` (2026-12-02).**
+
+R-A21 closes a coordinator audit-validation gap in retained transfer ancestry. When a transfer has a parent, state-backed audit validation now independently requires the parent and child to refer to the same capability, the parent's destination invocation to equal the child's source invocation, and the parent's destination owner to equal the child's source owner. A mismatch is rejected with `RuntimeAuditError::TransferAncestryMismatch { child, parent }`. The validator also checks the parent transfer's owner bindings. These checks complement, rather than replace, capability-ledger structural validation.
+
+The regression test `state_backed_audit_validation_rejects_parent_transfer_identity_mismatch` creates a legitimate nested transfer and a separate transfer for an unrelated capability, corrupts the child's retained parent reference through a private `#[cfg(test)] pub(super)` seam, and validates a fabricated transfer-start event. It confirms rejection with `TransferAncestryMismatch` and verifies that audit history, registry version, and capability-ledger version remain unchanged. The seam is absent from non-test builds.
+
+### Local verification — 2026-12-02
+
+The maintainer verified:
+- `cargo test engine::runtime::tests --lib` — **62 passed, 0 failed**.
+- `cargo fmt --all -- --check` — **PASS**.
+- `git diff --check` — **PASS**.
+- `cargo check --all-targets` — **PASS**.
+- `cargo clippy --all-targets --all-features -- -D warnings` — **PASS**.
+- `cargo test --all-targets` — **276 passed, 0 failed** (153 library tests, 123 integration tests, and 0 binary tests).
+
+The full-suite run was performed after pulling the final formatting-only checkpoint. Check and Clippy passed on the behavior-identical source immediately before that formatting-only commit. The branch was synchronized with origin; the only remaining local item was the intentionally preserved untracked `Cargo.lock`. This is local verification, not CI success or independent security review.
+
+R-A21 is an audit-consistency invariant, not an authorization rule, provenance-authentication mechanism, host-trust guarantee, cryptographic integrity mechanism, persistence guarantee, proof of external effects, or production-readiness certification.
