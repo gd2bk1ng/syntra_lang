@@ -544,4 +544,14 @@ The state-backed audit validator now checks capability-event invocation states a
 
 A table-driven regression test covers all ten audit event kinds against all five invocation states. A coordinator-level adversarial test uses an existing capability reference to verify that fabricated grant events for `Prepared` and `Committed` invocations are rejected and that registry version, capability-ledger version, and retained audit history remain unchanged.
 
-This remains a read-only consistency check. It does not prove exact event emission (R-A10 remains the separate retained-log membership check), authenticate provenance, establish host trust, prove external effects, or add persistence or tamper resistance. Local formatting, test, check, Clippy, and diff verification is pending; no verification success is claimed yet.
+This remains a read-only consistency check. It does not prove exact event emission (R-A10 remains the separate retained-log membership check), authenticate provenance, establish host trust, prove external effects, or add persistence or tamper resistance. Local formatting, test, check, Clippy, and diff verification passed as recorded in the R-A12 checkpoint above.
+
+## R-A13 — Capability grant origin binding
+
+**Status: IN PROGRESS — implementation published; local verification pending.**
+
+State-backed validation of `CapabilityGranted` now checks that the event is associated with the capability's original grant owner rather than any executing invocation that happens to reference the same existing capability. When no transfer history exists, the retained capability owner identifies the original owner. Once transfers exist, the earliest transfer ID for that capability retains the original source invocation and owner; this remains authoritative across returned transfers and later independent re-transfers. A mismatch returns `CapabilityGrantOwnerMismatch`.
+
+The adversarial test transfers a capability from its original owner to a child, returns it, and transfers it again to a second child. The original grant event remains valid, while a fabricated grant event attributed to the second child is rejected without changing registry version, ledger version, or retained audit history.
+
+This is read-only consistency validation based on retained in-memory records. It does not add persistent provenance, host authentication, cryptographic integrity, external-effect proof, or capability authority. Local verification is pending; no test, check, Clippy, or formatting success is claimed for R-A13 yet.
