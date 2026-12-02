@@ -610,6 +610,149 @@ mod tests {
         );
     }
 
+    fn assert_record_matches(
+        index: &crate::provenance::AstProvenanceIndex,
+        record: AstProvenanceRecord,
+        kind: AstArtifactKind,
+        span: Span,
+    ) {
+        assert_eq!(record.kind(), kind);
+        assert_eq!(record.node().origin().span(), span);
+        assert_eq!(index.get(record.node().id()), Some(&record));
+    }
+
+    fn assert_expression_mapping(
+        source: &str,
+        index: &crate::provenance::AstProvenanceIndex,
+        expression: &SemanticExpression<'_>,
+    ) {
+        assert_record_matches(
+            index,
+            expression.provenance,
+            AstArtifactKind::Expression,
+            expression.span,
+        );
+        assert_eq!(
+            source.get(expression.span.start..expression.span.end),
+            Some(expression.source)
+        );
+    }
+
+    fn assert_text_mapping(
+        source: &str,
+        index: &crate::provenance::AstProvenanceIndex,
+        value: &SemanticText<'_>,
+    ) {
+        assert_record_matches(
+            index,
+            value.provenance,
+            value.provenance.kind(),
+            value.span,
+        );
+        assert!(source.get(value.span.start..value.span.end).is_some());
+    }
+
+    #[test]
+    fn semantic_lowering_preserves_exact_ast_records_and_source_slices() {
+        let source = concat!(
+            "fn compute(value: Int) -> Int { return value + 1; }\\n",
+            "intent release {\\n",
+            " goal deploy { description \"ship\" priority value + 1 condition true target 2 }\\n",
+            " effects { network }\\n",
+            " uncertainty { confidence 0.8 assumption \"staging\" evidence value + 1 source \"telemetry\" }\\n",
+            " governance { requires human approval operator policy \"release\" constraint risk <= 0.8 }\\n",
+            "}\\n"
+        );
+        let verified = compile_source(source).expect("fixture should verify");
+        let model = SemanticProgram::from_verified(&verified);
+        let index = verified.validated_program().provenance();
+
+        assert_record_matches(index, model.provenance, AstArtifactKind::Program, verified.program().span);
+
+        for callable in &model.callables {
+            assert_record_matches(index, callable.provenance, callable.provenance.kind(), callable.span);
+            for parameter in &callable.parameters {
+                assert_record_matches(index, parameter.provenance, AstArtifactKind::Parameter, parameter.span);
+            }
+            if let Some(return_type) = callable.return_type_provenance {
+                assert_record_matches(
+                    index,
+                    return_type,
+                    AstArtifactKind::TypeRef,
+                    return_type.node().origin().span(),
+                );
+            }
+        }
+
+        for intent in &model.intents {
+            assert_record_matches(index, intent.provenance, AstArtifactKind::Intent, intent.span);
+            for effect in &intent.effects {
+                assert_record_matches(index, effect.provenance, AstArtifactKind::EffectItem, effect.span);
+            }
+            for goal in &intent.goals {
+                assert_record_matches(index, goal.provenance, AstArtifactKind::Goal, goal.span);
+                if let Some(description) = goal.description_provenance {
+                    assert_record_matches(
+                        index,
+                        description,
+                        AstArtifactKind::GoalMember,
+                        description.node().origin().span(),
+                    );
+                }
+                for expression in [&goal.priority, &goal.condition, &goal.target]
+                    .into_iter()
+                    .flatten()
+                {
+                    assert_expression_mapping(source, index, expression);
+                }
+            }
+
+            if let Some(record) = intent.uncertainty.provenance {
+                assert_record_matches(
+                    index,
+                    record,
+                    AstArtifactKind::Uncertainty,
+                    record.node().origin().span(),
+                );
+            }
+            if let Some(expression) = &intent.uncertainty.confidence {
+                assert_expression_mapping(source, index, expression);
+            }
+            for expression in &intent.uncertainty.evidence {
+                assert_expression_mapping(source, index, expression);
+            }
+            for value in intent
+                .uncertainty
+                .assumptions
+                .iter()
+                .chain(&intent.uncertainty.sources)
+            {
+                assert_text_mapping(source, index, value);
+            }
+
+            if let Some(record) = intent.governance.provenance {
+                assert_record_matches(
+                    index,
+                    record,
+                    AstArtifactKind::Governance,
+                    record.node().origin().span(),
+                );
+            }
+            for value in intent
+                .governance
+                .requires
+                .iter()
+                .chain(&intent.governance.approvals)
+                .chain(&intent.governance.policies)
+            {
+                assert_text_mapping(source, index, value);
+            }
+            for expression in &intent.governance.constraints {
+                assert_expression_mapping(source, index, expression);
+            }
+        }
+    }
+
     #[test]
     fn semantic_model_is_not_constructible_from_semantically_invalid_source() {
         let result = compile_source("fn compute() -> Int { return true; }");
