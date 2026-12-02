@@ -17,7 +17,7 @@ Historical baseline: the general implementation matrix below was last reconciled
 | Recursive-descent parser and borrowed AST | Partial foundation | Functions, rules, intents, goals, effects, uncertainty, governance, blocks, bounded expressions/statements |
 | Parser recovery and diagnostics | Implemented foundation | Fail-fast/recovering modes and source-aware diagnostics; recovery is conservative |
 | AST invariant validation | Implemented foundation | Structural/source-provenance checks before semantic verification |
-| Provenance primitives and validated AST sidecar | Partial foundation (P0 locally verified; P1.1 local verification pending) | Context-scoped identities, source origins, trust classifications, and immutable program-root/top-level-declaration index on `ValidatedProgram`; nested AST and semantic/Cognitive IR propagation remain incomplete |
+| Provenance primitives and validated AST sidecar | Partial foundation (P0 and P1.1 verified locally; P1.2 implemented, local verification pending) | Context-scoped identities, source origins, trust classifications, and immutable recursive AST index on `ValidatedProgram`; semantic/Cognitive IR propagation remains incomplete |
 | ValidatedProgram proof-state | Implemented foundation | Created through structural validation; owns immutable P1.1 AST provenance sidecar |
 | Semantic verifier and VerifiedProgram | Partial foundation | Bounded callable/type/return-flow, epistemic, effect/capability, and governance checks |
 | Canonical source pipeline | Implemented foundation | validate_source, compile_source, compile_cognitive_ir |
@@ -38,16 +38,36 @@ Historical baseline: the general implementation matrix below was last reconciled
 
 **Published branch:** `r79-adversarial-ledger-identity`.
 
-P1.1 adds an immutable `AstProvenanceIndex` owned by `ValidatedProgram`. It indexes
-the program root and top-level function, intent, and rule declarations. IDs are
-assigned in declaration order within a fresh process-unique compiler context, and
-origins reuse existing AST spans. The sidecar is created only after structural
+P1.1 established an immutable `AstProvenanceIndex` owned by `ValidatedProgram`.
+It indexes the program root and top-level function, intent, and rule declarations.
+IDs are assigned in declaration order within a fresh process-unique compiler context,
+and origins reuse existing AST spans. The sidecar is created only after structural
 validation succeeds. Records remain `Asserted`; semantic verification does not
 silently upgrade provenance trust.
 
-**Local verification:** pending maintainer execution on the published checkpoint.
-Recursive nested-AST indexing, semantic propagation, and Cognitive IR propagation
-are not implemented by this checkpoint.
+**Local verification:** **VERIFIED** on published checkpoint `3e4c1b1`.
+The maintainer reported `cargo fmt --all -- --check`, Clippy with warnings denied,
+`git diff --check`, and `cargo test --all-targets` passing, with **221 tests
+passed and 0 failed**. The working tree retained only the untracked local
+`Cargo.lock`.
+
+## Provenance P1.2 checkpoint
+
+**Published branch:** `r79-adversarial-ledger-identity`.
+
+P1.2 extends `AstProvenanceIndex` recursively across every source-bearing AST node
+represented by the current borrowed AST. Records cover declarations, parameters,
+generic type references, intent members, goals, goal members, effects, uncertainty,
+governance, blocks, statements, annotations, and expressions. IDs remain scoped to
+the compilation context and are assigned in deterministic preorder; origins continue
+to reuse existing AST spans and compiler-created trust remains `Asserted`.
+
+Recursive indexing integrity tests cover nested-node ordering, contiguous local IDs,
+context ownership, record lookup, and representative coverage of the nested AST.
+Semantic and Cognitive IR propagation remain future stages.
+
+**Local verification:** pending maintainer execution on the P1.2 implementation
+checkpoint.
 
 ## Canonical pipeline
 
