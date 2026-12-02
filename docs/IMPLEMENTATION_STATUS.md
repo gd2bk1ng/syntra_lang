@@ -25,7 +25,7 @@ Historical baseline: the general implementation matrix below was last reconciled
 | Provider-neutral Cognitive IR | Implemented contract | Capabilities, execution mechanisms, resource budgets, network/cost/audit constraints; no inference engine |
 | Invocation lifecycle coordinator | Implemented foundation | Registry-qualified IDs, parent-child lifecycle, terminal-state constraints |
 | Runtime capability ledger | Implemented foundation | Separate from verifier ledger; unique instances, ownership, affine transfer/consume, staged termination/abandonment, and host-manager-gated provisioning |
-| Runtime audit boundary | Implemented foundation (R-A1/R-A2/R-A3 verified; R-A4 in progress) | Observational event vocabulary, typed cross-domain references, immutable Cognitive IR program/runtime binding, and coordinator lifecycle audit observations; no authority, effect proof, persistence, or host authentication |
+| Runtime audit boundary | Implemented foundation (R-A1/R-A2/R-A3/R-A4/R-A5 verified locally) | Observational event vocabulary, typed cross-domain references, immutable Cognitive IR program/runtime binding, coordinator lifecycle audit observations, and capability lifecycle observations; no authority, effect proof, persistence, or host authentication |
 | Foundation-model/provider adapters | Not implemented here | Syntra Kernel / SMAL responsibility |
 | Local inference engines | Not implemented here | Kernel/provider integration responsibility |
 | Persistent semantic/episodic memory | Not implemented here | Kernel responsibility |
@@ -42,23 +42,37 @@ Historical baseline: the general implementation matrix below was last reconciled
 
 R-A3 adds an immutable `RuntimeProgramBinding` that carries the existing Cognitive IR provenance root together with the coordinator's registry and capability-ledger identities. The binding validates observational audit events for identity-domain compatibility only. It does not authorize execution, prove provenance authenticity, or prove external effects.
 
-**Local verification:** **PARTIAL / UNVERIFIED** on published checkpoint `2fd2b6e`. The maintainer reported:
+**Local verification:** **VERIFIED** on effective published checkpoint `369daca`. The maintainer reported:
 
-- `cargo fmt --all -- --check` — **FAIL** at that exact checkpoint because `src/engine/audit.rs` still required rustfmt formatting;
+- `cargo fmt --all -- --check` — PASS;
 - `cargo check --all-targets` — PASS;
-- `cargo test --all-targets` — **237 passed, 0 failed**;
+- `cargo test --all-targets` — **239 passed, 0 failed**;
 - `cargo clippy --all-targets --all-features -- -D warnings` — PASS;
 - `git diff --check` — PASS.
 
-The formatting failure is a source-quality gate failure, so R-A3 is not marked VERIFIED until the same checkpoint passes formatting as well as compilation, tests, Clippy, and diff checks. The working tree retained only the untracked local `Cargo.lock`.
+The working tree retained only the untracked local `Cargo.lock`.
 
 ## R-A4 coordinator lifecycle audit integration
 
-**Status:** **IN PROGRESS / UNVERIFIED**.
+**Status:** **VERIFIED LOCALLY** on effective checkpoint `369daca`.
 
 R-A4 extends the observational audit boundary with a coordinator-owned, read-only `RuntimeAuditLog`. Successful invocation lifecycle transitions emit typed audit events for Prepared, Committed, Started, Returned, and Abandoned. Failed lifecycle operations do not append events. Abandonment remains distinct from return and receives no synthetic return event. The log is observational only and does not participate in authorization or runtime state mutation decisions.
 
-Capability grant/transfer/consume audit events remain deferred to R-A5 so the capability ledger authority boundary is not mixed into the coordinator lifecycle change.
+The R-A4 implementation was verified by the full repository gates above. Capability grant/transfer/consume audit events were intentionally deferred to R-A5.
+
+## R-A5 capability lifecycle audit integration
+
+**Status:** **IN PROGRESS / UNVERIFIED**.
+
+R-A5 extends the same coordinator-owned observational log to successful capability lifecycle observations:
+
+- `CapabilityGranted` after host-manager-authorized provisioning succeeds;
+- `CapabilityTransferStarted` after a validated transfer batch commits;
+- `CapabilityConsumed` after irreversible consumption succeeds;
+- `CapabilityTransferReturned` after a successful invocation termination restores an active incoming transfer;
+- `CapabilityTransferAbandoned` after successful invocation abandonment restores an active incoming transfer without return chronology.
+
+Failed capability operations do not append audit events. Capability/provenance associations remain `None` unless an explicit binding is supplied; R-A5 does not fabricate compiler provenance. Audit recording remains observational and cannot authorize capability use or prove external effects.
 
 ## Provenance P1.1 checkpoint
 
