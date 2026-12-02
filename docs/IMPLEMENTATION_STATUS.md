@@ -390,7 +390,7 @@ verification, runtime audit records, and authority enforcement.
 
 ## R-A9 — State-backed runtime audit reference validation
 
-**Status:** **IMPLEMENTED / UNVERIFIED LOCALLY** on the current feature branch.
+**Status:** **VERIFIED LOCALLY** on the current feature branch at source checkpoint `ba01cb276069acbdbd83e97846553f807190ba30`, with formatting-only follow-up through `47cc0dc9ed2a2bbf574ca2e0de571462737d302d`.
 
 R-A9 adds a read-only RuntimeCoordinator::validate_audit_event_state boundary. It first applies the existing event-shape, registry/ledger namespace, and provenance-context checks, then resolves the invocation and any capability/transfer references against the coordinator's retained registry and capability-ledger records.
 
@@ -403,4 +403,18 @@ The validator checks event-specific relationships:
 
 The validator deliberately does not infer grant-time ownership from the capability's current owner, because ownership can change through later transfers. A grant event's retained capability reference is checked for existence only. This layer does not establish provenance authenticity, source-level causal attribution, external-effect completion, host trust, persistence, or tamper resistance.
 
-Focused tests cover historical invocation events, rejection of a fabricated same-registry invocation, mismatched capability/transfer references, wrong transfer invocation, and returned, abandoned, and consumed transfer terminal states. Local formatting, focused tests, full tests, check, and Clippy remain pending maintainer execution.
+Focused tests cover historical invocation events, rejection of a fabricated same-registry invocation, mismatched capability/transfer references, wrong transfer invocation, and returned, abandoned, and consumed transfer terminal states.
+
+### Local verification — 2026-12-02
+
+The maintainer verified the implementation on the feature branch:
+
+- `cargo fmt --all -- --check` — PASS (after formatting-only commits).
+- `cargo test engine::runtime::tests --lib` — **46 passed, 0 failed**.
+- `cargo test engine::audit::tests --lib` — **12 passed, 0 failed**.
+- `cargo check --all-targets` — PASS.
+- `cargo test --all-targets` — **262 passed, 0 failed** (136 library tests and 126 integration tests).
+- `cargo clippy --all-targets --all-features -- -D warnings` — PASS.
+- `git diff --check` — PASS.
+
+The working tree was synchronized with the feature branch; the only reported untracked item was the local `Cargo.lock`, which was preserved and not committed. R-A9 is verified locally. No CI success, independent security review, persistence, tamper resistance, host authentication, or production readiness is claimed.
