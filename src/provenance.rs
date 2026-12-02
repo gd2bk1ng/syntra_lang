@@ -7,8 +7,9 @@ use crate::tokens::Span;
 
 /// Identifies one source/compilation provenance context.
 ///
-/// The value is an identity label supplied by the caller. It is not a secret,
-/// cryptographic proof, or authority credential.
+/// The value is an identity label, whether explicitly supplied by a caller or
+/// minted by the compiler. It is not a secret, cryptographic proof, or authority
+/// credential.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ProvenanceContextId(u64);
 
@@ -82,7 +83,10 @@ pub struct AstProvenanceIndex {
 }
 
 impl AstProvenanceIndex {
-    pub(crate) fn from_program(program: &crate::ast::Program<'_>, context: ProvenanceContextId) -> Self {
+    pub(crate) fn from_program(
+        program: &crate::ast::Program<'_>,
+        context: ProvenanceContextId,
+    ) -> Self {
         let mut records = Vec::with_capacity(program.declarations.len() + 1);
         records.push(AstProvenanceRecord {
             kind: AstArtifactKind::Program,
@@ -90,12 +94,15 @@ impl AstProvenanceIndex {
                 ProvenanceId::new(context, 0),
                 ProvenanceOrigin::new(context, program.span),
                 ProvenanceTrust::asserted(),
-            ).expect("program provenance uses one context"),
+            )
+            .expect("program provenance uses one context"),
         });
 
         for (index, declaration) in program.declarations.iter().enumerate() {
             let (kind, span) = match declaration {
-                crate::ast::Declaration::Function(value) => (AstArtifactKind::Function, value.span),
+                crate::ast::Declaration::Function(value) => {
+                    (AstArtifactKind::Function, value.span)
+                }
                 crate::ast::Declaration::Intent(value) => (AstArtifactKind::Intent, value.span),
                 crate::ast::Declaration::Rule(value) => (AstArtifactKind::Rule, value.span),
             };
@@ -109,7 +116,8 @@ impl AstProvenanceIndex {
                     ProvenanceId::new(context, local),
                     ProvenanceOrigin::new(context, span),
                     ProvenanceTrust::asserted(),
-                ).expect("AST provenance uses one context"),
+                )
+                .expect("AST provenance uses one context"),
             });
         }
 
@@ -128,7 +136,8 @@ impl AstProvenanceIndex {
         if id.context() != self.context {
             return None;
         }
-        self.records.get(usize::try_from(id.local()).ok()?)
+        self.records
+            .get(usize::try_from(id.local()).ok()?)
             .filter(|record| record.node.id() == id)
     }
 }
