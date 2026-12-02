@@ -931,6 +931,7 @@ impl RuntimeCoordinator {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::CapabilityId;
 
     fn executing_root(coordinator: &mut RuntimeCoordinator) -> InvocationId {
         let root = coordinator.prepare_root().unwrap();
