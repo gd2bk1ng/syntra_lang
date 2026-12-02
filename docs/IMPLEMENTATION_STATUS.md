@@ -505,3 +505,15 @@ The maintainer reported:
 - Working tree synchronized with origin; only the untracked local `Cargo.lock` remained and was preserved.
 
 The full suite includes the audit unit tests (12 passed). The earlier R-A13 implementation run also passed `cargo check --all-targets` and Clippy with warnings denied; the final changes after that run corrected test assertion placement and formatting only. No CI success or independent security review is claimed. This remains local verification, not proof of cryptographic integrity, host authentication, persistence, or external effects.
+
+## R-A14 — Transfer endpoint owner binding
+
+**Status: IMPLEMENTED — local verification pending.** Source commits: `7bdd78f` (diagnostic) and `6fdfaa4` (coordinator validation and tests).
+
+The state-backed audit validator now checks both endpoint relationships for every referenced capability transfer: the retained source invocation's registry owner must equal the transfer's source owner, and the retained destination invocation's registry owner must equal the transfer's destination owner. The check is applied to transfer-start, transfer-return, transfer-abandon, consumed-in-transit, and the earliest transfer used by R-A13 to reconstruct original grant attribution. A mismatch returns `TransferOwnerMismatch { transfer, invocation }`; a missing endpoint returns `UnknownInvocation`.
+
+The capability ledger already validates transfer-to-transfer owner continuity, but it does not own the invocation registry. R-A14 closes that cross-domain validation gap at the coordinator boundary. It is read-only and does not change capability authority or transfer lifecycle behavior.
+
+Two adversarial tests corrupt the retained source and destination invocation owner records independently, then assert rejection without audit-log, registry-version, or ledger-version mutation. These are internal invariant-corruption tests; public callers cannot mutate these private records.
+
+Local verification is pending. No formatting, test, check, Clippy, CI, or independent security-review success is claimed for R-A14.
