@@ -24,7 +24,7 @@ impl ProvenanceContextId {
     }
 }
 
-/// Compiler-minted source-buffer context identities are process-unique.
+/// Compiler-minted validation-context identities are process-unique.
 ///
 /// This allocator carries identity only; it is not an authorization or security
 /// boundary. Explicitly constructed context IDs remain caller-assigned labels.
