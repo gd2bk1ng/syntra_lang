@@ -874,3 +874,46 @@ The maintainer synchronized the feature branch and reported:
 The maintainer reported the branch synchronized with origin at the production checkpoint. A pre-existing local rustfmt-only modification to `src/engine/runtime.rs` and the intentionally preserved untracked `Cargo.lock` were retained.
 
 R-A27 is a bounded registry-structure preflight at the audit-validation and transfer-batch boundaries. It does not establish host authentication, authorization beyond the existing runtime contracts, provenance authenticity, cryptographic integrity, durable persistence, external-effect proof, CI success, independent security review, or production readiness.
+
+
+## R-A28 — Invocation-registry preflight before capability grant and consume
+
+**Status: VERIFIED LOCALLY** — production fix checkpoint `492c3194444b2fe0609ce88efc7aabacaefcd985` (2026-12-02).
+
+### Finding
+
+R-A27 added complete invocation-registry structural preflight to state-backed audit validation and `transfer_batch()`. A follow-up boundary review found that `RuntimeCoordinator::grant_capability()` and `consume_capability()` also mutate the capability ledger while relying on invocation ownership/state. Neither operation independently validated the complete retained invocation parent graph before entering the ledger mutation path.
+
+This was a retained-state consistency gap reproduced through private test-only corruption seams. It is not evidence that public callers can arbitrarily rewrite invocation ancestry.
+
+### Regression coverage
+
+Two regressions were added and first run against the unfixed implementation:
+
+- `grant_capability_rejects_malformed_invocation_registry_without_mutation` corrupts the executing root's retained parent link to a missing invocation. Before the fix, grant unexpectedly succeeded and created a capability instance.
+- `consume_capability_rejects_malformed_invocation_registry_without_mutation` grants a capability while the registry is valid, corrupts the root's parent link, and then attempts consumption. Before the fix, consumption unexpectedly succeeded.
+
+Both tests verify that rejected operations preserve audit history and registry/ledger versions; the grant test also checks the instance count, and the consume test confirms the capability remains Available.
+
+### Correction
+
+`RuntimeCoordinator::grant_capability()` and `consume_capability()` now call `RuntimeInvocationRegistry::validate_structure()` at entry, before host-provisioning checks or capability-ledger operations respectively. Structural failure maps to `CapabilityRuntimeError::RegistryInvariantViolation`. The production correction is confined to `src/engine/runtime.rs` and rejects malformed retained state before mutation.
+
+Production fix: `492c3194444b2fe0609ce88efc7aabacaefcd985`.
+
+### Local verification
+
+The maintainer synchronized the feature branch and reported:
+
+- focused grant regression — **1 passed, 0 failed**;
+- focused consume regression — **1 passed, 0 failed**;
+- `cargo test engine::runtime::tests --lib` — **71 passed, 0 failed**;
+- `cargo check --all-targets` — **PASS**;
+- `cargo clippy --all-targets --all-features -- -D warnings` — **PASS**;
+- `cargo test --all-targets` — **283 passed, 0 failed** (163 library tests, 120 integration tests, 0 binary tests);
+- after applying the preserved local rustfmt changes, `cargo fmt --all -- --check` — **PASS**;
+- `git diff --check` — **PASS**.
+
+The behavior gates were run on the synchronized production fix before the final formatting-only reconciliation; formatting and whitespace gates passed afterward. The working tree retains the local rustfmt-only changes in `src/engine/runtime.rs` and the intentionally preserved untracked `Cargo.lock`. This is maintainer-reported local verification, not CI success or independent security review.
+
+R-A28 is a bounded structural-consistency preflight at capability grant and consume boundaries. It does not establish host authentication, provenance authenticity, cryptographic integrity, durable persistence, proof of external effects, CI success, independent security review, or production readiness.
