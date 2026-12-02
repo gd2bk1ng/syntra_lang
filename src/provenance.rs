@@ -447,11 +447,7 @@ impl AstProvenanceIndex {
     ///
     /// P2 semantic lowering uses this immutable sidecar lookup to carry the
     /// exact compiler-established record into the normalized semantic model.
-    pub(crate) fn find(
-        &self,
-        kind: AstArtifactKind,
-        span: Span,
-    ) -> Option<AstProvenanceRecord> {
+    pub(crate) fn find(&self, kind: AstArtifactKind, span: Span) -> Option<AstProvenanceRecord> {
         self.records
             .iter()
             .find(|record| record.kind == kind && record.node.origin().span() == span)

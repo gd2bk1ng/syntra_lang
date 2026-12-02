@@ -251,10 +251,12 @@ impl<'src> SemanticGoal<'src> {
                     ));
                 }
                 GoalMember::Priority { value, .. } => {
-                    semantic.priority = Some(SemanticExpression::from_ast(value, source, provenance))
+                    semantic.priority =
+                        Some(SemanticExpression::from_ast(value, source, provenance))
                 }
                 GoalMember::Condition { value, .. } => {
-                    semantic.condition = Some(SemanticExpression::from_ast(value, source, provenance))
+                    semantic.condition =
+                        Some(SemanticExpression::from_ast(value, source, provenance))
                 }
                 GoalMember::Target { value, .. } => {
                     semantic.target = Some(SemanticExpression::from_ast(value, source, provenance))
@@ -300,7 +302,8 @@ impl<'src> SemanticUncertainty<'src> {
         for member in &value.members {
             match member {
                 UncertaintyMember::Confidence { value, .. } => {
-                    result.confidence = Some(SemanticExpression::from_ast(value, source, provenance))
+                    result.confidence =
+                        Some(SemanticExpression::from_ast(value, source, provenance))
                 }
                 UncertaintyMember::Assumption { value, span } => {
                     result.assumptions.push(SemanticText {
@@ -505,14 +508,23 @@ mod tests {
 
         assert_eq!(model.provenance.kind(), AstArtifactKind::Program);
         assert_eq!(model.provenance.node().origin().context(), context);
-        assert_eq!(model.provenance.node().origin().span(), verified.program().span);
+        assert_eq!(
+            model.provenance.node().origin().span(),
+            verified.program().span
+        );
 
         let callable = &model.callables[0];
         assert_eq!(callable.provenance.kind(), AstArtifactKind::Function);
         assert_eq!(callable.provenance.node().origin().span(), callable.span);
-        assert_eq!(callable.parameters[0].provenance.kind(), AstArtifactKind::Parameter);
         assert_eq!(
-            callable.return_type_provenance.expect("return type provenance").kind(),
+            callable.parameters[0].provenance.kind(),
+            AstArtifactKind::Parameter
+        );
+        assert_eq!(
+            callable
+                .return_type_provenance
+                .expect("return type provenance")
+                .kind(),
             AstArtifactKind::TypeRef
         );
 
@@ -552,7 +564,10 @@ mod tests {
             AstArtifactKind::Expression
         );
 
-        assert_eq!(intent.effects[0].provenance.kind(), AstArtifactKind::EffectItem);
+        assert_eq!(
+            intent.effects[0].provenance.kind(),
+            AstArtifactKind::EffectItem
+        );
 
         let uncertainty = &intent.uncertainty;
         assert_eq!(
@@ -578,10 +593,7 @@ mod tests {
 
         let governance = &intent.governance;
         assert_eq!(
-            governance
-                .provenance
-                .expect("governance provenance")
-                .kind(),
+            governance.provenance.expect("governance provenance").kind(),
             AstArtifactKind::Governance
         );
         assert_eq!(
@@ -589,10 +601,7 @@ mod tests {
             AstArtifactKind::GovernanceMember
         );
         assert_eq!(
-            governance
-                .constraints[0]
-                .provenance
-                .kind(),
+            governance.constraints[0].provenance.kind(),
             AstArtifactKind::Expression
         );
         assert_eq!(
