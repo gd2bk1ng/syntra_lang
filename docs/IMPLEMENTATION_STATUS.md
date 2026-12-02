@@ -479,7 +479,7 @@ The test, check, Clippy, and diff gates were run against the R-A11 implementatio
 
 ## R-A12 — Capability audit event/state compatibility
 
-**Status: IN PROGRESS — implementation published; local verification pending.**
+**Status: VERIFIED LOCALLY — feature-branch checkpoint `ff2587812391fb6b6a8e1bb67a9368269209450b` (2026-12-02).** The maintainer confirmed `cargo fmt --all -- --check` and `git diff --check` pass after the final formatting-only correction. Against the same R-A12 logic immediately before that correction: runtime tests 52 passed; audit tests 12 passed; `cargo check --all-targets` passed; the full suite passed (264 total: 142 library and 122 integration); Clippy with `-D warnings` passed. The final formatting commit changed only one brace indentation and was inspected. Branch synchronized; local untracked `Cargo.lock` preserved. Local verification only; no CI or independent security-review claim.
 
 R-A12 extends the R-A11 state-backed audit consistency check to capability events. Grant, transfer-start, and consume events require the associated invocation to have reached `Executing`; later terminal states remain compatible with these historical events. Transfer-return events require `Returned`, while transfer-abandon events require `Abandoned`. The validator continues to accept valid historical prefixes and remains read-only.
 
