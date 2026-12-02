@@ -372,11 +372,27 @@ formatting, `cargo check --all-targets`, `cargo test --all-targets`, Clippy with
 denied, and `git diff --check`. The full suite reported **224 tests passed and 0 failed**.
 The working tree retained only the untracked local `Cargo.lock`.
 
-### P3 — Cognitive IR preservation
+### P3 — Cognitive IR preservation — implemented and locally verified
 
-Carry the relevant semantic provenance into `CognitiveIrProgram`.
+P3 carries the semantic program-root `AstProvenanceRecord` into `CognitiveIrProgram`.
+The IR field is an exact copy of the record already held by `SemanticProgram`; it
+preserves the existing context, origin, identity, and trust classification without
+minting a second identity space or upgrading trust.
 
-Verify that provider-neutral lowering does not erase compiler lineage.
+Local verification is **VERIFIED** on published checkpoint `d239955`. The maintainer
+reported the focused Cognitive IR tests (**3 passed**), formatting, `cargo check
+--all-targets`, the full test suite (**224 passed, 0 failed**), Clippy with warnings
+denied, and `git diff --check` passing. The Clippy-only correction at `d239955`
+replaced an unnecessary clone of the `Copy` provenance record; no behavior changed.
+
+The current Cognitive IR is a thin provider-neutral wrapper around `SemanticProgram`;
+it does not yet define a separate per-node IR graph or perform semantic-node
+transformation. Therefore adding duplicate provenance fields to individual semantic
+constructs inside the wrapper would add redundant state without preserving any new
+lineage. Per-node provenance propagation is deferred until a concrete IR node model
+or transformation boundary exists. At that point, each derived IR node must define
+its source relationship explicitly and must not imply that source provenance proves
+execution, truth, or authority.
 
 ### P4 — Adversarial hardening
 
