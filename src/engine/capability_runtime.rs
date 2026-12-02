@@ -1255,6 +1255,17 @@ impl CapabilityLedger {
                     {
                         return Err(CapabilityRuntimeError::RegistryInvariantViolation);
                     }
+                    if let Some(parent_id) = transfer.parent_transfer {
+                        let parent = self.transfers.get(&parent_id).ok_or(
+                            CapabilityRuntimeError::InvalidTerminationAncestry(*id),
+                        )?;
+                        if matches!(
+                            parent.state,
+                            CapabilityTransferState::Returned | CapabilityTransferState::Abandoned
+                        ) {
+                            return Err(CapabilityRuntimeError::InvalidTerminationAncestry(*id));
+                        }
+                    }
                 }
             }
         }
@@ -2128,6 +2139,74 @@ mod tests {
             CapabilityInstanceState::Consumed
         );
         assert_eq!(ledger.next_return_sequence, Some(1));
+    }
+
+    #[test]
+    fn consumed_child_transfer_rejects_terminal_parent_state() {
+        let (root, child, root_owner, child_owner) = ids();
+        let grandchild = InvocationId::new_for_test(3);
+        let grandchild_owner = CapabilityOwnerId::new_for_test(3);
+
+        for (parent_state, returned_at, next_return_sequence) in [
+            (CapabilityTransferState::Returned, Some(1), Some(2)),
+            (CapabilityTransferState::Abandoned, None, Some(1)),
+        ] {
+            let mut ledger =
+                CapabilityLedger::new(LedgerId::mint().expect("test ledger identity available"));
+            let capability = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
+            let parent_transfer = ledger
+                .transfer_batch(
+                    root,
+                    &[CapabilityTransferRequest::new(capability, child)],
+                    |id| match id {
+                        id if id == root => Some((root_owner, InvocationState::Executing)),
+                        id if id == child => Some((child_owner, InvocationState::Executing)),
+                        _ => None,
+                    },
+                )
+                .unwrap()[0];
+            let child_transfer = ledger
+                .transfer_batch(
+                    child,
+                    &[CapabilityTransferRequest::new(capability, grandchild)],
+                    |id| match id {
+                        id if id == child => Some((child_owner, InvocationState::Executing)),
+                        id if id == grandchild => {
+                            Some((grandchild_owner, InvocationState::Executing))
+                        }
+                        _ => None,
+                    },
+                )
+                .unwrap()[0];
+            ledger
+                .consume(grandchild, capability, |id| {
+                    (id == grandchild).then_some((grandchild_owner, InvocationState::Executing))
+                })
+                .unwrap();
+
+            ledger
+                .set_transfer_state_for_test(parent_transfer, parent_state, returned_at)
+                .unwrap();
+            ledger.next_return_sequence = next_return_sequence;
+
+            let version = ledger.version();
+            assert_eq!(
+                ledger.validate_structure(),
+                Err(CapabilityRuntimeError::InvalidTerminationAncestry(
+                    child_transfer
+                )),
+                "a consumed child cannot retain a {parent_state:?} parent"
+            );
+            assert_eq!(ledger.version(), version);
+            assert_eq!(
+                ledger.transfer(child_transfer).unwrap().state(),
+                CapabilityTransferState::Consumed
+            );
+            assert_eq!(
+                ledger.transfer(parent_transfer).unwrap().state(),
+                parent_state
+            );
+        }
     }
 
     #[test]
