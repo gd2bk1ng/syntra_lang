@@ -25,7 +25,7 @@ Historical baseline: the general implementation matrix below was last reconciled
 | Provider-neutral Cognitive IR | Implemented contract | Capabilities, execution mechanisms, resource budgets, network/cost/audit constraints; no inference engine |
 | Invocation lifecycle coordinator | Implemented foundation | Registry-qualified IDs, parent-child lifecycle, terminal-state constraints |
 | Runtime capability ledger | Implemented foundation | Separate from verifier ledger; unique instances, ownership, affine transfer/consume, staged termination/abandonment, and host-manager-gated provisioning |
-| Runtime audit boundary | Implemented foundation (R-A1–R-A8.3 VERIFIED LOCALLY) | Observational event vocabulary, typed cross-domain references, coordinator-bound program provenance, lifecycle and capability observations; generated audit/reference-model comparison and deterministic batch/nested termination ordering coverage; no authority, effect proof, persistence, or host authentication |
+| Runtime audit boundary | Implemented foundation (R-A1–R-A8.3 VERIFIED LOCALLY; R-A9 IN PROGRESS) | Observational event vocabulary, typed cross-domain references, coordinator-bound program provenance, lifecycle and capability observations; generated audit/reference-model comparison and deterministic batch/nested termination ordering coverage; no authority, effect proof, persistence, or host authentication |
 | Foundation-model/provider adapters | Not implemented here | Syntra Kernel / SMAL responsibility |
 | Local inference engines | Not implemented here | Kernel/provider integration responsibility |
 | Persistent semantic/episodic memory | Not implemented here | Kernel responsibility |
@@ -386,3 +386,21 @@ At this historical P0 stage, provenance was not yet attached to AST nodes,
 Those integrations were delivered in the later P1–P3 stages and hardened in P4.
 The enduring non-goals remain persistent storage, source attestation, evidence
 verification, runtime audit records, and authority enforcement.
+
+
+## R-A9 — State-backed runtime audit reference validation
+
+**Status:** **IMPLEMENTED / UNVERIFIED LOCALLY** on the current feature branch.
+
+R-A9 adds a read-only RuntimeCoordinator::validate_audit_event_state boundary. It first applies the existing event-shape, registry/ledger namespace, and provenance-context checks, then resolves the invocation and any capability/transfer references against the coordinator's retained registry and capability-ledger records.
+
+The validator checks event-specific relationships:
+- Invocation events must reference an invocation retained by this registry.
+- Capability events must reference a retained capability instance.
+- Transfer-start events must match the retained transfer's capability and source invocation.
+- Transfer-return and transfer-abandon events must match the retained transfer's capability, destination invocation, and corresponding terminal state.
+- Consumption events require a consumed capability; when a transfer is attached, it must be the same capability's consumed transfer with the consuming invocation as destination. Direct consumption also checks the retained owner against the consuming invocation.
+
+The validator deliberately does not infer grant-time ownership from the capability's current owner, because ownership can change through later transfers. A grant event's retained capability reference is checked for existence only. This layer does not establish provenance authenticity, source-level causal attribution, external-effect completion, host trust, persistence, or tamper resistance.
+
+Focused tests cover historical invocation events, mismatched capability/transfer references, wrong transfer invocation, and consumed-transfer terminal state. Local formatting, focused tests, full tests, check, and Clippy remain pending maintainer execution.
