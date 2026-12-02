@@ -24,11 +24,11 @@ fn validated_program_owns_context_scoped_ast_provenance() {
     assert_eq!(index.records().len(), 2);
 
     let program_record = &index.records()[0];
+    assert_eq!(program_record.kind(), syntra_lang::AstArtifactKind::Program);
     assert_eq!(
-        program_record.kind(),
-        syntra_lang::AstArtifactKind::Program
+        program_record.node().id(),
+        ProvenanceId::new(index.context(), 0)
     );
-    assert_eq!(program_record.node().id(), ProvenanceId::new(index.context(), 0));
     assert_eq!(program_record.node().origin().span(), first.program().span);
     assert_eq!(
         program_record.node().trust().level(),
