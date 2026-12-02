@@ -538,7 +538,7 @@ This is a read-only consistency check, not proof that an event was emitted; R-A1
 
 ## R-A12 — Capability audit event/state compatibility
 
-**Status: IN PROGRESS — implementation published; local verification pending.**
+**Status: VERIFIED LOCALLY — feature-branch checkpoint `ff2587812391fb6b6a8e1bb67a9368269209450b` (2026-12-02).** The maintainer confirmed `cargo fmt --all -- --check` and `git diff --check` pass after the final formatting-only correction. Against the same R-A12 logic immediately before that correction, the maintainer reported 52 runtime tests and 12 audit tests passing, `cargo check --all-targets` passing, all 264 tests passing (142 library and 122 integration), and Clippy with `-D warnings` passing. The final correction changed only one brace indentation; the commit diff was inspected and contained no logic changes. The branch is synchronized; the only untracked item is local `Cargo.lock`, preserved and not committed. This is local verification, not CI success, independent security review, cryptographic integrity, or production-readiness certification.
 
 The state-backed audit validator now checks capability-event invocation states against the coordinator's monotonic lifecycle. `CapabilityGranted`, `CapabilityTransferStarted`, and `CapabilityConsumed` require an invocation that has reached `Executing`; later `Returned` or `Abandoned` states remain compatible with these historical events. `CapabilityTransferReturned` requires `Returned`, and `CapabilityTransferAbandoned` requires `Abandoned`. This rejects impossible fabricated event/state pairs without rejecting valid historical prefixes.
 
