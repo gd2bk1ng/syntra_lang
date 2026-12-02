@@ -683,3 +683,25 @@ The maintainer verified:
 The full-suite run was performed after pulling the final formatting-only checkpoint. Check and Clippy passed on the behavior-identical source immediately before that formatting-only commit. The branch was synchronized with origin; the only remaining local item was the intentionally preserved untracked `Cargo.lock`. This is local verification, not CI success or independent security review.
 
 R-A21 is an audit-consistency invariant, not an authorization rule, provenance-authentication mechanism, host-trust guarantee, cryptographic integrity mechanism, persistence guarantee, proof of external effects, or production-readiness certification.
+
+## R-A22 — Consumed-transfer ancestry identity at the audit boundary
+
+**Status: VERIFIED LOCALLY — feature-branch source checkpoint `f28d1de44061da4ff8bc9112a5d121a8ea3132f8` (2026-12-02).**
+
+R-A22 closes a coordinator audit-validation gap specific to `CapabilityConsumed` events that reference a consumed in-transit transfer. The consumed-transfer validation path now independently resolves a retained parent transfer, requires matching capability identity, requires the parent's destination invocation and owner to match the child's source invocation and owner, and validates the parent's invocation-owner bindings. Missing parents fail closed as `UnknownTransfer`; inconsistent parent/child identity is rejected with `RuntimeAuditError::TransferAncestryMismatch { child, parent }`. This complements the ledger's existing structural validation and the broader R-A21 ancestry checks on transfer lifecycle event paths.
+
+The regression test `state_backed_audit_validation_rejects_consumed_transfer_parent_identity_mismatch` creates a nested ReadFile transfer and a separate WriteFile transfer, consumes the nested capability, then corrupts the consumed child's retained parent pointer to the unrelated transfer through the private test-only seam. The fabricated consumed event is rejected with `TransferAncestryMismatch`; audit history, registry version, and capability-ledger version remain unchanged. The seam is absent from non-test builds.
+
+### Local verification — 2026-12-02
+
+The maintainer verified on the source checkpoint above:
+- `cargo test engine::runtime::tests --lib` — **63 passed, 0 failed**.
+- `cargo fmt --all -- --check` — **PASS**.
+- `git diff --check` — **PASS**.
+- `cargo check --all-targets` — **PASS**.
+- `cargo clippy --all-targets --all-features -- -D warnings` — **PASS**.
+- `cargo test --all-targets` — **276 passed, 0 failed** (154 library tests, 122 integration tests, and 0 binary tests).
+
+The branch was synchronized with origin. The only remaining local item reported was the intentionally preserved untracked `Cargo.lock`. This is local verification only, not CI success or independent security review.
+
+R-A22 is an audit-consistency invariant, not an authorization rule, provenance-authentication mechanism, host-trust guarantee, cryptographic integrity mechanism, persistence guarantee, proof of external effects, or production-readiness certification.
