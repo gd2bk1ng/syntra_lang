@@ -616,12 +616,21 @@ mod tests {
             })
         ));
 
+        let child = coordinator.prepare_child(invocation).unwrap();
+        coordinator.commit(child).unwrap();
+        coordinator.begin_execution(child).unwrap();
+        let transfer = coordinator
+            .transfer_batch(
+                invocation,
+                &[CapabilityTransferRequest::new(capability, child)],
+            )
+            .unwrap()[0];
         let consumed_in_transit = RuntimeAuditEvent::new(
-            invocation,
+            child,
             RuntimeAuditEventKind::CapabilityConsumed,
             None,
             Some(capability),
-            Some(crate::engine::TransferId::new_for_test(1)),
+            Some(transfer),
         );
         assert_eq!(consumed_in_transit.validate_shape(), Ok(()));
     }
