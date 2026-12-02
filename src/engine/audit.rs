@@ -178,6 +178,13 @@ pub enum RuntimeAuditError {
         parent: TransferId,
         parent_returned_at: u64,
     },
+    /// A terminal child transfer may not reference a consumed parent transfer.
+    InvalidTerminalParentState {
+        child: TransferId,
+        parent: TransferId,
+        event: RuntimeAuditEventKind,
+        actual: CapabilityTransferState,
+    },
     CapabilityNotConsumed(CapabilityInstanceId),
     /// A consumed-in-transit event must retain the transfer that consumption terminated.
     MissingConsumedTransferReference {
