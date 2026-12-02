@@ -1,6 +1,6 @@
 # Provenance Architecture
 
-**Status:** P0, P1.1, and P1.2 locally verified; P2 semantic provenance preservation implemented, local verification pending; Cognitive IR propagation remains incomplete  
+**Status:** P0, P1.1, P1.2, and P2 locally verified; P3 Cognitive IR provenance propagation in progress  
 **Scope:** Source provenance, lineage, transformation boundaries, trust classification, and preservation through the compiler pipeline
 
 ## 1. Purpose
@@ -355,7 +355,7 @@ P1.2 adds recursive-index integrity coverage proving contiguous context-scoped I
 deterministic preorder, nested-node coverage, and immutable record lookup. Semantic
 and Cognitive IR propagation are not implemented by this checkpoint.
 
-### P2 — Semantic preservation — implemented, local verification pending
+### P2 — Semantic preservation — implemented and locally verified
 
 P2 carries provenance through `VerifiedProgram -> SemanticProgram`. The normalized
 semantic program retains the validated AST provenance records for the program root,
@@ -366,8 +366,11 @@ immutable P1.2 sidecar rather than minting a second identity space.
 Focused tests cover representative callable and cognitive constructs, provenance kinds,
 source spans, and context ownership.
 
-Local verification remains pending until the maintainer runs the targeted semantic
-tests and repository gates on the exact implementation checkpoint.
+Local verification is **VERIFIED** on published checkpoint `f6aaf32`. The maintainer
+reported the focused semantic provenance tests and repository gates passing, including
+formatting, `cargo check --all-targets`, `cargo test --all-targets`, Clippy with warnings
+denied, and `git diff --check`. The full suite reported **224 tests passed and 0 failed**.
+The working tree retained only the untracked local `Cargo.lock`.
 
 ### P3 — Cognitive IR preservation
 
