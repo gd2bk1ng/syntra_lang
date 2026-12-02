@@ -485,4 +485,14 @@ R-A12 extends the R-A11 state-backed audit consistency check to capability event
 
 Regression coverage includes a table-driven matrix of all ten event kinds across all five invocation states, plus fabricated capability-grant events referencing a real capability but a `Prepared` or `Committed` invocation. The coordinator-level test asserts rejection with `InvocationStateMismatch` and unchanged registry/ledger versions and audit history.
 
-Local verification has not yet been reported. Do not treat implementation publication as a passing test, CI success, independent security review, or production-readiness claim.
+Local verification passed as recorded above: formatting, focused tests, the full test suite, check, Clippy, and diff checks were confirmed by the maintainer. This is not a CI-success or independent security-review claim.
+
+## R-A13 — Capability grant origin binding
+
+**Status: IN PROGRESS — implementation published; local verification pending.**
+
+The state-backed audit validator now checks that a `CapabilityGranted` event names the capability's original owner. With no transfer history, the current capability owner is the grant owner. When transfers exist, the earliest transfer ID preserves the original source invocation and owner, including when a transfer is returned and the capability is later transferred again. Fabricated grant attribution to another invocation is rejected with `CapabilityGrantOwnerMismatch`.
+
+Regression coverage exercises two independent root transfers separated by a return. It verifies that the original grant event remains state-consistent after ownership changes and that a fabricated grant event attributed to the later recipient is rejected without mutating the audit log or registry/ledger versions.
+
+Local verification has not yet been reported. Do not treat implementation publication as passing tests, formatting, check, Clippy, CI, or independent security review.
