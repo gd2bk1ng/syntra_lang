@@ -25,7 +25,7 @@ Historical baseline: the general implementation matrix below was last reconciled
 | Provider-neutral Cognitive IR | Implemented contract | Capabilities, execution mechanisms, resource budgets, network/cost/audit constraints; no inference engine |
 | Invocation lifecycle coordinator | Implemented foundation | Registry-qualified IDs, parent-child lifecycle, terminal-state constraints |
 | Runtime capability ledger | Implemented foundation | Separate from verifier ledger; unique instances, ownership, affine transfer/consume, staged termination/abandonment, and host-manager-gated provisioning |
-| Runtime audit boundary | Implemented foundation (R-A1/R-A2/R-A3/R-A4/R-A5 verified locally) | Observational event vocabulary, typed cross-domain references, immutable Cognitive IR program/runtime binding, coordinator lifecycle audit observations, and capability lifecycle observations; no authority, effect proof, persistence, or host authentication |
+| Runtime audit boundary | Implemented foundation (R-A1/R-A2/R-A3/R-A4/R-A5 VERIFIED LOCALLY) | Observational event vocabulary, typed cross-domain references, immutable Cognitive IR program/runtime binding, coordinator lifecycle audit observations, and capability lifecycle observations; no authority, effect proof, persistence, or host authentication |
 | Foundation-model/provider adapters | Not implemented here | Syntra Kernel / SMAL responsibility |
 | Local inference engines | Not implemented here | Kernel/provider integration responsibility |
 | Persistent semantic/episodic memory | Not implemented here | Kernel responsibility |
@@ -62,7 +62,7 @@ The R-A4 implementation was verified by the full repository gates above. Capabil
 
 ## R-A5 capability lifecycle audit integration
 
-**Status:** **IN PROGRESS / UNVERIFIED**.
+**Status:** **VERIFIED LOCALLY** on published checkpoint `1dd88e3`.
 
 R-A5 extends the same coordinator-owned observational log to successful capability lifecycle observations:
 
@@ -73,6 +73,8 @@ R-A5 extends the same coordinator-owned observational log to successful capabili
 - `CapabilityTransferAbandoned` after successful invocation abandonment restores an active incoming transfer without return chronology.
 
 Failed capability operations do not append audit events. Capability/provenance associations remain `None` unless an explicit binding is supplied; R-A5 does not fabricate compiler provenance. Audit recording remains observational and cannot authorize capability use or prove external effects.
+
+**Local verification:** **VERIFIED** on `1dd88e3`. The maintainer reported `cargo fmt --all -- --check`, `cargo check --all-targets`, `cargo test --all-targets` (**121 library tests and 123 integration tests; 244 passed, 0 failed**), `cargo clippy --all-targets --all-features -- -D warnings`, and `git diff --check` passing. The working tree retained only the untracked local `Cargo.lock`.
 
 ## Provenance P1.1 checkpoint
 
