@@ -488,6 +488,120 @@ mod tests {
     }
 
     #[test]
+    fn semantic_model_preserves_ast_provenance_for_representative_nodes() {
+        let source = concat!(
+            "fn compute(value: Int) -> Int { return value; }\n",
+            "intent release {\n",
+            " goal deploy { description \"ship\" priority 1 condition true target 1 }\n",
+            " effects { network }\n",
+            " uncertainty { confidence 0.8 assumption \"staging\" evidence 1 source \"telemetry\" }\n",
+            " governance { requires human approval operator policy \"release\" constraint risk <= 0.8 }\n",
+            "}\n"
+        );
+
+        let verified = compile_source(source).expect("fixture should verify");
+        let model = SemanticProgram::from_verified(&verified);
+        let context = verified.validated_program().provenance().context();
+
+        assert_eq!(model.provenance.kind(), AstArtifactKind::Program);
+        assert_eq!(model.provenance.node().origin().context(), context);
+        assert_eq!(model.provenance.node().origin().span(), verified.program().span);
+
+        let callable = &model.callables[0];
+        assert_eq!(callable.provenance.kind(), AstArtifactKind::Function);
+        assert_eq!(callable.provenance.node().origin().span(), callable.span);
+        assert_eq!(callable.parameters[0].provenance.kind(), AstArtifactKind::Parameter);
+        assert_eq!(
+            callable.return_type_provenance.expect("return type provenance").kind(),
+            AstArtifactKind::TypeRef
+        );
+
+        let intent = &model.intents[0];
+        assert_eq!(intent.provenance.kind(), AstArtifactKind::Intent);
+
+        let goal = &intent.goals[0];
+        assert_eq!(goal.provenance.kind(), AstArtifactKind::Goal);
+        assert_eq!(
+            goal.description_provenance
+                .expect("goal description provenance")
+                .kind(),
+            AstArtifactKind::GoalMember
+        );
+        assert_eq!(
+            goal.priority
+                .as_ref()
+                .expect("priority expression")
+                .provenance
+                .kind(),
+            AstArtifactKind::Expression
+        );
+        assert_eq!(
+            goal.condition
+                .as_ref()
+                .expect("condition expression")
+                .provenance
+                .kind(),
+            AstArtifactKind::Expression
+        );
+        assert_eq!(
+            goal.target
+                .as_ref()
+                .expect("target expression")
+                .provenance
+                .kind(),
+            AstArtifactKind::Expression
+        );
+
+        assert_eq!(intent.effects[0].provenance.kind(), AstArtifactKind::EffectItem);
+
+        let uncertainty = &intent.uncertainty;
+        assert_eq!(
+            uncertainty
+                .provenance
+                .expect("uncertainty provenance")
+                .kind(),
+            AstArtifactKind::Uncertainty
+        );
+        assert_eq!(
+            uncertainty.assumptions[0].provenance.kind(),
+            AstArtifactKind::UncertaintyMember
+        );
+        assert_eq!(
+            uncertainty
+                .confidence
+                .as_ref()
+                .expect("confidence expression")
+                .provenance
+                .kind(),
+            AstArtifactKind::Expression
+        );
+
+        let governance = &intent.governance;
+        assert_eq!(
+            governance
+                .provenance
+                .expect("governance provenance")
+                .kind(),
+            AstArtifactKind::Governance
+        );
+        assert_eq!(
+            governance.requires[0].provenance.kind(),
+            AstArtifactKind::GovernanceMember
+        );
+        assert_eq!(
+            governance
+                .constraints[0]
+                .provenance
+                .kind(),
+            AstArtifactKind::Expression
+        );
+        assert_eq!(
+            governance.requires[0].provenance.node().origin().context(),
+            context
+        );
+    }
+
+    #[test]
     fn semantic_model_is_not_constructible_from_semantically_invalid_source() {
         let result = compile_source("fn compute() -> Int { return true; }");
         assert!(matches!(result, Err(PipelineError::Semantic(_))));
