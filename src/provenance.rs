@@ -443,6 +443,31 @@ impl AstProvenanceIndex {
             .filter(|record| record.node.id() == id)
     }
 
+    /// Validates that both endpoints of a lineage edge resolve in this index.
+    ///
+    /// Constructing a same-context edge only checks its context labels. This
+    /// method establishes that each referenced identity is an actual record
+    /// owned by this immutable index.
+    pub fn validate_edge(&self, edge: LineageEdge) -> Result<(), ProvenanceError> {
+        for (id, missing_error) in [
+            (edge.source(), ProvenanceError::UnknownSource),
+            (edge.target(), ProvenanceError::UnknownTarget),
+        ] {
+            if id.context() != self.context {
+                return Err(ProvenanceError::ContextMismatch {
+                    expected: self.context,
+                    actual: id.context(),
+                });
+            }
+
+            if self.get(id).is_none() {
+                return Err(missing_error(id));
+            }
+        }
+
+        Ok(())
+    }
+
     /// Resolves one indexed AST artifact by its structural kind and source span.
     ///
     /// P2 semantic lowering uses this immutable sidecar lookup to carry the
@@ -636,6 +661,8 @@ pub enum ProvenanceError {
         expected: ProvenanceContextId,
         actual: ProvenanceContextId,
     },
+    UnknownSource(ProvenanceId),
+    UnknownTarget(ProvenanceId),
 }
 
 #[cfg(test)]
@@ -696,6 +723,97 @@ mod tests {
         assert_eq!(edge.source(), derived);
         assert_eq!(edge.relation(), LineageRelation::DerivedFrom);
         assert_eq!(edge.target(), origin);
+    }
+
+    #[test]
+    fn index_validates_both_lineage_endpoints() {
+        let verified = crate::compile_source("fn compute() -> Int { return 1; }")
+            .expect("fixture should verify");
+        let index = verified.validated_program().provenance();
+        let records = index.records();
+        let edge = LineageEdge::new(
+            records[1].node().id(),
+            LineageRelation::DerivedFrom,
+            records[0].node().id(),
+        )
+        .expect("records share an index context");
+
+        assert_eq!(index.validate_edge(edge), Ok(()));
+    }
+
+    #[test]
+    fn index_rejects_fabricated_lineage_source_and_target_ids() {
+        let verified = crate::compile_source("fn compute() -> Int { return 1; }")
+            .expect("fixture should verify");
+        let index = verified.validated_program().provenance();
+        let context = index.context();
+        let valid = index.records()[0].node().id();
+        let missing = ProvenanceId::new(context, u64::MAX);
+
+        let missing_source = LineageEdge::new(
+            missing,
+            LineageRelation::DerivedFrom,
+            valid,
+        )
+        .expect("edge context labels match");
+        assert_eq!(
+            index.validate_edge(missing_source),
+            Err(ProvenanceError::UnknownSource(missing))
+        );
+
+        let missing_target = LineageEdge::new(
+            valid,
+            LineageRelation::DerivedFrom,
+            missing,
+        )
+        .expect("edge context labels match");
+        assert_eq!(
+            index.validate_edge(missing_target),
+            Err(ProvenanceError::UnknownTarget(missing))
+        );
+    }
+
+    #[test]
+    fn index_rejects_lineage_from_another_compilation() {
+        let first = crate::compile_source("fn first() -> Int { return 1; }")
+            .expect("first fixture should verify");
+        let second = crate::compile_source("fn second() -> Int { return 2; }")
+            .expect("second fixture should verify");
+        let first_index = first.validated_program().provenance();
+        let second_index = second.validated_program().provenance();
+        let foreign = second_index.records()[0].node().id();
+        let local = first_index.records()[0].node().id();
+        let edge = LineageEdge::new(local, LineageRelation::Supports, foreign)
+            .expect("edge constructor only compares endpoint contexts");
+
+        assert_eq!(
+            first_index.validate_edge(edge),
+            Err(ProvenanceError::ContextMismatch {
+                expected: first_index.context(),
+                actual: second_index.context(),
+            })
+        );
+    }
+
+    #[test]
+    fn failed_lineage_validation_does_not_mutate_index() {
+        let verified = crate::compile_source("fn compute() -> Int { return 1; }")
+            .expect("fixture should verify");
+        let index = verified.validated_program().provenance();
+        let before = index.clone();
+        let missing = ProvenanceId::new(index.context(), u64::MAX);
+        let edge = LineageEdge::new(
+            index.records()[0].node().id(),
+            LineageRelation::Supports,
+            missing,
+        )
+        .expect("edge context labels match");
+
+        assert_eq!(
+            index.validate_edge(edge),
+            Err(ProvenanceError::UnknownTarget(missing))
+        );
+        assert_eq!(*index, before);
     }
 
     #[test]
