@@ -751,23 +751,15 @@ mod tests {
         let valid = index.records()[0].node().id();
         let missing = ProvenanceId::new(context, u64::MAX);
 
-        let missing_source = LineageEdge::new(
-            missing,
-            LineageRelation::DerivedFrom,
-            valid,
-        )
-        .expect("edge context labels match");
+        let missing_source = LineageEdge::new(missing, LineageRelation::DerivedFrom, valid)
+            .expect("edge context labels match");
         assert_eq!(
             index.validate_edge(missing_source),
             Err(ProvenanceError::UnknownSource(missing))
         );
 
-        let missing_target = LineageEdge::new(
-            valid,
-            LineageRelation::DerivedFrom,
-            missing,
-        )
-        .expect("edge context labels match");
+        let missing_target = LineageEdge::new(valid, LineageRelation::DerivedFrom, missing)
+            .expect("edge context labels match");
         assert_eq!(
             index.validate_edge(missing_target),
             Err(ProvenanceError::UnknownTarget(missing))
@@ -782,10 +774,14 @@ mod tests {
             .expect("second fixture should verify");
         let first_index = first.validated_program().provenance();
         let second_index = second.validated_program().provenance();
-        let foreign = second_index.records()[0].node().id();
-        let local = first_index.records()[0].node().id();
-        let edge = LineageEdge::new(local, LineageRelation::Supports, foreign)
-            .expect("edge constructor only compares endpoint contexts");
+        let foreign_source = second_index.records()[0].node().id();
+        let foreign_target = second_index.records()[1].node().id();
+        let edge = LineageEdge::new(
+            foreign_source,
+            LineageRelation::Supports,
+            foreign_target,
+        )
+        .expect("foreign endpoints share the second index context");
 
         assert_eq!(
             first_index.validate_edge(edge),
