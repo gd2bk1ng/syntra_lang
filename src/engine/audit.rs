@@ -309,13 +309,10 @@ mod tests {
                 .expect("source should verify");
         let semantic = crate::SemanticProgram::from_verified(&verified);
         let program = crate::CognitiveIrProgram::from_semantic(semantic);
-        let (mut coordinator, _) = RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let (mut coordinator, manager) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
 
-        let binding = RuntimeProgramBinding::new(
-            coordinator.registry_id(),
-            coordinator.capability_ledger_id(),
-            program.provenance.node().id(),
-        );
+        let binding = coordinator.bind_cognitive_ir(&program).unwrap();
 
         assert_eq!(binding.provenance_root(), program.provenance.node().id());
         assert_eq!(
@@ -324,15 +321,46 @@ mod tests {
         );
 
         let invocation = coordinator.prepare_root().unwrap();
-        let event = RuntimeAuditEvent::new(
-            invocation,
-            RuntimeAuditEventKind::InvocationPrepared,
-            Some(program.provenance.node().id()),
-            None,
-            None,
+        let prepared = coordinator.audit_events()[0];
+        assert_eq!(prepared.kind(), RuntimeAuditEventKind::InvocationPrepared);
+        assert_eq!(prepared.provenance(), Some(program.provenance.node().id()));
+        assert_eq!(binding.validate_event(prepared), Ok(()));
+
+        coordinator.commit(invocation).unwrap();
+        coordinator.begin_execution(invocation).unwrap();
+        let capability = coordinator
+            .grant_capability(&manager, invocation, CapabilityId::ReadFile)
+            .unwrap();
+        assert!(coordinator.audit_events().iter().all(|event| {
+            event.provenance() == Some(program.provenance.node().id())
+        }));
+        assert_eq!(
+            coordinator.audit_events().last().unwrap().capability(),
+            Some(capability)
+        );
+    }
+
+    #[test]
+    fn coordinator_program_binding_is_single_and_must_precede_invocations() {
+        let verified =
+            crate::compile_source("intent release { goal deploy { description \"ship\" } }")
+                .expect("source should verify");
+        let semantic = crate::SemanticProgram::from_verified(&verified);
+        let program = crate::CognitiveIrProgram::from_semantic(semantic);
+
+        let (mut fresh, _) = RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        fresh.bind_cognitive_ir(&program).unwrap();
+        assert_eq!(
+            fresh.bind_cognitive_ir(&program),
+            Err(RuntimeAuditError::ProgramBindingAlreadyConfigured)
         );
 
-        assert_eq!(binding.validate_event(event), Ok(()));
+        let (mut started, _) = RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        started.prepare_root().unwrap();
+        assert_eq!(
+            started.bind_cognitive_ir(&program),
+            Err(RuntimeAuditError::ProgramBindingAfterRuntimeStart)
+        );
     }
 
     #[test]
@@ -344,11 +372,7 @@ mod tests {
         let program = crate::CognitiveIrProgram::from_semantic(semantic);
         let (mut coordinator, _) = RuntimeCoordinator::new_with_host_provision_manager().unwrap();
 
-        let binding = RuntimeProgramBinding::new(
-            coordinator.registry_id(),
-            coordinator.capability_ledger_id(),
-            program.provenance.node().id(),
-        );
+        let binding = coordinator.bind_cognitive_ir(&program).unwrap();
         let invocation = coordinator.prepare_root().unwrap();
         let foreign = ProvenanceId::new(
             ProvenanceContextId::new(program.provenance.node().id().context().value() + 10_000),
@@ -532,14 +556,16 @@ mod tests {
         let (mut coordinator, manager) =
             RuntimeCoordinator::new_with_host_provision_manager().unwrap();
         let invocation = coordinator.prepare_root().unwrap();
+        coordinator.commit(invocation).unwrap();
+        coordinator.begin_execution(invocation).unwrap();
+        let capability = coordinator
+            .grant_capability(&manager, invocation, CapabilityId::ReadFile)
+            .unwrap();
         let root = RuntimeAuditEvent::new(
             invocation,
             RuntimeAuditEventKind::InvocationPrepared,
             None,
-            Some(crate::engine::CapabilityInstanceId::new_for_test(
-                coordinator.capability_ledger_id(),
-                1,
-            )),
+            Some(capability),
             None,
         );
         assert!(matches!(
@@ -548,12 +574,6 @@ mod tests {
                 kind: RuntimeAuditEventKind::InvocationPrepared,
             })
         ));
-
-        coordinator.commit(invocation).unwrap();
-        coordinator.begin_execution(invocation).unwrap();
-        let capability = coordinator
-            .grant_capability(&manager, invocation, CapabilityId::ReadFile)
-            .unwrap();
         let missing_transfer = RuntimeAuditEvent::new(
             invocation,
             RuntimeAuditEventKind::CapabilityTransferStarted,
