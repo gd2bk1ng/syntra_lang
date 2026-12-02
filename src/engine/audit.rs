@@ -35,6 +35,52 @@ pub struct RuntimeAuditBinding {
     provenance_context: Option<ProvenanceContextId>,
 }
 
+/// An immutable association between one verified Cognitive IR program and one
+/// runtime coordinator boundary.
+///
+/// This is a binding, not an authorization credential. It carries the exact
+/// provenance root already present on the Cognitive IR program while retaining
+/// the runtime registry/ledger identities supplied by the coordinator.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RuntimeProgramBinding {
+    audit: RuntimeAuditBinding,
+    provenance_root: ProvenanceId,
+}
+
+impl RuntimeProgramBinding {
+    pub const fn new(
+        registry_id: RegistryId,
+        ledger_id: LedgerId,
+        provenance_root: ProvenanceId,
+    ) -> Self {
+        Self {
+            audit: RuntimeAuditBinding::new(
+                registry_id,
+                ledger_id,
+                Some(provenance_root.context()),
+            ),
+            provenance_root,
+        }
+    }
+
+    pub const fn audit_binding(self) -> RuntimeAuditBinding {
+        self.audit
+    }
+
+    pub const fn provenance_root(self) -> ProvenanceId {
+        self.provenance_root
+    }
+
+    /// Validate an observational event against this program/runtime binding.
+    ///
+    /// This establishes only identity-domain compatibility. It does not prove
+    /// that the referenced provenance artifact is semantically related to the
+    /// event, nor does it prove that any external effect occurred.
+    pub fn validate_event(self, event: RuntimeAuditEvent) -> Result<(), RuntimeAuditError> {
+        event.validate_against(self.audit)
+    }
+}
+
 impl RuntimeAuditBinding {
     pub const fn new(
         registry_id: RegistryId,
