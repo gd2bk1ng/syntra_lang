@@ -7,7 +7,9 @@
 //! Audit events may associate runtime identities with compiler provenance, but
 //! each identity remains owned by its original authority boundary.
 
-use super::capability_runtime::{CapabilityInstanceId, TransferId};
+use super::capability_runtime::{
+    CapabilityInstanceId, CapabilityTransferState, TransferId,
+};
 use super::identity::LedgerId;
 use super::runtime::{InvocationId, RegistryId};
 use crate::provenance::{ProvenanceContextId, ProvenanceId};
@@ -134,6 +136,27 @@ pub enum RuntimeAuditError {
     },
     ProgramBindingAlreadyConfigured,
     ProgramBindingAfterRuntimeStart,
+    UnknownInvocation(InvocationId),
+    UnknownCapability(CapabilityInstanceId),
+    UnknownTransfer(TransferId),
+    CapabilityTransferMismatch {
+        expected: CapabilityInstanceId,
+        actual: CapabilityInstanceId,
+    },
+    TransferInvocationMismatch {
+        expected: InvocationId,
+        actual: InvocationId,
+    },
+    TransferStateMismatch {
+        transfer: TransferId,
+        expected: CapabilityTransferState,
+        actual: CapabilityTransferState,
+    },
+    CapabilityNotConsumed(CapabilityInstanceId),
+    CapabilityOwnerMismatch {
+        invocation: InvocationId,
+        capability: CapabilityInstanceId,
+    },
 }
 
 /// A typed, observational reference from one runtime event to existing
