@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 
-use super::audit::RuntimeProgramBinding;
+use super::audit::{RuntimeAuditEvent, RuntimeAuditEventKind, RuntimeAuditLog, RuntimeProgramBinding};
 use super::capability_runtime::{
     CapabilityAbandonmentPlan, CapabilityInstanceId, CapabilityLedger, CapabilityRuntimeError,
     CapabilityTerminationPlan, CapabilityTransferRecord, CapabilityTransferRequest,
@@ -369,6 +369,7 @@ pub struct RuntimeCoordinator {
     registry: RuntimeInvocationRegistry,
     authority: CoordinatorPrivilegeToken,
     capability_ledger: CapabilityLedger,
+    audit_log: RuntimeAuditLog,
 }
 
 /// Host-held authority to provision capability instances into exactly one
@@ -390,6 +391,7 @@ impl RuntimeCoordinator {
             registry: RuntimeInvocationRegistry::new()?,
             authority: CoordinatorPrivilegeToken::new(),
             capability_ledger: CapabilityLedger::new(ledger_id),
+            audit_log: RuntimeAuditLog::new(),
         })
     }
 
@@ -414,6 +416,21 @@ impl RuntimeCoordinator {
 
     pub const fn capability_ledger_id(&self) -> LedgerId {
         self.capability_ledger.ledger_id()
+    }
+
+    /// Return the immutable runtime lifecycle audit observations emitted by this coordinator.
+    pub fn audit_events(&self) -> &[RuntimeAuditEvent] {
+        self.audit_log.events()
+    }
+
+    fn record_audit_event(&mut self, invocation: InvocationId, kind: RuntimeAuditEventKind) {
+        self.audit_log.record(RuntimeAuditEvent::new(
+            invocation,
+            kind,
+            None,
+            None,
+            None,
+        ));
     }
 
     /// Bind one Cognitive IR program's existing provenance root to this
@@ -442,7 +459,9 @@ impl RuntimeCoordinator {
         }
 
         let owner = CapabilityOwnerId::mint().ok_or(RuntimeError::OwnerIdExhausted)?;
-        self.registry.prepare(&self.authority, None, owner)
+        let invocation = self.registry.prepare(&self.authority, None, owner)?;
+        self.record_audit_event(invocation, RuntimeAuditEventKind::InvocationPrepared);
+        Ok(invocation)
     }
 
     pub fn prepare_child(&mut self, parent: InvocationId) -> Result<InvocationId, RuntimeError> {
@@ -472,17 +491,23 @@ impl RuntimeCoordinator {
         // identity. Capability ownership therefore cannot alias merely because
         // two invocations share an ancestry chain.
         let owner = CapabilityOwnerId::mint().ok_or(RuntimeError::OwnerIdExhausted)?;
-        self.registry.prepare(&self.authority, Some(parent), owner)
+        let invocation = self.registry.prepare(&self.authority, Some(parent), owner)?;
+        self.record_audit_event(invocation, RuntimeAuditEventKind::InvocationPrepared);
+        Ok(invocation)
     }
 
     pub fn commit(&mut self, id: InvocationId) -> Result<(), RuntimeError> {
         self.registry
-            .transition(&self.authority, id, InvocationState::Committed)
+            .transition(&self.authority, id, InvocationState::Committed)?;
+        self.record_audit_event(id, RuntimeAuditEventKind::InvocationCommitted);
+        Ok(())
     }
 
     pub fn begin_execution(&mut self, id: InvocationId) -> Result<(), RuntimeError> {
         self.registry
-            .transition(&self.authority, id, InvocationState::Executing)
+            .transition(&self.authority, id, InvocationState::Executing)?;
+        self.record_audit_event(id, RuntimeAuditEventKind::InvocationStarted);
+        Ok(())
     }
 
     pub(crate) fn prepare_termination(
@@ -705,12 +730,16 @@ impl RuntimeCoordinator {
 
     pub fn return_invocation(&mut self, id: InvocationId) -> Result<(), RuntimeError> {
         let plan = self.prepare_termination(id)?;
-        self.commit_termination(&plan)
+        self.commit_termination(&plan)?;
+        self.record_audit_event(id, RuntimeAuditEventKind::InvocationReturned);
+        Ok(())
     }
 
     pub fn abandon_invocation(&mut self, id: InvocationId) -> Result<(), RuntimeError> {
         let plan = self.prepare_abandonment(id)?;
-        self.commit_abandonment(&plan)
+        self.commit_abandonment(&plan)?;
+        self.record_audit_event(id, RuntimeAuditEventKind::InvocationAbandoned);
+        Ok(())
     }
 
     pub fn invocation(&self, id: InvocationId) -> Option<&RuntimeInvocationRecord> {
