@@ -11,8 +11,9 @@ use super::audit::{
     RuntimeProgramBinding,
 };
 use super::capability_runtime::{
-    CapabilityAbandonmentPlan, CapabilityInstanceId, CapabilityLedger, CapabilityRuntimeError,
-    CapabilityTerminationPlan, CapabilityTransferRecord, CapabilityTransferRequest,
+    CapabilityAbandonmentPlan, CapabilityInstanceId, CapabilityInstanceState, CapabilityLedger,
+    CapabilityRuntimeError, CapabilityTerminationPlan, CapabilityTransferRecord,
+    CapabilityTransferRequest,
 };
 use super::identity::{CapabilityOwnerId, LedgerId};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -929,13 +930,21 @@ impl RuntimeCoordinator {
             .map(|(&id, record)| (id, (record.owner, record.state)))
             .collect::<BTreeMap<_, _>>();
 
+        let active_transfer = self
+            .capability_ledger
+            .instance(capability)
+            .and_then(|instance| match instance.state() {
+                CapabilityInstanceState::InTransit { transfer } => Some(transfer),
+                CapabilityInstanceState::Available | CapabilityInstanceState::Consumed => None,
+            });
+
         self.capability_ledger
             .consume(invocation, capability, |id| snapshot.get(&id).copied())?;
         self.record_capability_audit_event(
             invocation,
             RuntimeAuditEventKind::CapabilityConsumed,
             Some(capability),
-            None,
+            active_transfer,
         );
         Ok(())
     }
@@ -1092,6 +1101,36 @@ mod tests {
         assert_eq!(event.invocation(), root);
         assert_eq!(event.capability(), Some(capability));
         assert_eq!(event.transfer(), None);
+    }
+
+    #[test]
+    fn consuming_in_transit_capability_audits_the_terminated_transfer() {
+        let (mut coordinator, manager) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let root = executing_root(&mut coordinator);
+        let child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(child).unwrap();
+        coordinator.begin_execution(child).unwrap();
+        let capability = coordinator
+            .grant_capability(&manager, root, CapabilityId::ReadFile)
+            .unwrap();
+        let transfer = coordinator
+            .transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)])
+            .unwrap()[0];
+        let before = coordinator.audit_events().len();
+
+        coordinator.consume_capability(child, capability).unwrap();
+
+        let event = coordinator.audit_events().last().copied().unwrap();
+        assert_eq!(coordinator.audit_events().len(), before + 1);
+        assert_eq!(event.kind(), RuntimeAuditEventKind::CapabilityConsumed);
+        assert_eq!(event.invocation(), child);
+        assert_eq!(event.capability(), Some(capability));
+        assert_eq!(event.transfer(), Some(transfer));
+        assert_eq!(
+            coordinator.capability_transfer(transfer).unwrap().state(),
+            super::super::capability_runtime::CapabilityTransferState::Consumed
+        );
     }
 
     #[test]
