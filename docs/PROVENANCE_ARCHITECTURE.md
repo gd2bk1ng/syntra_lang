@@ -733,3 +733,14 @@ The regression creates a four-level invocation chain with three nested transfers
 **Local verification:** **VERIFIED LOCALLY** on feature-branch production checkpoint `9c1f050f86b2d5625b7c42394b3718fa82b57117` (2026-12-02). The maintainer reported the focused R-A26 regression (1 passed), all 67 runtime unit tests, `cargo fmt --all -- --check`, `cargo check --all-targets`, Clippy with warnings denied, and `git diff --check` passing. The full suite passed **282 tests, 0 failed** (159 library tests, 123 integration tests, 0 binary tests). The branch was synchronized with origin. A local rustfmt-only adjustment to the regression test and the intentionally preserved untracked `Cargo.lock` remained in the working tree.
 
 R-A26 is a bounded audit-consistency invariant. It does not establish provenance authenticity, authorization, host authentication, cryptographic integrity, durable persistence, proof of external effects, CI success, independent security review, or production readiness.
+
+
+## R-A27 — Invocation registry structural preflight
+
+R-A27 adds complete invocation-registry structural validation at two runtime boundaries that depend on retained invocation ancestry. State-backed coordinator audit validation now rejects a malformed registry before validating event references, returning `InvalidInvocationRegistryStructure`. Capability `transfer_batch()` likewise validates the complete registry before ancestry checks or ledger mutation and maps failure to `RegistryInvariantViolation`.
+
+The motivating edge case is that an ancestry query may reach its requested ancestor and return before examining that ancestor's own malformed parent link. R-A27 therefore does not change the ancestry predicate; it ensures the registry's complete parent graph is validated at the relevant boundaries first. Regression tests cover both the audit-validation and transfer-batch paths and verify rejection without mutation of audit history, registry/ledger versions, or capability availability.
+
+**Local verification:** **VERIFIED LOCALLY** on feature-branch production checkpoint `30ce76ddfa6740dd7ec5e7baf5400529d5272d3c` (2026-12-02). The maintainer reported both focused regressions passing, 69 runtime unit tests passing, `cargo fmt --all -- --check`, `cargo check --all-targets`, Clippy with warnings denied, the full suite (**282 passed, 0 failed**: 161 library, 121 integration, 0 binary), and `git diff --check` passing. The branch was synchronized with origin; a pre-existing local rustfmt-only change and the intentionally preserved untracked `Cargo.lock` remained.
+
+This is a bounded structural-consistency preflight, not a claim of host authentication, provenance authenticity, cryptographic integrity, persistence, external-effect proof, CI success, independent security review, or production readiness.
