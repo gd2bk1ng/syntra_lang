@@ -640,3 +640,24 @@ Local verification basis:
 - final source checkpoint `b215442d` changes formatting only after those behavior gates
 
 R-A19 is an audit-consistency invariant, not an authorization rule, provenance-authentication mechanism, host-trust guarantee, cryptographic integrity mechanism, persistence guarantee, or proof of external effects.
+
+
+## R-A20 — Terminal child transfer parent-state binding
+
+**Status: VERIFIED LOCALLY — feature-branch source checkpoint `0f52fbea2c77c1deafbc45912e19b1b3cdf284e2` (2026-12-02).**
+
+R-A20 closes a state-backed audit-validation gap for terminal child transfer events. When a `CapabilityTransferReturned` or `CapabilityTransferAbandoned` event references a child transfer whose retained parent transfer is `Consumed`, validation now rejects the relationship with `RuntimeAuditError::InvalidTerminalParentState { child, parent, event, actual }`. This independently enforces the parent-state relationship at the coordinator audit boundary; it does not replace capability-ledger structural validation or change normal transfer authority and lifecycle operations.
+
+The regression test `state_backed_audit_validation_rejects_terminal_transfer_with_consumed_parent` exercises both terminal event kinds using separate coordinators, ensuring each invocation is in the matching returned or abandoned lifecycle state before the parent transfer is deliberately corrupted through the private `#[cfg(test)] pub(super)` seam. Both fabricated terminal events are rejected with the expected error, and both cases verify that audit history, registry version, and capability-ledger version remain unchanged. The test seam is absent from non-test builds and does not weaken the production ledger API.
+
+### Local verification — 2026-12-02
+
+The maintainer verified:
+- `cargo test engine::runtime::tests --lib` — **61 passed, 0 failed**.
+- `cargo fmt --all -- --check` — **PASS** at final formatting checkpoint `0f52fbe`.
+- `git diff --check` — **PASS**.
+- `cargo check --all-targets` — **PASS**.
+- `cargo clippy --all-targets --all-features -- -D warnings` — **PASS**.
+- `cargo test --all-targets` — **275 passed, 0 failed** (152 library tests, 123 integration tests, and 0 binary tests).
+
+The final full-suite run was performed on the formatting checkpoint. The branch was reported synchronized with origin before that run, with only the intentionally preserved untracked local `Cargo.lock`. This is local verification, not CI success or independent security review. It does not establish cryptographic integrity, host authentication, persistence, external-effect proof, or production readiness.
