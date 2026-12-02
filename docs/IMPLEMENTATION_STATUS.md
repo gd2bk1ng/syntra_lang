@@ -508,12 +508,24 @@ The full suite includes the audit unit tests (12 passed). The earlier R-A13 impl
 
 ## R-A14 — Transfer endpoint owner binding
 
-**Status: IMPLEMENTED — local verification pending.** Source commits: `7bdd78f` (diagnostic) and `6fdfaa4` (coordinator validation and tests).
+**Status: VERIFIED LOCALLY — feature-branch checkpoint `c29a4f8b6ed09181cc3fd7534c01446943968033` (2026-12-02).** Source commits: `7bdd78f` (diagnostic), `6fdfaa4` (coordinator validation and tests), followed by formatting-only corrections through `c29a4f8`.
 
 The state-backed audit validator now checks both endpoint relationships for every referenced capability transfer: the retained source invocation's registry owner must equal the transfer's source owner, and the retained destination invocation's registry owner must equal the transfer's destination owner. The check is applied to transfer-start, transfer-return, transfer-abandon, consumed-in-transit, and the earliest transfer used by R-A13 to reconstruct original grant attribution. A mismatch returns `TransferOwnerMismatch { transfer, invocation }`; a missing endpoint returns `UnknownInvocation`.
 
-The capability ledger already validates transfer-to-transfer owner continuity, but it does not own the invocation registry. R-A14 closes that cross-domain validation gap at the coordinator boundary. It is read-only and does not change capability authority or transfer lifecycle behavior.
+The capability ledger already validates transfer-to-transfer owner continuity, but it does not own the invocation registry. R-A14 closes this cross-domain validation gap at the coordinator boundary. It is read-only and does not change capability authority or transfer lifecycle behavior.
 
 Two adversarial tests corrupt the retained source and destination invocation owner records independently, then assert rejection without audit-log, registry-version, or ledger-version mutation. These are internal invariant-corruption tests; public callers cannot mutate these private records.
 
-Local verification is pending. No formatting, test, check, Clippy, CI, or independent security-review success is claimed for R-A14.
+### Local verification — 2026-12-02
+
+The maintainer reported:
+- `cargo fmt --all -- --check` — PASS at final formatting checkpoint `c29a4f8`.
+- `cargo test engine::runtime::tests --lib` — **55 passed, 0 failed**.
+- `cargo test engine::audit::tests --lib` — **12 passed, 0 failed**.
+- `cargo check --all-targets` — PASS.
+- `cargo test --all-targets` — **268 passed, 0 failed** (145 library tests and 123 integration tests).
+- `cargo clippy --all-targets --all-features -- -D warnings` — PASS.
+- `git diff --check` — PASS.
+- Branch synchronized with origin; only the untracked local `Cargo.lock` remained and was preserved.
+
+The full test, check, and Clippy gates were run against the R-A14 implementation before the final formatting-only commits; formatting and diff checks passed after those commits were pulled. This is local verification, not CI success or independent security review. It does not establish cryptographic integrity, host authentication, persistence, external-effect proof, or production readiness.
