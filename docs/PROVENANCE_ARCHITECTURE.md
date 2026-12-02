@@ -520,3 +520,10 @@ to the first implementable slice: provenance lineage and preservation.
 No proposed provenance feature should be interpreted as implementing the later stages
 of evidence propagation, intent-to-action governance, deterministic/exploratory
 admission, or controlled adaptation.
+
+
+## R-A10 — Coordinator-retained audit event validation
+
+The runtime coordinator now exposes an additional read-only validation layer that composes R-A9 state-backed reference validation with exact event membership in the coordinator's retained audit log. This distinguishes a genuine retained event from a fabricated event that merely references existing invocation/capability records.
+
+Exact membership is a consistency check against the current in-memory log, not a cryptographic or tamper-resistant integrity guarantee. It does not add persistence, stable event identifiers, host authentication, provenance authenticity, or external-effect proof. Local verification remains pending until the maintainer runs the repository gates.
