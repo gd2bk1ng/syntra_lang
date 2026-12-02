@@ -2835,4 +2835,5 @@ mod tests {
         );
         assert_eq!(ledger.next_return_sequence, return_sequence_after_grandchild);
         assert_eq!(ledger.validate_structure(), Ok(()));
-    }}
+    }
+}
