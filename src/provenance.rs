@@ -442,6 +442,21 @@ impl AstProvenanceIndex {
             .get(usize::try_from(id.local()).ok()?)
             .filter(|record| record.node.id() == id)
     }
+
+    /// Resolves one indexed AST artifact by its structural kind and source span.
+    ///
+    /// P2 semantic lowering uses this immutable sidecar lookup to carry the
+    /// exact compiler-established record into the normalized semantic model.
+    pub(crate) fn find(
+        &self,
+        kind: AstArtifactKind,
+        span: Span,
+    ) -> Option<AstProvenanceRecord> {
+        self.records
+            .iter()
+            .find(|record| record.kind == kind && record.node.origin().span() == span)
+            .copied()
+    }
 }
 
 /// Identifies an artifact within one provenance context.
