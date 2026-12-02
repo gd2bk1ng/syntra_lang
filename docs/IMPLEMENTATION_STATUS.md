@@ -17,7 +17,7 @@ Historical baseline: the general implementation matrix below was last reconciled
 | Recursive-descent parser and borrowed AST | Partial foundation | Functions, rules, intents, goals, effects, uncertainty, governance, blocks, bounded expressions/statements |
 | Parser recovery and diagnostics | Implemented foundation | Fail-fast/recovering modes and source-aware diagnostics; recovery is conservative |
 | AST invariant validation | Implemented foundation | Structural/source-provenance checks before semantic verification |
-| Provenance primitives and compiler preservation | Implemented foundation (P0–P4 locally verified) | Context-scoped identities, source origins, trust classifications, immutable recursive AST index on `ValidatedProgram`, semantic-node lineage, semantic root provenance carried into `CognitiveIrProgram`, and index-bound validation for lineage-edge endpoints; per-node IR propagation is deferred until a distinct IR node graph or transformation boundary exists |
+| Provenance primitives and compiler preservation | Implemented foundation (P0–P4 locally verified; P4.5 hardening published, local verification pending) | Context-scoped identities, source origins, trust classifications, immutable recursive AST index on `ValidatedProgram`, semantic-node lineage, semantic root provenance carried into `CognitiveIrProgram`, and index-bound validation for lineage-edge endpoints; per-node IR propagation is deferred until a distinct IR node graph or transformation boundary exists |
 | ValidatedProgram proof-state | Implemented foundation | Created through structural validation; owns immutable P1.1/P1.2 AST provenance sidecar |
 | Semantic verifier and VerifiedProgram | Partial foundation | Bounded callable/type/return-flow, epistemic, effect/capability, and governance checks |
 | Canonical source pipeline | Implemented foundation | validate_source, compile_source, compile_cognitive_ir |
@@ -142,6 +142,27 @@ maintainer then reran `cargo fmt --all -- --check` successfully on `18d9dc0`.
 The working tree retained only the untracked local `Cargo.lock`, which is not part
 of the published branch. This chronology records exactly which gates ran on which
 checkpoint; it does not claim the full suite was rerun after the formatting-only commit.
+
+## Provenance P4.5 checkpoint
+
+**Published branch:** `r79-adversarial-ledger-identity`.
+
+P4.5 adds an index-level duplicate lookup-key check. Before `ValidatedProgram` is
+constructed, structural validation now rejects duplicate `(artifact kind, complete
+source span)` keys with `DuplicateProvenanceLookupKey`. This makes the uniqueness
+assumption used by semantic provenance lookup an enforced validated-program
+invariant rather than a property demonstrated only by one fixture. A focused unit
+test injects a second record with a distinct provenance ID but the same lookup key
+and confirms detection.
+
+Semantic expression lowering now fails explicitly if a validated expression span
+cannot be sliced from its source buffer, instead of silently substituting an empty
+string. This remains an invariant-failure path; successful behavior relies on the
+existing structural validation of source bounds and UTF-8 boundaries.
+
+**Local verification:** PENDING. The maintainer must run the focused provenance and
+semantic tests and repository gates on the published P4.5 checkpoint before it is
+marked verified.
 
 ## Canonical pipeline
 
