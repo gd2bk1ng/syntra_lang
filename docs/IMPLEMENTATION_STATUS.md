@@ -101,9 +101,9 @@ The historical checkpoint `c663863061dcd334e9dc4fbd360ce59caee983b2` passed loca
 ## Latest R79 runtime-authority checkpoint
 
 **Branch:** `r79-adversarial-ledger-identity`  
-**Published commit:** `479a366` (metadata-only amend of `80dab22`; source and test content unchanged).
+**Published checkpoint:** `f1c430e2022b24b641cb221db58644dd7feb62c0`.
 
-The latest regression-hardening work adds or strengthens:
+The R79 work now includes generated deterministic regression coverage for invocation lifecycle, capability ownership/lineage, and rejected-operation failure atomicity, in addition to the earlier targeted adversarial cases. The latest regression-hardening work adds or strengthens:
 
 - provisioning rejection assertions for prepared, committed, foreign-invocation, and wrong-manager cases, including preservation of pre-existing instance and transfer records;
 - stale return-plan rejection checks over complete instance and transfer maps and the return-sequence cursor;
@@ -111,26 +111,22 @@ The latest regression-hardening work adds or strengthens:
 - non-owner consumption rejection checks over the error, ledger version, complete instance map, and complete transfer map;
 - retention of the existing multi-entry transfer atomicity test, which already demonstrates that a later invalid request does not partially mutate earlier entries.
 
-### Local verification reported for the source/test content in this checkpoint
+### Latest local verification
 
-The maintainer reported the following commands passing before the final metadata-only amend:
+At `f1c430e2022b24b641cb221db58644dd7feb62c0`, the maintainer reported:
 
-- `cargo fmt --all -- --check`
-- `git diff --check`
-- `cargo test --test runtime_host_provisioning` — **3 passed, 0 failed**
-- `cargo check --all-targets`
-- `cargo clippy --all-targets --all-features -- -D warnings`
-- `cargo test --all-targets` — **212 passed, 0 failed**
+- `cargo fmt --all -- --check` — PASS
+- `cargo test --all-targets` — **213 passed, 0 failed** (95 library tests and 118 integration tests)
+- `cargo clippy --all-targets --all-features -- -D warnings` — PASS
 
-The 212 tests comprised 91 library tests and 121 integration tests. The amended commit changed author/committer metadata only; source/test content remained the same. The working tree retained an untracked local `Cargo.lock`, not part of the published branch.
+The focused capability-runtime suite passed **29 tests, 0 failed** at the immediately preceding source/test checkpoint; the final commit after that was formatting-only. The local branch was synchronized with origin. The working tree retained an untracked local `Cargo.lock`, not part of the published branch.
 
-GitHub combined commit status returned no status entries when checked after the push; no CI success is claimed for `479a366`.
+No CI success or independent external review is claimed for this checkpoint.
 
 ### Current assessment and remaining gates
 
-- **VERIFIED LOCALLY:** the reported Rust validation gates for the R79 source/test content.
-- **COMPLETE:** targeted source audit and example-based regression hardening documented in `docs/R79_ADVERSARIAL_AUDIT.md`.
-- **IN PROGRESS:** property/state-machine tests for lifecycle, ownership, transfer, return, abandonment, and failure atomicity.
+- **VERIFIED LOCALLY:** formatting, full test suite, and Clippy at the current R79 checkpoint.
+- **COMPLETE:** deterministic generated state-model coverage for invocation lifecycle and capability ownership/lineage, plus generated failure-atomicity coverage for rejected capability operations. Details are recorded in `docs/R79_ADVERSARIAL_AUDIT.md`.
 - **NOT ESTABLISHED:** independent external security review, durable identity/recovery, a complete sandbox, or production readiness.
 
 Untrusted program execution remains disabled. The verifier ledger remains separate from the production runtime capability ledger. No merge to `main` is implied by this feature-branch checkpoint.
