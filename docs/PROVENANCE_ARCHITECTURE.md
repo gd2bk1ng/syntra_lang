@@ -685,3 +685,14 @@ For state-backed validation of a `CapabilityConsumed` event that references an i
 This is a read-only coordinator audit-boundary check. It complements ledger structural validation and the transfer lifecycle ancestry checks; it does not establish provenance authenticity, host trust, authorization, cryptographic integrity, durable persistence, or proof of external effects.
 
 **Local verification:** **VERIFIED LOCALLY** on feature-branch source checkpoint `f28d1de44061da4ff8bc9112a5d121a8ea3132f8` (2026-12-02). The maintainer reported 63 runtime tests passed; the full suite passed **276 tests, 0 failed** (154 library, 122 integration, 0 binary); formatting, diff, all-target check, and Clippy with warnings denied all passed. The branch was synchronized with origin, with only the intentionally preserved untracked local `Cargo.lock`. This is not a claim of CI success or independent security review.
+
+
+## R-A23 — Consumed-transfer parent lifecycle consistency
+
+R-A23 extends the capability ledger's read-only structural validation to the parent lifecycle state of a consumed child transfer. If a `Consumed` transfer retains a parent, that parent may be `Active` or `Consumed`, but it must not be `Returned` or `Abandoned`. A consumed descendant beneath a returned or abandoned parent contradicts the runtime's descendant-first termination/consumption model. Invalid or missing ancestry is rejected with `InvalidTerminationAncestry`.
+
+The regression test constructs a nested transfer chain, consumes the child transfer, then independently corrupts the parent to `Returned` and `Abandoned` using a private test-only seam. Both corrupted structures are rejected, and the test confirms no ledger-version or transfer-state mutation during validation. The seam is excluded from non-test builds.
+
+**Local verification:** **VERIFIED LOCALLY** on final feature-branch checkpoint `6db66d7dc5a644ffb56b4bf4b3cdaba1cb5504a5` (2026-12-02). The behavior implementation passed the focused regression test, all 30 capability-runtime unit tests, `cargo check --all-targets`, Clippy with warnings denied, and the full suite (**278 passed, 0 failed**: 156 library, 123 integration, 0 binary). A subsequent formatting-only correction was pulled and verified with `cargo fmt --all -- --check` and `git diff --check`. This is local verification, not CI success or independent security review.
+
+R-A23 is a ledger structural-consistency invariant. It does not establish provenance authenticity, authorization, host authentication, cryptographic integrity, durable persistence, external-effect proof, or production readiness.
