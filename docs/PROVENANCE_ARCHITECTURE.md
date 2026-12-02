@@ -413,13 +413,37 @@ These changes do not authenticate caller-created numeric context labels and do n
 turn provenance into a security credential. Local verification of P4.1/P4.2 is
 pending maintainer execution of the repository gates.
 
-#### P4.3/P4.4 — Remaining audit work
+#### P4.3 — Trust and origin construction boundaries
 
-Next audit public trust/origin construction boundaries and semantic lowering's
-source-span mapping. Do not add transformation lineage edges until transformation
-ownership and relation semantics are explicit.
+Public callers can construct only `Asserted` or `Unknown` trust. The opaque
+`ProvenanceTrust` representation has no public constructor for `Verified` or
+`Derived`. `ProvenanceOrigin::new` accepts a caller-described context label and
+span; `ProvenanceNode::new` checks only that the identity and origin context labels
+match. Neither operation validates source bounds, authenticates a context label, or
+establishes membership in a compiler-owned index.
 
-Only after these gates pass should runtime audit integration be considered.
+A regression test deliberately constructs an out-of-range caller origin and confirms
+that it remains descriptive metadata: it does not resolve in a compiler-created
+`AstProvenanceIndex` and does not acquire a stronger trust level. Compiler-owned
+records remain the authority for validated AST provenance membership.
+
+#### P4.4 — Semantic lowering source-span mapping
+
+`SemanticProgram::from_verified` carries records from the existing immutable AST
+index by artifact kind and source span. It does not mint new provenance identities.
+Semantic expressions retain their AST span and obtain their source slice through
+checked `str::get`; the validated-program boundary is responsible for source-span
+invariants before this lowering runs.
+
+Regression coverage checks that lowered semantic records resolve by their original
+IDs in the owning index, retain the expected artifact kinds and spans, and that
+expression source slices equal the corresponding source ranges. The fixture also
+asserts uniqueness of the current `(artifact kind, span)` lookup keys. This is a
+fixture-level contract check, not a claim that every future AST transformation has
+defined lineage semantics.
+
+Do not add transformation lineage edges until transformation ownership and relation
+semantics are explicit. Runtime audit integration remains a separate stage.
 
 ## 14. Explicit non-goals
 
