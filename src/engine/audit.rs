@@ -171,6 +171,11 @@ pub enum RuntimeAuditError {
         transfer: TransferId,
         invocation: InvocationId,
     },
+    /// A retained transfer's source must remain an ancestor of its destination.
+    InvocationAncestryMismatch {
+        source: InvocationId,
+        destination: InvocationId,
+    },
     TransferStateMismatch {
         transfer: TransferId,
         expected: CapabilityTransferState,
