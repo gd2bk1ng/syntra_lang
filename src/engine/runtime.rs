@@ -3284,7 +3284,10 @@ mod tests {
         assert_eq!(coordinator.validate_audit_event_state(fabricated), Ok(()));
         assert_eq!(
             coordinator.validate_audit_event_recorded(fabricated),
-            Err(RuntimeAuditError::UnrecordedAuditEvent)
+            Err(RuntimeAuditError::CapabilityGrantOwnerMismatch {
+                invocation: child,
+                capability,
+            })
         );
         assert_eq!(coordinator.audit_events(), before_events.as_slice());
         assert_eq!(coordinator.registry.version, before_registry_version);
@@ -3305,8 +3308,8 @@ mod tests {
         let capability = coordinator
             .grant_capability(&manager, root, CapabilityId::ReadFile)
             .unwrap();
-        // The capability and invocation both exist, but this exact grant event
-        // was never emitted for the child invocation.
+        // The capability exists, but the child is not its original grant owner.
+        // R-A13 rejects this attribution before exact retained-log membership.
         let fabricated = RuntimeAuditEvent::new(
             child,
             RuntimeAuditEventKind::CapabilityGranted,
