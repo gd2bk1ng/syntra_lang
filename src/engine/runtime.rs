@@ -557,6 +557,23 @@ impl RuntimeCoordinator {
         }
     }
 
+    /// Validate that an event is state-consistent and present in this coordinator's audit log.
+    ///
+    /// Exact membership establishes only that this coordinator retained the event;
+    /// it is not cryptographic integrity, tamper resistance, host authentication,
+    /// provenance authenticity, or proof that an external effect occurred.
+    pub fn validate_audit_event_recorded(
+        &self,
+        event: RuntimeAuditEvent,
+    ) -> Result<(), RuntimeAuditError> {
+        self.validate_audit_event_state(event)?;
+        if self.audit_log.events().contains(&event) {
+            Ok(())
+        } else {
+            Err(RuntimeAuditError::UnrecordedAuditEvent)
+        }
+    }
+
     fn record_audit_event(&mut self, invocation: InvocationId, kind: RuntimeAuditEventKind) {
         let provenance = self
             .program_binding
@@ -2900,4 +2917,66 @@ mod tests {
                 .all(|event| event.kind() != RuntimeAuditEventKind::InvocationReturned)
         );
     }
+    #[test]
+    fn recorded_audit_validation_accepts_exact_retained_event() {
+        let mut coordinator = RuntimeCoordinator::new().unwrap();
+        let invocation = coordinator.prepare_root().unwrap();
+        let event = coordinator.audit_events()[0];
+
+        assert_eq!(coordinator.validate_audit_event_recorded(event), Ok(()));
+        assert_eq!(event.invocation(), invocation);
+    }
+
+    #[test]
+    fn recorded_audit_validation_rejects_fabricated_lifecycle_event_without_mutation() {
+        let mut coordinator = RuntimeCoordinator::new().unwrap();
+        let invocation = coordinator.prepare_root().unwrap();
+        let fabricated = RuntimeAuditEvent::new(
+            invocation,
+            RuntimeAuditEventKind::InvocationReturned,
+            None,
+            None,
+            None,
+        );
+        let before_events = coordinator.audit_events().to_vec();
+        let before_registry_version = coordinator.registry.version;
+        let before_ledger_version = coordinator.capability_ledger.version();
+
+        assert_eq!(
+            coordinator.validate_audit_event_recorded(fabricated),
+            Err(RuntimeAuditError::UnrecordedAuditEvent)
+        );
+        assert_eq!(coordinator.audit_events(), before_events.as_slice());
+        assert_eq!(coordinator.registry.version, before_registry_version);
+        assert_eq!(coordinator.capability_ledger.version(), before_ledger_version);
+    }
+
+    #[test]
+    fn recorded_audit_validation_rejects_fabricated_capability_event_without_mutation() {
+        let (mut coordinator, manager) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let root = executing_root(&mut coordinator);
+        let capability = coordinator
+            .grant_capability(&manager, root, CapabilityId::ReadFile)
+            .unwrap();
+        let fabricated = RuntimeAuditEvent::new(
+            root,
+            RuntimeAuditEventKind::CapabilityGranted,
+            None,
+            Some(capability),
+            None,
+        );
+        let before_events = coordinator.audit_events().to_vec();
+        let before_registry_version = coordinator.registry.version;
+        let before_ledger_version = coordinator.capability_ledger.version();
+
+        assert_eq!(
+            coordinator.validate_audit_event_recorded(fabricated),
+            Err(RuntimeAuditError::UnrecordedAuditEvent)
+        );
+        assert_eq!(coordinator.audit_events(), before_events.as_slice());
+        assert_eq!(coordinator.registry.version, before_registry_version);
+        assert_eq!(coordinator.capability_ledger.version(), before_ledger_version);
+    }
+
 }
