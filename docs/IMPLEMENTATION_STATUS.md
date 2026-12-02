@@ -493,6 +493,6 @@ Local verification passed as recorded above: formatting, focused tests, the full
 
 The state-backed audit validator now checks that a `CapabilityGranted` event names the capability's original owner. With no transfer history, the current capability owner is the grant owner. When transfers exist, the earliest transfer ID preserves the original source invocation and owner, including when a transfer is returned and the capability is later transferred again. Fabricated grant attribution to another invocation is rejected with `CapabilityGrantOwnerMismatch`.
 
-Regression coverage exercises two independent root transfers separated by a return. It verifies that the original grant event remains state-consistent after ownership changes and that a fabricated grant event attributed to the later recipient is rejected without mutating the audit log or registry/ledger versions.
+Regression coverage exercises both a capability with no transfer history and a capability transferred twice from the original owner, with a return between transfers. It verifies that original grant events remain state-consistent and that fabricated grant events attributed to the later recipient are rejected without mutating the audit log or registry/ledger versions.
 
 Local verification has not yet been reported. Do not treat implementation publication as passing tests, formatting, check, Clippy, CI, or independent security review.
