@@ -360,6 +360,19 @@ impl AstProvenanceIndex {
         }
     }
 
+    fn expression_span(expression: &crate::ast::Expression<'_>) -> Span {
+        match expression {
+            crate::ast::Expression::Identifier(_, span)
+            | crate::ast::Expression::Literal(_, span)
+            | crate::ast::Expression::Symbolic { span, .. }
+            | crate::ast::Expression::SelfModify { span, .. }
+            | crate::ast::Expression::Unary { span, .. }
+            | crate::ast::Expression::Binary { span, .. }
+            | crate::ast::Expression::Call { span, .. } => *span,
+            crate::ast::Expression::Block(block) => block.span,
+        }
+    }
+
     fn index_expression(
         records: &mut Vec<AstProvenanceRecord>,
         context: ProvenanceContextId,
@@ -369,7 +382,7 @@ impl AstProvenanceIndex {
             records,
             context,
             AstArtifactKind::Expression,
-            expression.span(),
+            Self::expression_span(expression),
         );
 
         match expression {
