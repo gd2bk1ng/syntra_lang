@@ -25,7 +25,7 @@ Historical baseline: the general implementation matrix below was last reconciled
 | Provider-neutral Cognitive IR | Implemented contract | Capabilities, execution mechanisms, resource budgets, network/cost/audit constraints; no inference engine |
 | Invocation lifecycle coordinator | Implemented foundation | Registry-qualified IDs, parent-child lifecycle, terminal-state constraints |
 | Runtime capability ledger | Implemented foundation | Separate from verifier ledger; unique instances, ownership, affine transfer/consume, staged termination/abandonment, and host-manager-gated provisioning |
-| Runtime audit boundary | Implemented foundation (R-A1–R-A16 VERIFIED LOCALLY) | Observational event vocabulary, typed cross-domain references, coordinator-bound program provenance, lifecycle and capability observations; generated audit/reference-model comparison and deterministic batch/nested termination ordering coverage; no authority, effect proof, persistence, or host authentication |
+| Runtime audit boundary | Implemented foundation (R-A1–R-A17 VERIFIED LOCALLY) | Observational event vocabulary, typed cross-domain references, coordinator-bound program provenance, lifecycle and capability observations; generated audit/reference-model comparison and deterministic batch/nested termination ordering coverage; no authority, effect proof, persistence, or host authentication |
 | Foundation-model/provider adapters | Not implemented here | Syntra Kernel / SMAL responsibility |
 | Local inference engines | Not implemented here | Kernel/provider integration responsibility |
 | Persistent semantic/episodic memory | Not implemented here | Kernel responsibility |
@@ -563,3 +563,27 @@ A coordinator bound to a `CognitiveIrProgram` now requires each audit event to c
 Regression tests cover a same-context alternate provenance ID and an omitted provenance reference. Coordinator-level rejection is asserted not to mutate the audit log, registry version, or capability-ledger version. This remains an exact association check against the supplied program binding; it does not authenticate provenance records, prove semantic attribution, establish host trust, or prove external effects.
 
 Local formatting, focused tests, full test suite, all-target check, Clippy, and diff verification are pending.
+
+
+## R-A17 — Transfer-start lifecycle-state binding
+
+**Status: VERIFIED LOCALLY — feature-branch checkpoint `6ed228f8b7e9b1e557e8a88cdf6a8fbe646721df` (2026-12-02).**
+
+The state-backed audit validator now requires a `CapabilityTransferStarted` event to reference a retained transfer whose lifecycle state is `Active`. Previously, transfer-start validation checked the transfer's capability, source invocation, and endpoint-owner relationships but did not constrain the retained transfer state. That allowed a structurally valid fabricated start event to refer to a transfer already in a terminal state.
+
+The event-state mapping now associates `CapabilityTransferStarted` with the retained transfer's source invocation and expected `CapabilityTransferState::Active`. A fabricated start event referencing a returned transfer is rejected with `RuntimeAuditError::TransferStateMismatch`, while the validator remains read-only.
+
+The regression test `state_backed_audit_validation_rejects_non_active_transfer_start` constructs a real transfer, returns the destination invocation so the transfer becomes `Returned`, then validates a fabricated start event against that retained transfer. It asserts the expected `TransferStateMismatch` and confirms the audit log, registry version, and capability-ledger version remain unchanged.
+
+### Local verification — 2026-12-02
+
+The maintainer reported:
+- `cargo test engine::runtime::tests --lib` — **58 passed, 0 failed**.
+- `cargo fmt --all -- --check` — **PASS** after the one rustfmt-only layout difference identified in `src/engine/runtime.rs`.
+- `git diff --check` — **PASS**.
+- `cargo check --all-targets` — **PASS**.
+- `cargo test --all-targets` — **275 passed, 0 failed** (149 library tests, 123 integration tests, and 0 binary tests).
+- `cargo clippy --all-targets --all-features -- -D warnings` — **PASS**.
+- Branch synchronized with origin at `6ed228f8b7e9b1e557e8a88cdf6a8fbe646721df`; only the intentionally preserved untracked local `Cargo.lock` remained.
+
+R-A17 is therefore **VERIFIED LOCALLY**. This verification establishes the tested state-backed audit invariant only; it does not establish CI success, independent security review, cryptographic integrity, host authentication, persistence, external-effect proof, or production readiness.
