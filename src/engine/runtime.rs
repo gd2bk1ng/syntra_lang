@@ -3737,11 +3737,7 @@ mod tests {
 
         returned_coordinator
             .capability_ledger
-            .set_transfer_state_for_test(
-                parent_transfer,
-                CapabilityTransferState::Consumed,
-                None,
-            )
+            .set_transfer_state_for_test(parent_transfer, CapabilityTransferState::Consumed, None)
             .unwrap();
 
         let returned_event = RuntimeAuditEvent::new(
@@ -3799,15 +3795,13 @@ mod tests {
             )
             .unwrap()[0];
 
-        abandoned_coordinator.abandon_invocation(grandchild).unwrap();
+        abandoned_coordinator
+            .abandon_invocation(grandchild)
+            .unwrap();
 
         abandoned_coordinator
             .capability_ledger
-            .set_transfer_state_for_test(
-                parent_transfer,
-                CapabilityTransferState::Consumed,
-                None,
-            )
+            .set_transfer_state_for_test(parent_transfer, CapabilityTransferState::Consumed, None)
             .unwrap();
 
         let abandoned_event = RuntimeAuditEvent::new(
