@@ -17,7 +17,7 @@ Historical baseline: the general implementation matrix below was last reconciled
 | Recursive-descent parser and borrowed AST | Partial foundation | Functions, rules, intents, goals, effects, uncertainty, governance, blocks, bounded expressions/statements |
 | Parser recovery and diagnostics | Implemented foundation | Fail-fast/recovering modes and source-aware diagnostics; recovery is conservative |
 | AST invariant validation | Implemented foundation | Structural/source-provenance checks before semantic verification |
-| Provenance primitives and compiler preservation | Implemented foundation (P0–P4 locally verified; P4.5 hardening published, local verification pending) | Context-scoped identities, source origins, trust classifications, immutable recursive AST index on `ValidatedProgram`, semantic-node lineage, semantic root provenance carried into `CognitiveIrProgram`, and index-bound validation for lineage-edge endpoints; per-node IR propagation is deferred until a distinct IR node graph or transformation boundary exists |
+| Provenance primitives and compiler preservation | Implemented foundation (P0–P4.5 locally verified) | Context-scoped identities, source origins, trust classifications, immutable recursive AST index on `ValidatedProgram`, semantic-node lineage, semantic root provenance carried into `CognitiveIrProgram`, and index-bound validation for lineage-edge endpoints; per-node IR propagation is deferred until a distinct IR node graph or transformation boundary exists |
 | ValidatedProgram proof-state | Implemented foundation | Created through structural validation; owns immutable P1.1/P1.2 AST provenance sidecar |
 | Semantic verifier and VerifiedProgram | Partial foundation | Bounded callable/type/return-flow, epistemic, effect/capability, and governance checks |
 | Canonical source pipeline | Implemented foundation | validate_source, compile_source, compile_cognitive_ir |
@@ -25,6 +25,7 @@ Historical baseline: the general implementation matrix below was last reconciled
 | Provider-neutral Cognitive IR | Implemented contract | Capabilities, execution mechanisms, resource budgets, network/cost/audit constraints; no inference engine |
 | Invocation lifecycle coordinator | Implemented foundation | Registry-qualified IDs, parent-child lifecycle, terminal-state constraints |
 | Runtime capability ledger | Implemented foundation | Separate from verifier ledger; unique instances, ownership, affine transfer/consume, staged termination/abandonment, and host-manager-gated provisioning |
+| Runtime audit boundary | Implemented foundation (R-A1/R-A2; local verification pending) | Observational event vocabulary and typed references across invocation, capability, transfer, and provenance identities; no authority, effect proof, persistence, or host authentication |
 | Foundation-model/provider adapters | Not implemented here | Syntra Kernel / SMAL responsibility |
 | Local inference engines | Not implemented here | Kernel/provider integration responsibility |
 | Persistent semantic/episodic memory | Not implemented here | Kernel responsibility |
