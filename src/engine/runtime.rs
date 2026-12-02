@@ -1920,6 +1920,7 @@ mod tests {
         assert_eq!(event.invocation(), root);
         assert_eq!(event.capability(), Some(capability));
         assert_eq!(event.transfer(), None);
+        assert_eq!(coordinator.validate_audit_event_state(event), Ok(()));
     }
 
     #[test]
