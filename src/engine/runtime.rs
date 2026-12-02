@@ -1286,11 +1286,26 @@ mod tests {
         let capability = coordinator
             .grant_capability(&manager, root, CapabilityId::ReadFile)
             .unwrap();
+        let untouched_capability = coordinator
+            .grant_capability(&manager, root, CapabilityId::ReadFile)
+            .unwrap();
         let grant_event = coordinator
             .audit_events()
             .iter()
             .copied()
-            .find(|event| event.kind() == RuntimeAuditEventKind::CapabilityGranted)
+            .find(|event| {
+                event.kind() == RuntimeAuditEventKind::CapabilityGranted
+                    && event.capability() == Some(capability)
+            })
+            .unwrap();
+        let untouched_grant_event = coordinator
+            .audit_events()
+            .iter()
+            .copied()
+            .find(|event| {
+                event.kind() == RuntimeAuditEventKind::CapabilityGranted
+                    && event.capability() == Some(untouched_capability)
+            })
             .unwrap();
 
         let child = coordinator.prepare_child(root).unwrap();
@@ -1318,25 +1333,32 @@ mod tests {
 
         // Historical grant attribution remains valid after ownership moves.
         assert_eq!(coordinator.validate_audit_event_state(grant_event), Ok(()));
-
-        let fabricated = RuntimeAuditEvent::new(
-            second_child,
-            RuntimeAuditEventKind::CapabilityGranted,
-            None,
-            Some(capability),
-            None,
+        // The no-transfer path still resolves the original owner from the instance.
+        assert_eq!(
+            coordinator.validate_audit_event_state(untouched_grant_event),
+            Ok(())
         );
+
         let before_events = coordinator.audit_events().to_vec();
         let before_registry_version = coordinator.registry.version;
         let before_ledger_version = coordinator.capability_ledger.version();
 
-        assert_eq!(
-            coordinator.validate_audit_event_state(fabricated),
-            Err(RuntimeAuditError::CapabilityGrantOwnerMismatch {
-                invocation: second_child,
-                capability,
-            })
-        );
+        for capability in [capability, untouched_capability] {
+            let fabricated = RuntimeAuditEvent::new(
+                second_child,
+                RuntimeAuditEventKind::CapabilityGranted,
+                None,
+                Some(capability),
+                None,
+            );
+            assert_eq!(
+                coordinator.validate_audit_event_state(fabricated),
+                Err(RuntimeAuditError::CapabilityGrantOwnerMismatch {
+                    invocation: second_child,
+                    capability,
+                })
+            );
+        }
         assert_eq!(coordinator.audit_events(), before_events.as_slice());
         assert_eq!(coordinator.registry.version, before_registry_version);
         assert_eq!(
