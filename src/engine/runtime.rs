@@ -4216,8 +4216,12 @@ mod tests {
         let before_registry_version = coordinator.registry.version;
         let before_ledger_version = coordinator.capability_ledger.version();
 
-        assert!(
-            coordinator.validate_audit_event_state(started).is_err(),
+        assert_eq!(
+            coordinator.validate_audit_event_state(started),
+            Err(RuntimeAuditError::InvocationAncestryMismatch {
+                source,
+                destination,
+            }),
             "a retained transfer event must not validate when its source is no longer an ancestor of its destination"
         );
         assert_eq!(coordinator.audit_events(), before_events.as_slice());
