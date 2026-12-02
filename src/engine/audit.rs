@@ -150,6 +150,10 @@ pub enum RuntimeAuditError {
         expected: InvocationId,
         actual: InvocationId,
     },
+    TransferOwnerMismatch {
+        transfer: TransferId,
+        invocation: InvocationId,
+    },
     TransferStateMismatch {
         transfer: TransferId,
         expected: CapabilityTransferState,
