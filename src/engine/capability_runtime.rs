@@ -729,8 +729,7 @@ impl CapabilityLedger {
                 .get(&record.capability)
                 .ok_or(CapabilityRuntimeError::RegistryInvariantViolation)?;
             let consumed = match instance.state {
-                CapabilityInstanceState::InTransit { transfer }
-                    if transfer == *transfer_id =>
+                CapabilityInstanceState::InTransit { transfer } if transfer == *transfer_id =>
                 {
                     false
                 }
@@ -2716,7 +2715,6 @@ mod tests {
         }
     }
 
-
     #[test]
     fn mixed_nested_consumption_return_and_abandonment_preserve_lineage() {
         let (root, child, grandchild, root_owner, child_owner, grandchild_owner) = ids_three();
@@ -2730,15 +2728,11 @@ mod tests {
             CapabilityTransferRequest::new(returned_then_abandoned, child),
         ];
         let root_transfers = ledger
-            .transfer_batch(
-                root,
-                &root_requests,
-                |id| match id {
-                    id if id == root => Some((root_owner, InvocationState::Executing)),
-                    id if id == child => Some((child_owner, InvocationState::Executing)),
-                    _ => None,
-                },
-            )
+            .transfer_batch(root, &root_requests, |id| match id {
+                id if id == root => Some((root_owner, InvocationState::Executing)),
+                id if id == child => Some((child_owner, InvocationState::Executing)),
+                _ => None,
+            })
             .unwrap();
         let consumed_parent_transfer = root_transfers[0];
         let abandoned_parent_transfer = root_transfers[1];
@@ -2748,25 +2742,27 @@ mod tests {
             CapabilityTransferRequest::new(returned_then_abandoned, grandchild),
         ];
         let child_transfers = ledger
-            .transfer_batch(
-                child,
-                &child_requests,
-                |id| match id {
-                    id if id == child => Some((child_owner, InvocationState::Executing)),
-                    id if id == grandchild => Some((grandchild_owner, InvocationState::Executing)),
-                    _ => None,
-                },
-            )
+            .transfer_batch(child, &child_requests, |id| match id {
+                id if id == child => Some((child_owner, InvocationState::Executing)),
+                id if id == grandchild => Some((grandchild_owner, InvocationState::Executing)),
+                _ => None,
+            })
             .unwrap();
         let consumed_child_transfer = child_transfers[0];
         let returned_child_transfer = child_transfers[1];
 
         assert_eq!(
-            ledger.transfer(consumed_child_transfer).unwrap().parent_transfer(),
+            ledger
+                .transfer(consumed_child_transfer)
+                .unwrap()
+                .parent_transfer(),
             Some(consumed_parent_transfer)
         );
         assert_eq!(
-            ledger.transfer(returned_child_transfer).unwrap().parent_transfer(),
+            ledger
+                .transfer(returned_child_transfer)
+                .unwrap()
+                .parent_transfer(),
             Some(abandoned_parent_transfer)
         );
 
@@ -2804,7 +2800,10 @@ mod tests {
             CapabilityTransferState::Returned
         );
         assert_eq!(
-            ledger.transfer(returned_child_transfer).unwrap().returned_at(),
+            ledger
+                .transfer(returned_child_transfer)
+                .unwrap()
+                .returned_at(),
             Some(1)
         );
         assert_eq!(
@@ -2827,7 +2826,10 @@ mod tests {
             CapabilityTransferState::Consumed
         );
         assert_eq!(
-            ledger.transfer(consumed_parent_transfer).unwrap().returned_at(),
+            ledger
+                .transfer(consumed_parent_transfer)
+                .unwrap()
+                .returned_at(),
             None
         );
         assert_eq!(
@@ -2839,7 +2841,10 @@ mod tests {
             CapabilityTransferState::Abandoned
         );
         assert_eq!(
-            ledger.transfer(abandoned_parent_transfer).unwrap().returned_at(),
+            ledger
+                .transfer(abandoned_parent_transfer)
+                .unwrap()
+                .returned_at(),
             None
         );
         assert_eq!(
@@ -2854,7 +2859,10 @@ mod tests {
             ledger.instance(returned_then_abandoned).unwrap().state(),
             CapabilityInstanceState::Available
         );
-        assert_eq!(ledger.next_return_sequence, return_sequence_after_grandchild);
+        assert_eq!(
+            ledger.next_return_sequence,
+            return_sequence_after_grandchild
+        );
         assert_eq!(ledger.validate_structure(), Ok(()));
     }
 }
