@@ -25,7 +25,7 @@ Historical baseline: the general implementation matrix below was last reconciled
 | Provider-neutral Cognitive IR | Implemented contract | Capabilities, execution mechanisms, resource budgets, network/cost/audit constraints; no inference engine |
 | Invocation lifecycle coordinator | Implemented foundation | Registry-qualified IDs, parent-child lifecycle, terminal-state constraints |
 | Runtime capability ledger | Implemented foundation | Separate from verifier ledger; unique instances, ownership, affine transfer/consume, staged termination/abandonment, and host-manager-gated provisioning |
-| Runtime audit boundary | Implemented foundation (R-A1–R-A26 VERIFIED LOCALLY) | Observational event vocabulary, typed cross-domain references, coordinator-bound program provenance, lifecycle and capability observations; generated audit/reference-model comparison and deterministic batch/nested termination ordering coverage; no authority, effect proof, persistence, or host authentication |
+| Runtime audit boundary | Implemented foundation (R-A1–R-A27 VERIFIED LOCALLY) | Observational event vocabulary, typed cross-domain references, coordinator-bound program provenance, lifecycle and capability observations; generated audit/reference-model comparison and deterministic batch/nested termination ordering coverage; no authority, effect proof, persistence, or host authentication |
 | Foundation-model/provider adapters | Not implemented here | Syntra Kernel / SMAL responsibility |
 | Local inference engines | Not implemented here | Kernel/provider integration responsibility |
 | Persistent semantic/episodic memory | Not implemented here | Kernel responsibility |
@@ -825,3 +825,52 @@ The maintainer verified the production checkpoint locally:
 The feature branch was synchronized with origin at the production checkpoint. The only tracked working-tree change reported afterward was a rustfmt-only adjustment to the regression test; the intentionally preserved untracked local `Cargo.lock` remained untouched. This is maintainer-reported local verification, not CI success or independent security review.
 
 R-A26 is a bounded coordinator audit-consistency invariant. It does not establish authorization, provenance authenticity, host authentication, cryptographic integrity, durable persistence, proof of external effects, or production readiness.
+
+
+## R-A27 — Invocation registry structural preflight at runtime boundaries
+
+**Status: VERIFIED LOCALLY** — production checkpoint `30ce76ddfa6740dd7ec5e7baf5400529d5272d3c` (2026-12-02).
+
+### Finding
+
+The invocation registry's `validate_structure()` checks the complete retained parent graph, but `is_ancestor_or_self()` can return as soon as it reaches the requested ancestor without validating that ancestor's own parent chain. Two runtime boundaries relied on ancestry or retained-state checks without first validating the complete registry structure:
+
+- state-backed coordinator audit validation could accept a transfer event when the source invocation's retained parent link was malformed;
+- `transfer_batch()` could commit a transfer against the same malformed registry.
+
+This was a retained-state consistency gap exercised through private test-only corruption seams. It is not evidence that public APIs permit arbitrary mutation of invocation ancestry.
+
+### Regression coverage
+
+Two tests reproduced the gap before the fix:
+
+- `state_backed_audit_validation_rejects_transfer_when_source_ancestry_is_malformed` corrupts a root invocation's parent reference to a missing invocation and verifies audit validation rejects the event without changing audit history, registry version, or capability-ledger version.
+- `transfer_batch_rejects_malformed_registry_ancestry_without_mutation` applies the same malformed registry condition to transfer creation and verifies `RegistryInvariantViolation`, unchanged history and versions, and an unchanged available capability.
+
+The regression-only checkpoint was `0797d0effe3eaebf6140c410b8d9b78a29b62fe0`. Both tests initially failed because the operations incorrectly succeeded.
+
+### Correction
+
+Both boundaries now preflight the complete invocation registry with `RuntimeInvocationRegistry::validate_structure()`:
+
+- `validate_audit_event_state()` maps structural failure to the explicit `RuntimeAuditError::InvalidInvocationRegistryStructure`;
+- `transfer_batch()` maps structural failure to `CapabilityRuntimeError::RegistryInvariantViolation`.
+
+The audit error variant is documented in `src/engine/audit.rs`. The correction is narrowly scoped to `src/engine/runtime.rs` and `src/engine/audit.rs`; it does not change normal invocation or capability lifecycle semantics.
+
+### Local verification
+
+The maintainer synchronized the feature branch and reported:
+
+- focused R-A27a regression — **1 passed, 0 failed**;
+- focused R-A27b regression — **1 passed, 0 failed**;
+- `cargo test engine::runtime::tests --lib` — **69 passed, 0 failed**;
+- `cargo fmt --all -- --check` — **PASS**;
+- `cargo check --all-targets` — **PASS**;
+- `cargo clippy --all-targets --all-features -- -D warnings` — **PASS**;
+- `cargo test --all-targets` — **282 passed, 0 failed** (161 library, 121 integration, 0 binary);
+- `git diff --check` — **PASS**.
+
+The maintainer reported the branch synchronized with origin at the production checkpoint. A pre-existing local rustfmt-only modification to `src/engine/runtime.rs` and the intentionally preserved untracked `Cargo.lock` were retained.
+
+R-A27 is a bounded registry-structure preflight at the audit-validation and transfer-batch boundaries. It does not establish host authentication, authorization beyond the existing runtime contracts, provenance authenticity, cryptographic integrity, durable persistence, external-effect proof, CI success, independent security review, or production readiness.
