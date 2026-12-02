@@ -160,6 +160,11 @@ pub enum RuntimeAuditError {
         actual: CapabilityTransferState,
     },
     CapabilityNotConsumed(CapabilityInstanceId),
+    /// A consumed-in-transit event must retain the transfer that consumption terminated.
+    MissingConsumedTransferReference {
+        invocation: InvocationId,
+        capability: CapabilityInstanceId,
+    },
     CapabilityOwnerMismatch {
         invocation: InvocationId,
         capability: CapabilityInstanceId,
