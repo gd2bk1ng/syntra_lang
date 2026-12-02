@@ -272,7 +272,7 @@ mod tests {
         .expect("source should verify");
         let semantic = crate::SemanticProgram::from_verified(&verified);
         let program = crate::CognitiveIrProgram::from_semantic(semantic);
-        let (coordinator, _) =
+        let (mut coordinator, _) =
             RuntimeCoordinator::new_with_host_provision_manager().unwrap();
 
         let binding = RuntimeProgramBinding::new(
@@ -303,7 +303,7 @@ mod tests {
 
     #[test]
     fn audit_event_accepts_matching_runtime_and_provenance_domains() {
-        let (coordinator, _) =
+        let (mut coordinator, _) =
             RuntimeCoordinator::new_with_host_provision_manager().unwrap();
         let invocation = coordinator.prepare_root().unwrap();
         let provenance = ProvenanceId::new(ProvenanceContextId::new(7), 1);
@@ -348,7 +348,7 @@ mod tests {
 
     #[test]
     fn audit_event_rejects_foreign_provenance_context() {
-        let (coordinator, _) =
+        let (mut coordinator, _) =
             RuntimeCoordinator::new_with_host_provision_manager().unwrap();
         let invocation = coordinator.prepare_root().unwrap();
         let provenance = ProvenanceId::new(ProvenanceContextId::new(2), 1);
