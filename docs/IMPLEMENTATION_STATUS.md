@@ -529,3 +529,14 @@ The maintainer reported:
 - Branch synchronized with origin; only the untracked local `Cargo.lock` remained and was preserved.
 
 The full test, check, and Clippy gates were run against the R-A14 implementation before the final formatting-only commits; formatting and diff checks passed after those commits were pulled. This is local verification, not CI success or independent security review. It does not establish cryptographic integrity, host authentication, persistence, external-effect proof, or production readiness.
+
+
+## R-A15 — Consumed-in-transit audit reference completeness
+
+**Status: IMPLEMENTED — local verification pending.** Source commits: `af27633` (diagnostic) and `d651a28` (state-backed validation and regression test).
+
+A `CapabilityConsumed` event may omit a transfer reference for direct consumption, but consumption while a capability is in transit must retain the transfer that was terminated. The validator now detects retained transfer history for the same capability whose destination is the event invocation and whose state is `Consumed`; if the event omits that transfer reference, it returns `MissingConsumedTransferReference { invocation, capability }`. Existing validation still checks a supplied transfer's capability, destination invocation, owner bindings, and terminal state.
+
+The regression test performs an actual in-transit consumption, confirms the emitted event validates, then submits an otherwise equivalent event with no transfer reference. It asserts the new error and confirms the audit log, registry version, and capability-ledger version remain unchanged. Direct-consumption events without transfer history remain permitted.
+
+Local verification is pending. No formatting, focused test, full test, check, Clippy, CI, or independent security-review success is claimed for R-A15.
