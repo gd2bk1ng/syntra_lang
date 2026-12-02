@@ -9,7 +9,10 @@ pub mod capability_runtime;
 pub mod identity;
 pub mod runtime;
 
-pub use audit::{RuntimeAuditBinding, RuntimeAuditError, RuntimeAuditEvent, RuntimeAuditEventKind};
+pub use audit::{
+    RuntimeAuditBinding, RuntimeAuditError, RuntimeAuditEvent, RuntimeAuditEventKind,
+    RuntimeProgramBinding,
+};
 pub use identity::LedgerId;
 
 pub use capability_runtime::{
