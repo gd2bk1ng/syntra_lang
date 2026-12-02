@@ -171,6 +171,13 @@ pub enum RuntimeAuditError {
         expected: CapabilityTransferState,
         actual: CapabilityTransferState,
     },
+    /// A returned child transfer must precede its returned parent in retained chronology.
+    ChildReturnedAfterParent {
+        child: TransferId,
+        child_returned_at: u64,
+        parent: TransferId,
+        parent_returned_at: u64,
+    },
     CapabilityNotConsumed(CapabilityInstanceId),
     /// A consumed-in-transit event must retain the transfer that consumption terminated.
     MissingConsumedTransferReference {
