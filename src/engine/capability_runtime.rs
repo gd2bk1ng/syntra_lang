@@ -217,7 +217,6 @@ pub(crate) struct CapabilityTerminationPlan {
 }
 
 impl CapabilityTerminationPlan {
-    #[cfg(test)]
     pub(crate) fn transfers(&self) -> &[TransferId] {
         &self.transfers
     }
@@ -231,6 +230,12 @@ pub(crate) struct CapabilityAbandonmentPlan {
     invocation: InvocationId,
     transfers: Vec<TransferId>,
     snapshots: Vec<CapabilityTransferRecord>,
+}
+
+impl CapabilityAbandonmentPlan {
+    pub(crate) fn transfers(&self) -> &[TransferId] {
+        &self.transfers
+    }
 }
 
 #[derive(Debug, Clone)]
