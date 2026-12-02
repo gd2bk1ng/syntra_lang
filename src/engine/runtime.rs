@@ -883,7 +883,9 @@ mod tests {
 
     #[test]
     fn generated_lifecycle_sequences_match_independent_reference_model() {
-        const SEEDS: [u64; 8] = [1, 7, 42, 0x5EED, 0xC0FFEE, 0xDEADBEEF, 0x12345678, 0xA5A5A5A5];
+        const SEEDS: [u64; 8] = [
+            1, 7, 42, 0x5EED, 0xC0FFEE, 0xDEADBEEF, 0x12345678, 0xA5A5A5A5,
+        ];
         const STEPS_PER_SEED: usize = 256;
 
         for seed in SEEDS {
