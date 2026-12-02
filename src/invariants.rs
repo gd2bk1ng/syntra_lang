@@ -12,6 +12,7 @@ pub enum AstInvariantKind {
     SiblingOrderViolation,
     EmptyNodeSpan,
     SourceProvenanceViolation,
+    DuplicateProvenanceLookupKey,
     ProvenanceContextExhausted,
 }
 
@@ -71,6 +72,17 @@ pub fn validate_program_invariants<'src>(
                 });
             };
             let provenance = crate::provenance::AstProvenanceIndex::from_program(&program, context);
+            if let Some((kind, span)) = provenance.duplicate_lookup_key() {
+                return Err(AstInvariantReport {
+                    errors: vec![AstInvariantError {
+                        kind: AstInvariantKind::DuplicateProvenanceLookupKey,
+                        span,
+                        message: Cow::Owned(format!(
+                            "duplicate AST provenance lookup key for {kind:?} at {span:?}"
+                        )),
+                    }],
+                });
+            }
             Ok(ValidatedProgram::new(program, source, provenance))
         }
         Err(report) => Err(report),
