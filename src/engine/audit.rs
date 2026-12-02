@@ -331,9 +331,12 @@ mod tests {
         let capability = coordinator
             .grant_capability(&manager, invocation, CapabilityId::ReadFile)
             .unwrap();
-        assert!(coordinator.audit_events().iter().all(|event| {
-            event.provenance() == Some(program.provenance.node().id())
-        }));
+        assert!(
+            coordinator
+                .audit_events()
+                .iter()
+                .all(|event| { event.provenance() == Some(program.provenance.node().id()) })
+        );
         assert_eq!(
             coordinator.audit_events().last().unwrap().capability(),
             Some(capability)
@@ -351,10 +354,12 @@ mod tests {
             .grant_capability(&manager, invocation, CapabilityId::ReadFile)
             .unwrap();
 
-        assert!(coordinator
-            .audit_events()
-            .iter()
-            .all(|event| event.provenance().is_none()));
+        assert!(
+            coordinator
+                .audit_events()
+                .iter()
+                .all(|event| event.provenance().is_none())
+        );
     }
 
     #[test]
@@ -674,18 +679,12 @@ mod tests {
             coordinator.return_invocation(root),
             Err(crate::engine::RuntimeError::NonTerminalDescendant(_))
         ));
-        assert_eq!(
-            coordinator.audit_events().len(),
-            before_failed_termination
-        );
+        assert_eq!(coordinator.audit_events().len(), before_failed_termination);
 
         assert!(matches!(
             coordinator.abandon_invocation(root),
             Err(crate::engine::RuntimeError::NonTerminalDescendant(_))
         ));
-        assert_eq!(
-            coordinator.audit_events().len(),
-            before_failed_termination
-        );
+        assert_eq!(coordinator.audit_events().len(), before_failed_termination);
     }
 }
