@@ -475,7 +475,29 @@ impl RuntimeCoordinator {
             .ok_or(RuntimeAuditError::UnknownCapability(capability_id))?;
 
         match event.kind() {
-            RuntimeAuditEventKind::CapabilityGranted => Ok(()),
+            RuntimeAuditEventKind::CapabilityGranted => {
+                // The earliest transfer for this capability preserves its
+                // original grant owner even after later transfers or returns.
+                let first_transfer = self
+                    .capability_ledger
+                    .transfers()
+                    .filter(|transfer| transfer.capability() == capability_id)
+                    .min_by_key(|transfer| transfer.id());
+                let grant_owner = first_transfer
+                    .map(|transfer| transfer.source_owner())
+                    .unwrap_or_else(|| capability.owner());
+                let grant_invocation_matches = first_transfer
+                    .is_none_or(|transfer| transfer.source_invocation() == event.invocation());
+
+                if invocation.owner() != grant_owner || !grant_invocation_matches {
+                    Err(RuntimeAuditError::CapabilityGrantOwnerMismatch {
+                        invocation: event.invocation(),
+                        capability: capability_id,
+                    })
+                } else {
+                    Ok(())
+                }
+            }
             RuntimeAuditEventKind::CapabilityConsumed => {
                 if capability.state() != CapabilityInstanceState::Consumed {
                     return Err(RuntimeAuditError::CapabilityNotConsumed(capability_id));
@@ -1256,6 +1278,60 @@ mod tests {
             before_ledger_version
         );
     }
+    #[test]
+    fn state_validation_binds_capability_grant_to_original_owner() {
+        let (mut coordinator, manager) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let root = executing_root(&mut coordinator);
+        let capability = coordinator
+            .grant_capability(&manager, root, CapabilityId::ReadFile)
+            .unwrap();
+        let grant_event = coordinator
+            .audit_events()
+            .iter()
+            .copied()
+            .find(|event| event.kind() == RuntimeAuditEventKind::CapabilityGranted)
+            .unwrap();
+
+        let child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(child).unwrap();
+        coordinator.begin_execution(child).unwrap();
+        coordinator
+            .transfer_batch(
+                root,
+                &[CapabilityTransferRequest::new(capability, child)],
+            )
+            .unwrap();
+
+        // Historical grant attribution remains valid after ownership moves.
+        assert_eq!(coordinator.validate_audit_event_state(grant_event), Ok(()));
+
+        let fabricated = RuntimeAuditEvent::new(
+            child,
+            RuntimeAuditEventKind::CapabilityGranted,
+            None,
+            Some(capability),
+            None,
+        );
+        let before_events = coordinator.audit_events().to_vec();
+        let before_registry_version = coordinator.registry.version;
+        let before_ledger_version = coordinator.capability_ledger.version();
+
+        assert_eq!(
+            coordinator.validate_audit_event_state(fabricated),
+            Err(RuntimeAuditError::CapabilityGrantOwnerMismatch {
+                invocation: child,
+                capability,
+            })
+        );
+        assert_eq!(coordinator.audit_events(), before_events.as_slice());
+        assert_eq!(coordinator.registry.version, before_registry_version);
+        assert_eq!(
+            coordinator.capability_ledger.version(),
+            before_ledger_version
+        );
+    }
+
     #[test]
     fn state_backed_audit_validation_rejects_unknown_same_registry_invocation() {
         let coordinator = RuntimeCoordinator::new().unwrap();
