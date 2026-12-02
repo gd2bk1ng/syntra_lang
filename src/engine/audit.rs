@@ -73,9 +73,9 @@ impl RuntimeProgramBinding {
 
     /// Validate an observational event against this program/runtime binding.
     ///
-    /// This establishes only identity-domain compatibility. It does not prove
-    /// that the referenced provenance artifact is semantically related to the
-    /// event, nor does it prove that any external effect occurred.
+    /// This establishes structural and identity-domain compatibility only. It
+    /// does not prove that the referenced provenance artifact is semantically
+    /// related to the event, nor that any external effect occurred.
     pub fn validate_event(self, event: RuntimeAuditEvent) -> Result<(), RuntimeAuditError> {
         event.validate_against(self.audit)
     }
@@ -107,7 +107,7 @@ impl RuntimeAuditBinding {
     }
 }
 
-/// Errors produced when an audit event crosses an established identity boundary.
+/// Errors produced by audit event structure, identity, or coordinator-binding validation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RuntimeAuditError {
     ForeignInvocation {
@@ -350,17 +350,21 @@ mod tests {
 
         let (mut fresh, _) = RuntimeCoordinator::new_with_host_provision_manager().unwrap();
         fresh.bind_cognitive_ir(&program).unwrap();
+        let before_rebind = fresh.audit_events().to_vec();
         assert_eq!(
             fresh.bind_cognitive_ir(&program),
             Err(RuntimeAuditError::ProgramBindingAlreadyConfigured)
         );
+        assert_eq!(fresh.audit_events(), before_rebind.as_slice());
 
         let (mut started, _) = RuntimeCoordinator::new_with_host_provision_manager().unwrap();
         started.prepare_root().unwrap();
+        let before_late_bind = started.audit_events().to_vec();
         assert_eq!(
             started.bind_cognitive_ir(&program),
             Err(RuntimeAuditError::ProgramBindingAfterRuntimeStart)
         );
+        assert_eq!(started.audit_events(), before_late_bind.as_slice());
     }
 
     #[test]
