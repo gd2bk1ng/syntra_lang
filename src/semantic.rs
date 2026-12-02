@@ -10,12 +10,14 @@
 //! yet represented by the parser.
 
 use crate::ast::{Expression, GoalMember, GovernanceMember, IntentValue, UncertaintyMember};
+use crate::provenance::{AstArtifactKind, AstProvenanceRecord};
 use crate::tokens::Span;
 use crate::verify::VerifiedProgram;
 
 /// A verified, normalized semantic view of a SyntraLang program.
 #[derive(Debug, PartialEq)]
 pub struct SemanticProgram<'src> {
+    pub provenance: AstProvenanceRecord,
     pub callables: Vec<SemanticCallable<'src>>,
     pub intents: Vec<SemanticIntent<'src>>,
 }
@@ -26,6 +28,12 @@ impl<'src> SemanticProgram<'src> {
     /// This conversion is intentionally infallible: semantic verification has
     /// already established the admissibility of the source structure.
     pub fn from_verified(program: &VerifiedProgram<'src>) -> Self {
+        let provenance = ast_provenance(
+            program.validated_program().provenance(),
+            AstArtifactKind::Program,
+            program.program().span,
+        );
+
         let mut callables = Vec::new();
         let mut intents = Vec::new();
 
@@ -33,23 +41,45 @@ impl<'src> SemanticProgram<'src> {
             match declaration {
                 crate::ast::Declaration::Function(function) => {
                     callables.push(SemanticCallable {
+                        provenance: ast_provenance(
+                            program.validated_program().provenance(),
+                            AstArtifactKind::Function,
+                            function.span,
+                        ),
                         name: function.name,
                         kind: CallableKind::Function,
                         parameters: function
                             .params
                             .iter()
                             .map(|parameter| SemanticParameter {
+                                provenance: ast_provenance(
+                                    program.validated_program().provenance(),
+                                    AstArtifactKind::Parameter,
+                                    parameter.span,
+                                ),
                                 name: parameter.name,
                                 type_name: parameter.ty.name,
                                 span: parameter.span,
                             })
                             .collect(),
                         return_type: function.return_type.as_ref().map(|ty| ty.name),
+                        return_type_provenance: function.return_type.as_ref().map(|ty| {
+                            ast_provenance(
+                                program.validated_program().provenance(),
+                                AstArtifactKind::TypeRef,
+                                ty.span,
+                            )
+                        }),
                         span: function.span,
                     });
                 }
                 crate::ast::Declaration::Rule(rule) => {
                     callables.push(SemanticCallable {
+                        provenance: ast_provenance(
+                            program.validated_program().provenance(),
+                            AstArtifactKind::Rule,
+                            rule.span,
+                        ),
                         name: rule.name,
                         kind: CallableKind::Rule,
                         parameters: rule
@@ -62,16 +92,31 @@ impl<'src> SemanticProgram<'src> {
                             })
                             .collect(),
                         return_type: rule.return_type.as_ref().map(|ty| ty.name),
+                        return_type_provenance: rule.return_type.as_ref().map(|ty| {
+                            ast_provenance(
+                                program.validated_program().provenance(),
+                                AstArtifactKind::TypeRef,
+                                ty.span,
+                            )
+                        }),
                         span: rule.span,
                     });
                 }
                 crate::ast::Declaration::Intent(intent) => {
-                    intents.push(SemanticIntent::from_ast(intent, program.source()));
+                    intents.push(SemanticIntent::from_ast(
+                        intent,
+                        program.source(),
+                        program.validated_program().provenance(),
+                    ));
                 }
             }
         }
 
-        Self { callables, intents }
+        Self {
+            provenance,
+            callables,
+            intents,
+        }
     }
 }
 
@@ -83,15 +128,18 @@ pub enum CallableKind {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SemanticCallable<'src> {
+    pub provenance: AstProvenanceRecord,
     pub name: &'src str,
     pub kind: CallableKind,
     pub parameters: Vec<SemanticParameter<'src>>,
     pub return_type: Option<&'src str>,
+    pub return_type_provenance: Option<AstProvenanceRecord>,
     pub span: Span,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SemanticParameter<'src> {
+    pub provenance: AstProvenanceRecord,
     pub name: &'src str,
     pub type_name: &'src str,
     pub span: Span,
@@ -100,6 +148,7 @@ pub struct SemanticParameter<'src> {
 /// Semantic representation of an intent.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SemanticIntent<'src> {
+    pub provenance: AstProvenanceRecord,
     pub name: &'src str,
     pub goals: Vec<SemanticGoal<'src>>,
     pub effects: Vec<SemanticEffect<'src>>,
@@ -109,7 +158,11 @@ pub struct SemanticIntent<'src> {
 }
 
 impl<'src> SemanticIntent<'src> {
-    fn from_ast(intent: &crate::ast::Intent<'src>, source: &'src str) -> Self {
+    fn from_ast(
+        intent: &crate::ast::Intent<'src>,
+        source: &'src str,
+        provenance: &crate::provenance::AstProvenanceIndex,
+    ) -> Self {
         let mut goals = Vec::new();
         let mut effects = Vec::new();
         let mut uncertainty = SemanticUncertainty::default();
@@ -117,24 +170,32 @@ impl<'src> SemanticIntent<'src> {
 
         for member in &intent.members {
             match &member.value {
-                IntentValue::Goal(goal) => goals.push(SemanticGoal::from_ast(goal, source)),
+                IntentValue::Goal(goal) => {
+                    goals.push(SemanticGoal::from_ast(goal, source, provenance))
+                }
                 IntentValue::Effects(value) => {
                     effects.extend(value.items.iter().map(|item| SemanticEffect {
+                        provenance: ast_provenance(
+                            provenance,
+                            AstArtifactKind::EffectItem,
+                            item.span,
+                        ),
                         name: item.name,
                         span: item.span,
                     }));
                 }
                 IntentValue::Uncertainty(value) => {
-                    uncertainty = SemanticUncertainty::from_ast(value, source);
+                    uncertainty = SemanticUncertainty::from_ast(value, source, provenance);
                 }
                 IntentValue::Governance(value) => {
-                    governance = SemanticGovernance::from_ast(value, source);
+                    governance = SemanticGovernance::from_ast(value, source, provenance);
                 }
                 IntentValue::String(_) | IntentValue::Block(_) => {}
             }
         }
 
         Self {
+            provenance: ast_provenance(provenance, AstArtifactKind::Intent, intent.span),
             name: intent.name,
             goals,
             effects,
@@ -147,8 +208,10 @@ impl<'src> SemanticIntent<'src> {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct SemanticGoal<'src> {
+    pub provenance: AstProvenanceRecord,
     pub name: &'src str,
     pub description: Option<&'src str>,
+    pub description_provenance: Option<AstProvenanceRecord>,
     pub priority: Option<SemanticExpression<'src>>,
     pub condition: Option<SemanticExpression<'src>>,
     pub target: Option<SemanticExpression<'src>>,
@@ -156,10 +219,16 @@ pub struct SemanticGoal<'src> {
 }
 
 impl<'src> SemanticGoal<'src> {
-    fn from_ast(goal: &crate::ast::Goal<'src>, source: &'src str) -> Self {
+    fn from_ast(
+        goal: &crate::ast::Goal<'src>,
+        source: &'src str,
+        provenance: &crate::provenance::AstProvenanceIndex,
+    ) -> Self {
         let mut semantic = Self {
+            provenance: ast_provenance(provenance, AstArtifactKind::Goal, goal.span),
             name: goal.name,
             description: None,
+            description_provenance: None,
             priority: None,
             condition: None,
             target: None,
@@ -168,9 +237,16 @@ impl<'src> SemanticGoal<'src> {
 
         for member in &goal.members {
             match member {
-                GoalMember::Description { value, .. } => semantic.description = Some(value),
+                GoalMember::Description { value, span } => {
+                    semantic.description = Some(value);
+                    semantic.description_provenance = Some(ast_provenance(
+                        provenance,
+                        AstArtifactKind::GoalMember,
+                        *span,
+                    ));
+                }
                 GoalMember::Priority { value, .. } => {
-                    semantic.priority = Some(SemanticExpression::from_ast(value, source))
+                    semantic.priority = Some(SemanticExpression::from_ast(value, source, provenance))
                 }
                 GoalMember::Condition { value, .. } => {
                     semantic.condition = Some(SemanticExpression::from_ast(value, source))
@@ -187,12 +263,14 @@ impl<'src> SemanticGoal<'src> {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SemanticEffect<'src> {
+    pub provenance: AstProvenanceRecord,
     pub name: &'src str,
     pub span: Span,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct SemanticUncertainty<'src> {
+    pub provenance: AstProvenanceRecord,
     pub confidence: Option<SemanticExpression<'src>>,
     pub assumptions: Vec<SemanticText<'src>>,
     pub evidence: Vec<SemanticExpression<'src>>,
@@ -200,8 +278,15 @@ pub struct SemanticUncertainty<'src> {
 }
 
 impl<'src> SemanticUncertainty<'src> {
-    fn from_ast(value: &crate::ast::Uncertainty<'src>, source: &'src str) -> Self {
-        let mut result = Self::default();
+    fn from_ast(
+        value: &crate::ast::Uncertainty<'src>,
+        source: &'src str,
+        provenance: &crate::provenance::AstProvenanceIndex,
+    ) -> Self {
+        let mut result = Self {
+            provenance: ast_provenance(provenance, AstArtifactKind::Uncertainty, value.span),
+            ..Default::default()
+        };
 
         for member in &value.members {
             match member {
@@ -209,13 +294,29 @@ impl<'src> SemanticUncertainty<'src> {
                     result.confidence = Some(SemanticExpression::from_ast(value, source))
                 }
                 UncertaintyMember::Assumption { value, span } => {
-                    result.assumptions.push(SemanticText { value, span: *span });
+                    result.assumptions.push(SemanticText {
+                        provenance: ast_provenance(
+                            provenance,
+                            AstArtifactKind::UncertaintyMember,
+                            *span,
+                        ),
+                        value,
+                        span: *span,
+                    });
                 }
                 UncertaintyMember::Evidence { value, .. } => result
                     .evidence
                     .push(SemanticExpression::from_ast(value, source)),
                 UncertaintyMember::Source { value, span } => {
-                    result.sources.push(SemanticText { value, span: *span });
+                    result.sources.push(SemanticText {
+                        provenance: ast_provenance(
+                            provenance,
+                            AstArtifactKind::UncertaintyMember,
+                            *span,
+                        ),
+                        value,
+                        span: *span,
+                    });
                 }
             }
         }
@@ -226,6 +327,7 @@ impl<'src> SemanticUncertainty<'src> {
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct SemanticGovernance<'src> {
+    pub provenance: AstProvenanceRecord,
     pub requires: Vec<SemanticText<'src>>,
     pub approvals: Vec<SemanticText<'src>>,
     pub policies: Vec<SemanticText<'src>>,
@@ -233,19 +335,47 @@ pub struct SemanticGovernance<'src> {
 }
 
 impl<'src> SemanticGovernance<'src> {
-    fn from_ast(value: &crate::ast::Governance<'src>, source: &'src str) -> Self {
+    fn from_ast(
+        value: &crate::ast::Governance<'src>,
+        source: &'src str,
+        provenance: &crate::provenance::AstProvenanceIndex,
+    ) -> Self {
         let mut result = Self::default();
 
         for member in &value.members {
             match member {
                 GovernanceMember::Requires { value, span } => {
-                    result.requires.push(SemanticText { value, span: *span });
+                    result.requires.push(SemanticText {
+                        provenance: ast_provenance(
+                            provenance,
+                            AstArtifactKind::GovernanceMember,
+                            *span,
+                        ),
+                        value,
+                        span: *span,
+                    });
                 }
                 GovernanceMember::Approval { value, span } => {
-                    result.approvals.push(SemanticText { value, span: *span });
+                    result.approvals.push(SemanticText {
+                        provenance: ast_provenance(
+                            provenance,
+                            AstArtifactKind::GovernanceMember,
+                            *span,
+                        ),
+                        value,
+                        span: *span,
+                    });
                 }
                 GovernanceMember::Policy { value, span } => {
-                    result.policies.push(SemanticText { value, span: *span });
+                    result.policies.push(SemanticText {
+                        provenance: ast_provenance(
+                            provenance,
+                            AstArtifactKind::GovernanceMember,
+                            *span,
+                        ),
+                        value,
+                        span: *span,
+                    });
                 }
                 GovernanceMember::Constraint { value, .. } => {
                     result
@@ -261,15 +391,21 @@ impl<'src> SemanticGovernance<'src> {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SemanticExpression<'src> {
+    pub provenance: AstProvenanceRecord,
     pub source: &'src str,
     pub span: Span,
 }
 
 impl<'src> SemanticExpression<'src> {
-    fn from_ast(expression: &Expression<'src>, source: &'src str) -> Self {
+    fn from_ast(
+        expression: &Expression<'src>,
+        source: &'src str,
+        provenance: &crate::provenance::AstProvenanceIndex,
+    ) -> Self {
         let span = expression_span(expression);
         let expression_source = source.get(span.start..span.end).unwrap_or("");
         Self {
+            provenance: ast_provenance(provenance, AstArtifactKind::Expression, span),
             source: expression_source,
             span,
         }
@@ -278,8 +414,19 @@ impl<'src> SemanticExpression<'src> {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SemanticText<'src> {
+    pub provenance: AstProvenanceRecord,
     pub value: &'src str,
     pub span: Span,
+}
+
+fn ast_provenance(
+    index: &crate::provenance::AstProvenanceIndex,
+    kind: AstArtifactKind,
+    span: Span,
+) -> AstProvenanceRecord {
+    index
+        .find(kind, span)
+        .unwrap_or_else(|| panic!("validated AST provenance missing {kind:?} record at {span:?}"))
 }
 
 fn expression_span(expression: &Expression<'_>) -> Span {
