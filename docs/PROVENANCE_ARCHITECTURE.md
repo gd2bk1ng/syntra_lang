@@ -1,6 +1,6 @@
 # Provenance Architecture
 
-**Status:** P0, P1.1, P1.2, P2, P3, and P4.1–P4.5 locally verified. Runtime audit boundary R-A1–R-A16 locally verified. The latest R-A16 checkpoint is `c20130d`; checkpoint chronology is recorded in `docs/IMPLEMENTATION_STATUS.md`.  
+**Status:** P0, P1.1, P1.2, P2, P3, and P4.1–P4.5 locally verified. Runtime audit boundary R-A1–R-A18 locally verified. The latest R-A18 checkpoint is `ffc898d`; checkpoint chronology is recorded in `docs/IMPLEMENTATION_STATUS.md`.  
 **Scope:** Source provenance, lineage, transformation boundaries, trust classification, and preservation through the compiler pipeline
 
 ## 1. Purpose
@@ -634,3 +634,14 @@ The regression coverage uses a real transfer that is returned before constructin
 **Local verification:** **VERIFIED LOCALLY** on `6ed228f8b7e9b1e557e8a88cdf6a8fbe646721df` (2026-12-02). The maintainer reported 58 runtime tests passed, 149 library + 123 integration tests for the full suite (275 passed, 0 failed), `cargo check --all-targets` PASS, Clippy with warnings denied PASS, `cargo fmt --all -- --check` PASS after a rustfmt-only correction, and `git diff --check` PASS. The branch was synchronized with origin and only the intentionally preserved local `Cargo.lock` remained untracked.
 
 R-A17 does not establish provenance authenticity, host authentication, cryptographic integrity, durable persistence, external-effect proof, or production readiness.
+
+
+## R-A18 — Parent transfer lifecycle-state binding
+
+R-A18 strengthens the state-backed audit boundary for `CapabilityTransferStarted`. The validator already required the referenced child transfer to be `Active`; R-A18 additionally requires an existing `parent_transfer`, when present, to be `CapabilityTransferState::Active`. A missing retained parent is rejected as `UnknownTransfer`, and a retained parent in `Returned`, `Abandoned`, or `Consumed` state is rejected with `TransferStateMismatch`.
+
+The regression test deliberately constructs a nested transfer chain and corrupts the retained parent transfer to a terminal state through a private `#[cfg(test)] pub(super)` ledger seam. It then validates a fabricated child `CapabilityTransferStarted` event and asserts rejection without mutation of audit history, registry version, or capability-ledger version. The seam exists only to exercise an impossible-but-auditable retained-state corruption and is absent from non-test builds.
+
+**Local verification:** **VERIFIED LOCALLY** on `ffc898d7b6e3c5430d3975f733560808d6b7c1fc` (2026-12-02). The maintainer reported 59 runtime tests passed; the full suite passed **275 tests, 0 failed** (150 library, 125 integration, 0 binary); `cargo fmt --all -- --check`, `cargo check --all-targets`, `cargo clippy --all-targets --all-features -- -D warnings`, and `git diff --check` all passed. The full test/check gates ran before the final behavior-preserving Clippy correction; the final formatting, diff, and Clippy gates passed afterward. Only the intentionally preserved untracked local `Cargo.lock` remained.
+
+R-A18 is an audit-consistency invariant, not an authorization rule, provenance-authentication mechanism, host-trust guarantee, cryptographic integrity mechanism, persistence guarantee, or proof of external effects.
