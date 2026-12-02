@@ -504,21 +504,21 @@ mod tests {
             Err(RuntimeAuditError::ForeignCapability { .. })
         ));
 
+        let local_capability = second
+            .grant_capability(&second_manager, invocation, CapabilityId::ReadFile)
+            .unwrap();
+
         let foreign_transfer_event = RuntimeAuditEvent::new(
             invocation,
             RuntimeAuditEventKind::CapabilityTransferStarted,
             None,
-            Some(foreign_capability),
+            Some(local_capability),
             Some(foreign_transfer),
         );
         assert!(matches!(
             foreign_transfer_event.validate_against(binding),
             Err(RuntimeAuditError::ForeignTransfer { .. })
         ));
-
-        let local_capability = second
-            .grant_capability(&second_manager, invocation, CapabilityId::ReadFile)
-            .unwrap();
         assert_eq!(
             second.capability_instance(local_capability).unwrap().id(),
             local_capability
