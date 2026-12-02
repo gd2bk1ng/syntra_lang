@@ -105,3 +105,28 @@ The working tree was reported clean except for the maintainer's untracked `Cargo
 ## Change-control boundary
 
 All work remains on `r79-adversarial-ledger-identity`. Do not modify `main`, merge, or publish a release without separate authorization. Preserve the maintainer's untracked local `Cargo.lock`; it is not part of the published branch checkpoint.
+
+
+## R-A17 — Transfer-start lifecycle-state binding
+
+**Status: VERIFIED LOCALLY** — checkpoint `6ed228f8b7e9b1e557e8a88cdf6a8fbe646721df` (2026-12-02).
+
+R-A17 strengthens the state-backed audit validator so `CapabilityTransferStarted` is only compatible with a retained transfer in `CapabilityTransferState::Active`. The transfer-start event continues to bind the transfer to its capability, source invocation, and endpoint owners; it now also binds the event to the transfer's active lifecycle state.
+
+### Adversarial coverage
+
+`state_backed_audit_validation_rejects_non_active_transfer_start` creates a valid root/child transfer, returns the child so the transfer becomes `Returned`, then fabricates a `CapabilityTransferStarted` event referencing that retained transfer. Validation rejects it with `TransferStateMismatch { expected: Active, actual: Returned }` and leaves the audit log, registry version, and capability-ledger version unchanged.
+
+This closes the concrete R-A17 audit gap without changing runtime authority or capability-transfer lifecycle semantics.
+
+### Local verification
+
+- `cargo test engine::runtime::tests --lib` — **58 passed, 0 failed**
+- `cargo fmt --all -- --check` — **PASS** after the rustfmt-only correction
+- `git diff --check` — **PASS**
+- `cargo check --all-targets` — **PASS**
+- `cargo test --all-targets` — **275 passed, 0 failed** (149 library, 123 integration, 0 binary tests)
+- `cargo clippy --all-targets --all-features -- -D warnings` — **PASS**
+- branch synchronized at `6ed228f8b7e9b1e557e8a88cdf6a8fbe646721df`; only local untracked `Cargo.lock` remains
+
+R-A17 is local verification only. It does not establish CI success, independent security review, cryptographic integrity, host authentication, persistence, external-effect proof, or production readiness.
