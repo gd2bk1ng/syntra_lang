@@ -548,10 +548,21 @@ This remains a read-only consistency check. It does not prove exact event emissi
 
 ## R-A13 — Capability grant origin binding
 
-**Status: IN PROGRESS — implementation published; local verification pending.**
+**Status: VERIFIED LOCALLY — feature-branch checkpoint `1cd7f6507ef4098548431f5fa0c860655006d90f` (2026-12-02).**
 
-State-backed validation of `CapabilityGranted` now checks that the event is associated with the capability's original grant owner rather than any executing invocation that happens to reference the same existing capability. When no transfer history exists, the retained capability owner identifies the original owner. Once transfers exist, the earliest transfer ID for that capability retains the original source invocation and owner; this remains authoritative across returned transfers and later independent re-transfers. A mismatch returns `CapabilityGrantOwnerMismatch`.
+State-backed validation of `CapabilityGranted` checks that the event is associated with the capability's original grant owner rather than any executing invocation that happens to reference the same existing capability. When no transfer history exists, the retained capability owner identifies the original owner. Once transfers exist, the earliest transfer record for that capability retains the original source invocation and owner; this remains authoritative across returned transfers and later independent re-transfers. A mismatch returns `CapabilityGrantOwnerMismatch`.
 
 The adversarial test covers both a capability with no transfer history and one transferred from its original owner to a child, returned, and transferred again to a second child. Original grant events remain valid; fabricated grant events attributed to the second child are rejected without changing registry version, ledger version, or retained audit history.
 
-This is read-only consistency validation based on retained in-memory records. It does not add persistent provenance, host authentication, cryptographic integrity, external-effect proof, or capability authority. Local verification is pending; no test, check, Clippy, or formatting success is claimed for R-A13 yet.
+This is read-only consistency validation based on retained in-memory records. It does not add persistent provenance, host authentication, cryptographic integrity, external-effect proof, or capability authority.
+
+### Local verification — 2026-12-02
+
+The maintainer verified the implementation on the feature branch:
+- `cargo fmt --all -- --check` — PASS.
+- `cargo test engine::runtime::tests --lib` — **53 passed, 0 failed**.
+- `cargo test --all-targets` — **265 passed, 0 failed** (143 library tests and 122 integration tests).
+- `git diff --check` — PASS.
+- Working tree synchronized with origin; only the untracked local `Cargo.lock` remained and was preserved.
+
+The full suite includes the audit unit tests (12 passed). The earlier R-A13 implementation run also passed `cargo check --all-targets` and Clippy with warnings denied; the final changes after that run corrected test assertion placement and formatting only. No CI success or independent security review is claimed.
