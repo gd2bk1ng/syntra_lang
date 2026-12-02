@@ -11,7 +11,7 @@ pub mod runtime;
 
 pub use audit::{
     RuntimeAuditBinding, RuntimeAuditError, RuntimeAuditEvent, RuntimeAuditEventKind,
-    RuntimeProgramBinding,
+    RuntimeAuditLog, RuntimeProgramBinding,
 };
 pub use identity::LedgerId;
 
