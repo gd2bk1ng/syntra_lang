@@ -265,7 +265,12 @@ impl AstProvenanceIndex {
         context: ProvenanceContextId,
         uncertainty: &crate::ast::Uncertainty<'_>,
     ) {
-        Self::index_record(records, context, AstArtifactKind::Uncertainty, uncertainty.span);
+        Self::index_record(
+            records,
+            context,
+            AstArtifactKind::Uncertainty,
+            uncertainty.span,
+        );
         for member in &uncertainty.members {
             let span = match member {
                 crate::ast::UncertaintyMember::Confidence { span, .. }
@@ -290,7 +295,12 @@ impl AstProvenanceIndex {
         context: ProvenanceContextId,
         governance: &crate::ast::Governance<'_>,
     ) {
-        Self::index_record(records, context, AstArtifactKind::Governance, governance.span);
+        Self::index_record(
+            records,
+            context,
+            AstArtifactKind::Governance,
+            governance.span,
+        );
         for member in &governance.members {
             let span = match member {
                 crate::ast::GovernanceMember::Requires { span, .. }
@@ -354,7 +364,12 @@ impl AstProvenanceIndex {
         context: ProvenanceContextId,
         annotation: &crate::ast::Annotation<'_>,
     ) {
-        Self::index_record(records, context, AstArtifactKind::Annotation, annotation.span);
+        Self::index_record(
+            records,
+            context,
+            AstArtifactKind::Annotation,
+            annotation.span,
+        );
         for argument in &annotation.arguments {
             Self::index_expression(records, context, argument);
         }
