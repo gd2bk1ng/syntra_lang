@@ -17,7 +17,7 @@ Historical baseline: the general implementation matrix below was last reconciled
 | Recursive-descent parser and borrowed AST | Partial foundation | Functions, rules, intents, goals, effects, uncertainty, governance, blocks, bounded expressions/statements |
 | Parser recovery and diagnostics | Implemented foundation | Fail-fast/recovering modes and source-aware diagnostics; recovery is conservative |
 | AST invariant validation | Implemented foundation | Structural/source-provenance checks before semantic verification |
-| Provenance primitives and compiler preservation | Partial foundation (P0, P1.1, P1.2, P2, and P3 verified locally; P4.1–P4.4 implementation pending final local verification) | Context-scoped identities, source origins, trust classifications, immutable recursive AST index on `ValidatedProgram`, semantic-node lineage, semantic root provenance carried into `CognitiveIrProgram`, and index-bound validation for lineage-edge endpoints; per-node IR propagation is deferred until a distinct IR node graph or transformation boundary exists |
+| Provenance primitives and compiler preservation | Implemented foundation (P0–P4 locally verified) | Context-scoped identities, source origins, trust classifications, immutable recursive AST index on `ValidatedProgram`, semantic-node lineage, semantic root provenance carried into `CognitiveIrProgram`, and index-bound validation for lineage-edge endpoints; per-node IR propagation is deferred until a distinct IR node graph or transformation boundary exists |
 | ValidatedProgram proof-state | Implemented foundation | Created through structural validation; owns immutable P1.1/P1.2 AST provenance sidecar |
 | Semantic verifier and VerifiedProgram | Partial foundation | Bounded callable/type/return-flow, epistemic, effect/capability, and governance checks |
 | Canonical source pipeline | Implemented foundation | validate_source, compile_source, compile_cognitive_ir |
@@ -116,8 +116,7 @@ provenance suite passed **9/9**, the full suite passed **105 library tests and a
 integration tests**, `cargo check --all-targets`, Clippy with warnings denied,
 and `git diff --check` passed. `cargo fmt --all -- --check` identified one
 formatting-only difference; that exact rustfmt adjustment was published in
-`f34b7d4`. Final combined verification remains pending after the subsequent P4.3/P4.4
-test and documentation changes.
+`f34b7d4`. The subsequent P4.3/P4.4 changes were locally verified at the final source checkpoint described below.
 
 ## Provenance P4.3/P4.4 checkpoint
 
@@ -133,9 +132,16 @@ records retain the exact indexed provenance IDs, expected kinds and source spans
 and that expression source slices match their original source ranges. The fixture
 also checks uniqueness of the current artifact-kind/span lookup keys.
 
-**Local verification:** UNVERIFIED. These additions have not yet been run on the
-published checkpoint. Do not treat them as verified until the maintainer completes
-the focused tests and repository gates.
+**Local verification:** **VERIFIED** on effective source checkpoint `18d9dc0`.
+The maintainer reported the focused provenance suite (**10 passed**) and semantic
+suite (**4 passed**), `cargo check --all-targets`, the full suite (**230 passed, 0
+failed**: 107 library tests and 123 integration tests), Clippy with warnings denied,
+and `git diff --check` passing on the immediately preceding source checkpoint
+`70aaf98`. The only subsequent source change through `18d9dc0` was formatting; the
+maintainer then reran `cargo fmt --all -- --check` successfully on `18d9dc0`.
+The working tree retained only the untracked local `Cargo.lock`, which is not part
+of the published branch. This chronology records exactly which gates ran on which
+checkpoint; it does not claim the full suite was rerun after the formatting-only commit.
 
 ## Canonical pipeline
 
@@ -237,9 +243,9 @@ No CI success or independent external review is claimed for this checkpoint.
 Untrusted program execution remains disabled. The verifier ledger remains separate from the production runtime capability ledger. No merge to `main` is implied by this feature-branch checkpoint.
 
 
-## Provenance implementation checkpoint
+## Historical provenance implementation checkpoint — P0 baseline
 
-**Status:** P0 primitives implemented on `r79-adversarial-ledger-identity`; local verification pending.
+**Historical status:** P0 primitives were initially implemented on `r79-adversarial-ledger-identity`; this early checkpoint predates AST, semantic, and Cognitive IR integration and is superseded by the P1–P4 records above.
 
 The initial `src/provenance.rs` module defines context-scoped provenance identities,
 source origins using the existing `Span` type, directed lineage relationships, and
@@ -250,10 +256,8 @@ The public API can construct only `Asserted` and `Unknown` trust states. `Verifi
 and `Derived` classifications are not externally constructible and will require
 trusted compiler verification/transformation integration.
 
-This checkpoint does **not** yet attach provenance to AST nodes, `ValidatedProgram`,
-`VerifiedProgram`, `SemanticProgram`, or `CognitiveIrProgram`. It does not add
-persistent storage, source attestation, evidence verification, runtime audit records,
-or authority enforcement.
-
-Do not treat P0 as verified until the maintainer has run formatting, compile, targeted
-tests, and the appropriate repository gates on the exact pulled commit.
+At this historical P0 stage, provenance was not yet attached to AST nodes,
+`ValidatedProgram`, `VerifiedProgram`, `SemanticProgram`, or `CognitiveIrProgram`.
+Those integrations were delivered in the later P1–P3 stages and hardened in P4.
+The enduring non-goals remain persistent storage, source attestation, evidence
+verification, runtime audit records, and authority enforcement.
