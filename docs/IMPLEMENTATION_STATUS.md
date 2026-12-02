@@ -392,7 +392,7 @@ verification, runtime audit records, and authority enforcement.
 
 ## R-A10 — Coordinator-retained audit event validation
 
-**Status:** **IMPLEMENTED — LOCAL VERIFICATION PENDING** on the published feature branch.
+**Status:** **VERIFIED LOCALLY** on `r79-adversarial-ledger-identity` at implementation checkpoint `fb25983`, with final formatting checkpoint `877011e`.
 
 R-A10 adds `RuntimeCoordinator::validate_audit_event_recorded`. It first runs the R-A9 state-backed validator, then requires exact value equality with an event retained in that coordinator's immutable audit-log view. Structurally valid, state-consistent events fabricated by a caller are rejected with `RuntimeAuditError::UnrecordedAuditEvent` when they are not present in the retained log.
 
@@ -401,6 +401,18 @@ The existing contracts remain separate: `RuntimeAuditEvent::validate_against` ch
 The membership check is read-only. It does not provide cryptographic integrity, tamper-resistant or durable storage, stable event IDs, host authentication, provenance authenticity, or proof that an external effect occurred. It must not be described as a security attestation.
 
 Focused tests cover acceptance of a genuine retained event and rejection of fabricated lifecycle and capability events whose referenced runtime records exist, including assertions that audit history and registry/ledger versions remain unchanged.
+
+
+**Local verification record (2026-12-02):**
+- `cargo fmt --all -- --check` — PASS at final formatting checkpoint `877011e`.
+- `cargo test engine::runtime::tests --lib` — **49 passed, 0 failed**.
+- `cargo test engine::audit::tests --lib` — **12 passed, 0 failed**.
+- `cargo check --all-targets` — PASS.
+- `cargo test --all-targets` — **262 passed, 0 failed** (139 library tests and 123 integration tests).
+- `cargo clippy --all-targets --all-features -- -D warnings` — PASS.
+- `git diff --check` — PASS.
+
+The full test, check, Clippy, and diff gates were run against the R-A10 implementation before the final formatting-only commits; the final `877011e` update changed only rustfmt layout, and `cargo fmt --all -- --check` passed after it was pulled. The working tree was synchronized with the feature branch; the only untracked item was local `Cargo.lock`, which was preserved and not committed. This is local verification, not a claim of CI success or independent security review.
 
 ## R-A9 — State-backed runtime audit reference validation
 
