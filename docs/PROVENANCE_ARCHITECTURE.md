@@ -667,3 +667,13 @@ The regression test covers both returned and abandoned events. It uses separate 
 **Local verification:** **VERIFIED LOCALLY** on source checkpoint `0f52fbea2c77c1deafbc45912e19b1b3cdf284e2` (2026-12-02). The maintainer reported 61 runtime tests passed; the full suite passed **275 tests, 0 failed** (152 library, 123 integration, 0 binary); `cargo fmt --all -- --check`, `git diff --check`, `cargo check --all-targets`, and `cargo clippy --all-targets --all-features -- -D warnings` passed. The local full-suite result is not a claim of CI success or independent security review.
 
 R-A20 is an audit-consistency invariant only. It does not establish provenance authenticity, host authentication, cryptographic integrity, durable persistence, external-effect proof, or production readiness.
+
+## R-A21 — Transfer ancestry identity at the audit boundary
+
+R-A21 adds independent parent/child transfer identity checks to read-only, state-backed coordinator audit validation. When a retained transfer has a parent, the parent must carry the same capability, its destination invocation must be the child's source invocation, and its destination owner must be the child's source owner. The validator also verifies the parent's invocation-owner bindings. Inconsistent ancestry is rejected with `TransferAncestryMismatch { child, parent }`.
+
+The regression test fabricates an unrelated parent reference through a private test-only ledger seam and confirms rejection without changing audit history, registry version, or capability-ledger version. The seam is excluded from non-test builds. This is an additional audit-boundary consistency check; the ledger's existing structural validation remains in place.
+
+**Local verification:** **VERIFIED LOCALLY** on feature-branch source checkpoint `3f6b2e1f9b9b7e9a93bcb4a879a0d0df496933f6` (2026-12-02). The maintainer reported 62 runtime tests passed and the full suite passed **276 tests, 0 failed** (153 library, 123 integration, 0 binary). Formatting and diff checks passed on the final checkpoint. `cargo check --all-targets` and Clippy with warnings denied passed on the behavior-identical source immediately before the final formatting-only commit. The branch was synchronized with origin, with only the intentionally preserved untracked local `Cargo.lock`.
+
+R-A21 does not establish provenance authenticity, authorization, host authentication, cryptographic integrity, durable persistence, external-effect proof, CI success, independent security review, or production readiness.
