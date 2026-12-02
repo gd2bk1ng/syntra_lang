@@ -1,6 +1,6 @@
 use syntra_lang::{
-    AstInvariantKind, Block, Declaration, Function, Lexer, Literal, Program, Span, Statement,
-    ProvenanceId, validate_program_invariants, validate_source,
+    AstInvariantKind, Block, Declaration, Function, Lexer, Literal, Program, ProvenanceId, Span,
+    Statement, validate_program_invariants, validate_source,
 };
 
 fn parse(source: &str) -> Program<'_> {
@@ -13,7 +13,6 @@ fn kinds(report: &syntra_lang::AstInvariantReport<'_>) -> Vec<AstInvariantKind> 
     report.errors.iter().map(|error| error.kind).collect()
 }
 
-
 #[test]
 fn validated_program_owns_context_scoped_ast_provenance() {
     let source = "fn compute() {}";
@@ -25,7 +24,10 @@ fn validated_program_owns_context_scoped_ast_provenance() {
     assert_eq!(index.records().len(), 2);
 
     let program_record = &index.records()[0];
-    assert_eq!(program_record.kind(), syntra_lang::AstArtifactKind::Program);
+    assert_eq!(
+        program_record.kind(),
+        syntra_lang::AstArtifactKind::Program
+    );
     assert_eq!(program_record.node().id(), ProvenanceId::new(index.context(), 0));
     assert_eq!(program_record.node().origin().span(), first.program().span);
     assert_eq!(
@@ -34,8 +36,14 @@ fn validated_program_owns_context_scoped_ast_provenance() {
     );
 
     let declaration_record = &index.records()[1];
-    assert_eq!(declaration_record.kind(), syntra_lang::AstArtifactKind::Function);
-    assert_eq!(declaration_record.node().id(), ProvenanceId::new(index.context(), 1));
+    assert_eq!(
+        declaration_record.kind(),
+        syntra_lang::AstArtifactKind::Function
+    );
+    assert_eq!(
+        declaration_record.node().id(),
+        ProvenanceId::new(index.context(), 1)
+    );
     assert_eq!(
         declaration_record.node().origin().span(),
         match &first.program().declarations[0] {
