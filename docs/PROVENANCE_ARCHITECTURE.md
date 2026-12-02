@@ -332,21 +332,25 @@ No parser grammar changes were made. The local maintainer verification at the P0
 checkpoint passed formatting, compilation, all 221 tests, and Clippy with warnings
 denied.
 
-### P1 — AST/validated integration — partial (P1.1)
+### P1 — AST/validated integration — P1.1 and P1.2 implemented
 
-`ValidatedProgram` now owns an immutable `AstProvenanceIndex` sidecar. P1.1 indexes
-the program root and top-level function, intent, and rule declarations. IDs are
-assigned in declaration order within a fresh process-unique compiler context; each
-origin reuses the existing AST span. The index is constructed only after the existing
-structural and source-provenance checks succeed. Compiler-minted trust remains
-`Asserted`, not `Verified`.
+`ValidatedProgram` owns an immutable `AstProvenanceIndex` sidecar. P1.1 established
+the program root and top-level declaration records. P1.2 extends the same sidecar to
+every source-bearing AST node currently represented by the borrowed AST, including
+declarations, parameters, generic type references, intent members, goals, goal members,
+effects, uncertainty, governance, blocks, statements, annotations, and expressions.
+IDs are assigned in deterministic preorder within a fresh process-unique compiler
+context; each origin reuses the existing AST span. The index is constructed only after
+the existing structural and source-provenance checks succeed. Compiler-minted trust
+remains `Asserted`, not `Verified`.
 
 The context allocator uses a monotonic atomic counter solely to mint distinct
 in-process identity labels; it carries no authority and is not a security credential.
 The public numeric context constructor remains an explicit caller-assigned label.
 
-Still required for P1: recursive nested-node coverage, broader index integrity tests,
-and complete local verification. No semantic or Cognitive IR propagation is claimed.
+P1.2 adds recursive-index integrity coverage proving contiguous context-scoped IDs,
+deterministic preorder, nested-node coverage, and immutable record lookup. Semantic
+and Cognitive IR propagation are not implemented by this checkpoint.
 
 ### P2 — Semantic preservation
 
