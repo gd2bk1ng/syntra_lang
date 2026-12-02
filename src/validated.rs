@@ -25,7 +25,11 @@ impl<'src> ValidatedProgram<'src> {
         source: &'src str,
         provenance: AstProvenanceIndex,
     ) -> Self {
-        Self { program, source, provenance }
+        Self {
+            program,
+            source,
+            provenance,
+        }
     }
 
     pub fn program(&self) -> &Program<'src> {
