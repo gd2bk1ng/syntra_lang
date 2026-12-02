@@ -396,7 +396,7 @@ impl<'src> SemanticGovernance<'src> {
                 GovernanceMember::Constraint { value, .. } => {
                     result
                         .constraints
-                        .push(SemanticExpression::from_ast(value, source));
+                        .push(SemanticExpression::from_ast(value, source, provenance));
                 }
             }
         }
