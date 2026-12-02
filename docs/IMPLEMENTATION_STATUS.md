@@ -1,6 +1,6 @@
 # SyntraLang Implementation Status
 
-Last reconciled against `docs-and-publication-integration` at source checkpoint `de131804545a373378e0f8fab829bd0a65815efb` on 2026-11-29. The exact source checkpoint passed the complete local Rust verification gate on the maintainer's 8 GB fanless Linux rig using rustc/cargo 1.99.1, and GitHub Actions run #350 passed on the same commit. This is a bounded verification record, not a production-readiness or security claim.
+Historical baseline: the general implementation matrix below was last reconciled against `docs-and-publication-integration` at source checkpoint `de131804545a373378e0f8fab829bd0a65815efb` on 2026-11-29. The R79 section at the end records the newer runtime-authority review checkpoint. Historical verification records are retained as historical records and must not be mistaken for the latest branch state.
 
 ## Status definitions
 
@@ -64,7 +64,7 @@ The IR includes CPU, memory, latency, energy, and cost budgets. It does not coll
 - Public capability provisioning requires a non-cloneable host manager bound to the target coordinator; possession of that token is itself authority and must remain inside the trusted host boundary.
 - Do not execute untrusted programs or expose host effects on the strength of language syntax alone.
 
-## Verification record
+## Historical verification record — integrated baseline
 
 - Integrated source branch: `docs-and-publication-integration`.
 - Verified source checkpoint: `de131804545a373378e0f8fab829bd0a65815efb`.
@@ -76,13 +76,11 @@ The IR includes CPU, memory, latency, energy, and cost budgets. It does not coll
 - All four local gates completed successfully on the exact source checkpoint; the local working tree had no tracked or staged changes. An untracked local `Cargo.lock` was preserved and is not part of the repository checkpoint.
 - Earlier failed integration attempts were resolved before this checkpoint; the successful CI and local runs supersede those attempts.
 
-Status: **VERIFIED LOCALLY AND IN CI** for the exact source checkpoint above. Production readiness and security assurance remain unclaimed; independent runtime adversarial review is still required.
-
-The exact source checkpoint, toolchain, hardware class, commands, and results are recorded so later documentation-only commits do not obscure which code was verified.
+This is a historical verification record for that exact source checkpoint. Production readiness and security assurance were not claimed.
 
 ## Release-readiness gaps
 
-- Adversarial review of the runtime capability ledger and invocation lifecycle.
+- Independent adversarial review of the runtime capability ledger and invocation lifecycle.
 - Reconcile grammar and examples against parser fixtures.
 - Fuzz/property testing for lexer, parser, invariants, and runtime state machines.
 - Publish a deliberate MSRV/dependency policy.
@@ -90,26 +88,49 @@ The exact source checkpoint, toolchain, hardware class, commands, and results ar
 - Establish versioned language/API/IR compatibility policy.
 - Document a reproducible release process and publish release notes only for actual releases.
 
-## R79 runtime adversarial-review checkpoint
+## Historical R79 runtime review checkpoint
 
-The dedicated `r79-adversarial-ledger-identity` branch currently contains the following review changes:
+The dedicated `r79-adversarial-ledger-identity` branch previously recorded:
 
 - `302f4fd`: cross-ledger capability transfer regression test, asserting rejection without mutation.
 - `5c4fb98`: non-cloneable, coordinator-bound `HostProvisionManager`; public capability grants require the matching manager; mismatched-manager rejection and no-mutation unit tests.
 - `7d234d6`: integration tests exercise the exported host-provisioning API through the public crate surface.
 
-Status for this review delta: **VERIFIED LOCALLY** as of 2026-11-29 on the maintainer's 8 GB fanless Linux rig using rustc/cargo 1.99.1.
+The historical checkpoint `c663863061dcd334e9dc4fbd360ce59caee983b2` passed local verification, including **209 passed, 0 failed**. This entry is retained to preserve the chronology of the review; it is superseded by the latest R79 checkpoint below.
 
-The verified branch checkpoint is `c663863061dcd334e9dc4fbd360ce59caee983b2`. Local verification passed:
+## Latest R79 runtime-authority checkpoint
+
+**Branch:** `r79-adversarial-ledger-identity`  
+**Published commit:** `479a366` (metadata-only amend of `80dab22`; source and test content unchanged).
+
+The latest regression-hardening work adds or strengthens:
+
+- provisioning rejection assertions for prepared, committed, foreign-invocation, and wrong-manager cases, including preservation of pre-existing instance and transfer records;
+- stale return-plan rejection checks over complete instance and transfer maps and the return-sequence cursor;
+- stale abandonment-plan rejection checks over complete instance and transfer maps and the return-sequence cursor;
+- non-owner consumption rejection checks over the error, ledger version, complete instance map, and complete transfer map;
+- retention of the existing multi-entry transfer atomicity test, which already demonstrates that a later invalid request does not partially mutate earlier entries.
+
+### Local verification reported for the source/test content in this checkpoint
+
+The maintainer reported the following commands passing before the final metadata-only amend:
+
 - `cargo fmt --all -- --check`
-- `cargo test --lib cross_ledger_capability_transfer_is_rejected_without_mutation`
-- `cargo test --lib host_provision_manager`
-- `cargo test --test runtime_host_provisioning`
+- `git diff --check`
+- `cargo test --test runtime_host_provisioning` — **3 passed, 0 failed**
 - `cargo check --all-targets`
 - `cargo clippy --all-targets --all-features -- -D warnings`
-- `cargo test --all-targets` — **209 passed, 0 failed**
-- `git diff --check`
+- `cargo test --all-targets` — **212 passed, 0 failed**
 
-The local working tree retained only rustfmt-only changes in four tracked files plus an untracked `Cargo.lock`; those local differences were not treated as additional semantic implementation changes. This verification establishes the runtime review delta as locally tested, not as a production-readiness or complete security assurance claim.
+The 212 tests comprised 91 library tests and 121 integration tests. The amended commit changed author/committer metadata only; source/test content remained the same. The working tree retained an untracked local `Cargo.lock`, not part of the published branch.
 
-The branch remains separate from `main`; no merge or push to `main` is implied.
+GitHub combined commit status returned no status entries when checked after the push; no CI success is claimed for `479a366`.
+
+### Current assessment and remaining gates
+
+- **VERIFIED LOCALLY:** the reported Rust validation gates for the R79 source/test content.
+- **COMPLETE:** targeted source audit and example-based regression hardening documented in `docs/R79_ADVERSARIAL_AUDIT.md`.
+- **IN PROGRESS:** property/state-machine tests for lifecycle, ownership, transfer, return, abandonment, and failure atomicity.
+- **NOT ESTABLISHED:** independent external security review, durable identity/recovery, a complete sandbox, or production readiness.
+
+Untrusted program execution remains disabled. The verifier ledger remains separate from the production runtime capability ledger. No merge to `main` is implied by this feature-branch checkpoint.
