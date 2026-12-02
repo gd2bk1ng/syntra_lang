@@ -426,3 +426,51 @@ The change is limited to the two runtime boundaries and the explicit audit error
 The maintainer reported these checks on the synchronized feature branch at the production checkpoint. The working tree retained a pre-existing rustfmt-only change to `src/engine/runtime.rs` and the intentionally preserved untracked `Cargo.lock`.
 
 R-A27 is a bounded retained-state structural-consistency check. It does not establish authorization beyond existing runtime contracts, host authentication, provenance authenticity, cryptographic integrity, durable persistence, external-effect proof, CI success, independent security review, or production readiness.
+
+
+## R-A28 — Capability grant and consume require invocation-registry structural preflight
+
+**Status: VERIFIED LOCALLY** — production fix checkpoint `492c3194444b2fe0609ce88efc7aabacaefcd985` (2026-12-02).
+
+### Finding
+
+R-A27 preflighted the complete invocation registry before state-backed audit validation and capability transfer batches. The adversarial boundary review found two further coordinator mutation paths that depended on invocation records without independently validating the complete retained parent graph: `grant_capability()` and `consume_capability()`.
+
+A malformed root parent link could therefore remain undetected while a capability grant or consumption proceeded. This was reproduced through private test-only retained-state corruption; it is not evidence that public APIs expose arbitrary invocation-parent mutation.
+
+### Reproduction
+
+Two tests were added and run before the production correction:
+
+- `grant_capability_rejects_malformed_invocation_registry_without_mutation` corrupts the executing root's parent reference to a missing invocation. The unfixed grant unexpectedly returned a new `CapabilityInstanceId`.
+- `consume_capability_rejects_malformed_invocation_registry_without_mutation` grants a capability while the registry is valid, corrupts the root parent reference, then attempts consumption. The unfixed operation unexpectedly returned success.
+
+Both tests snapshot audit history and registry/ledger versions. The grant case also checks capability-instance count; the consume case checks that the capability remains Available. The pre-fix failures confirmed the finding.
+
+### Correction
+
+Both coordinator methods now perform `self.registry.validate_structure()` before proceeding:
+
+- `grant_capability()` preflights before host-provisioning validation and capability grant;
+- `consume_capability()` preflights before registry-owner snapshots, transfer resolution, and ledger consumption.
+
+A structural failure maps to `CapabilityRuntimeError::RegistryInvariantViolation`. The production change is confined to `src/engine/runtime.rs` and occurs before mutation.
+
+Production fix: `492c3194444b2fe0609ce88efc7aabacaefcd985`.
+
+### Local verification
+
+The maintainer synchronized the feature branch and reported:
+
+- grant regression — **1 passed, 0 failed**;
+- consume regression — **1 passed, 0 failed**;
+- runtime unit tests — **71 passed, 0 failed**;
+- `cargo check --all-targets` — **PASS**;
+- `cargo clippy --all-targets --all-features -- -D warnings` — **PASS**;
+- `cargo test --all-targets` — **283 passed, 0 failed** (163 library, 120 integration, 0 binary);
+- after restoring and formatting the preserved local changes, `cargo fmt --all -- --check` — **PASS**;
+- `git diff --check` — **PASS**.
+
+The behavior gates were run before the final formatting-only reconciliation; formatting and whitespace gates passed afterward. This is local verification only, not CI success or independent security review.
+
+R-A28 closes this bounded retained-registry consistency gap at capability grant and consume boundaries. It does not establish host authentication, authorization beyond existing runtime contracts, provenance authenticity, cryptographic integrity, durable persistence, external-effect proof, CI success, independent security review, or production readiness.
