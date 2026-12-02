@@ -1801,7 +1801,8 @@ mod tests {
         assert_eq!(
             coordinator.capability_ledger.version(),
             before_ledger_version
-        );    }
+        );
+    }
 
     #[test]
     fn state_backed_audit_validation_checks_consumed_transfer_terminal_state() {
@@ -2701,7 +2702,8 @@ mod tests {
             Err(RuntimeError::NonTerminalDescendant(child))
         );
         coordinator.return_invocation(child).unwrap();
-        coordinator.return_invocation(root).unwrap();    }
+        coordinator.return_invocation(root).unwrap();
+    }
 
     #[test]
     fn invocation_allocator_issues_maximum_id_once_then_exhausts() {
