@@ -1,6 +1,6 @@
 # Provenance Architecture
 
-**Status:** P0, P1.1, P1.2, P2, P3, and P4.1–P4.5 locally verified. Runtime audit boundary R-A1–R-A8.3 locally verified; R-A9 state-backed reference validation implemented and awaiting local verification. R-A8 implementation checkpoint `414fb77`; final formatting checkpoint `400e793`. Checkpoint chronology is recorded in `docs/IMPLEMENTATION_STATUS.md`.  
+**Status:** P0, P1.1, P1.2, P2, P3, and P4.1–P4.5 locally verified. Runtime audit boundary R-A1–R-A16 locally verified. The latest R-A16 checkpoint is `c20130d`; checkpoint chronology is recorded in `docs/IMPLEMENTATION_STATUS.md`.  
 **Scope:** Source provenance, lineage, transformation boundaries, trust classification, and preservation through the compiler pipeline
 
 ## 1. Purpose
@@ -606,8 +606,18 @@ Local test/check/Clippy gates passed on the implementation before the final form
 
 ## R-A16 — Exact bound program-provenance identity
 
-**Status: IMPLEMENTED — local verification pending.** Source commits: `4114977` and `b76d2de`.
+**Status: VERIFIED LOCALLY — feature-branch checkpoint `c20130d98dc932d1dacccadcc472ca5f4d9e0e16` (2026-12-02).**
 
 A coordinator bound to a `CognitiveIrProgram` now requires audit events to carry the exact provenance root captured by that binding. Context equality alone is insufficient: a different provenance ID in the same context, or a missing provenance reference, returns `ProgramProvenanceMismatch { expected, actual }`. Both `RuntimeProgramBinding::validate_event` and coordinator state-backed validation enforce the exact root. Unbound coordinators retain the existing no-provenance behavior.
 
-Regression tests cover same-context alternate identity and missing provenance. Coordinator-level rejection must leave the audit log and registry/ledger versions unchanged. This is an exact association check, not provenance authentication, semantic attribution proof, host trust, or external-effect proof. Local verification is pending.
+Regression tests cover same-context alternate identity and missing provenance. Coordinator-level rejection leaves the audit log and registry/ledger versions unchanged. This is an exact association check, not provenance authentication, semantic attribution proof, host trust, or external-effect proof.
+
+Local verification on 2026-12-02:
+- `cargo fmt --all -- --check` — PASS.
+- `git diff --check` — PASS.
+- `cargo test --all-targets` — **275 passed, 0 failed** (148 library tests and 123 integration tests).
+- `cargo check --all-targets` — PASS.
+- `cargo clippy --all-targets --all-features -- -D warnings` — PASS.
+- Branch synchronized with origin; only the preserved untracked local `Cargo.lock` remains.
+
+No CI success, independent security review, cryptographic integrity, host authentication, persistence, external-effect proof, or production-readiness certification is claimed.
