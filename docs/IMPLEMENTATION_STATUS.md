@@ -17,7 +17,7 @@ Historical baseline: the general implementation matrix below was last reconciled
 | Recursive-descent parser and borrowed AST | Partial foundation | Functions, rules, intents, goals, effects, uncertainty, governance, blocks, bounded expressions/statements |
 | Parser recovery and diagnostics | Implemented foundation | Fail-fast/recovering modes and source-aware diagnostics; recovery is conservative |
 | AST invariant validation | Implemented foundation | Structural/source-provenance checks before semantic verification |
-| Provenance primitives and validated AST sidecar | Partial foundation (P0 and P1.1/P1.2 verified locally) | Context-scoped identities, source origins, trust classifications, and immutable recursive AST index on `ValidatedProgram`; semantic/Cognitive IR propagation remains incomplete |
+| Provenance primitives and compiler preservation | Partial foundation (P0 and P1.1/P1.2 verified locally; P2 implemented, local verification pending) | Context-scoped identities, source origins, trust classifications, immutable recursive AST index on `ValidatedProgram`, and source lineage preserved into the normalized `SemanticProgram`; Cognitive IR propagation remains incomplete |
 | ValidatedProgram proof-state | Implemented foundation | Created through structural validation; owns immutable P1.1/P1.2 AST provenance sidecar |
 | Semantic verifier and VerifiedProgram | Partial foundation | Bounded callable/type/return-flow, epistemic, effect/capability, and governance checks |
 | Canonical source pipeline | Implemented foundation | validate_source, compile_source, compile_cognitive_ir |
@@ -77,6 +77,23 @@ working tree retained only the untracked local `Cargo.lock`.
 The verification covers the recursive AST index implementation and its invariant
 hardening fixtures. It does not establish semantic/Cognitive IR propagation,
 runtime provenance auditing, cryptographic attestation, or production readiness.
+
+## Provenance P2 checkpoint
+
+**Published branch:** `r79-adversarial-ledger-identity`.
+
+P2 carries compiler-established AST provenance from `VerifiedProgram` into the normalized
+`SemanticProgram`. Program, callable, parameter, return-type, intent, goal, goal-member,
+effect-item, uncertainty, governance, text-member, and expression representations retain
+the corresponding immutable provenance record or optional container provenance where the
+semantic model can be absent. The lowering reuses the validated AST provenance sidecar;
+it does not mint a second provenance identity space or upgrade compiler provenance trust.
+
+A focused semantic regression test covers representative callable and cognitive constructs,
+checks provenance kinds, and verifies that semantic records remain in the same provenance
+context as the validated source program.
+
+**Local verification:** **PENDING** maintainer execution on the P2 implementation checkpoint.
 
 ## Canonical pipeline
 
