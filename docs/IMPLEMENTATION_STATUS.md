@@ -25,7 +25,7 @@ Historical baseline: the general implementation matrix below was last reconciled
 | Provider-neutral Cognitive IR | Implemented contract | Capabilities, execution mechanisms, resource budgets, network/cost/audit constraints; no inference engine |
 | Invocation lifecycle coordinator | Implemented foundation | Registry-qualified IDs, parent-child lifecycle, terminal-state constraints |
 | Runtime capability ledger | Implemented foundation | Separate from verifier ledger; unique instances, ownership, affine transfer/consume, staged termination/abandonment, and host-manager-gated provisioning |
-| Runtime audit boundary | Implemented foundation (R-A1–R-A22 VERIFIED LOCALLY) | Observational event vocabulary, typed cross-domain references, coordinator-bound program provenance, lifecycle and capability observations; generated audit/reference-model comparison and deterministic batch/nested termination ordering coverage; no authority, effect proof, persistence, or host authentication |
+| Runtime audit boundary | Implemented foundation (R-A1–R-A24 VERIFIED LOCALLY) | Observational event vocabulary, typed cross-domain references, coordinator-bound program provenance, lifecycle and capability observations; generated audit/reference-model comparison and deterministic batch/nested termination ordering coverage; no authority, effect proof, persistence, or host authentication |
 | Foundation-model/provider adapters | Not implemented here | Syntra Kernel / SMAL responsibility |
 | Local inference engines | Not implemented here | Kernel/provider integration responsibility |
 | Persistent semantic/episodic memory | Not implemented here | Kernel responsibility |
@@ -728,3 +728,28 @@ The maintainer verified the behavior implementation before the final formatting-
 The initial format check identified one rustfmt-only layout difference. The correction was committed as `6db66d7`; the maintainer then confirmed `cargo fmt --all -- --check` and `git diff --check` passed on that final checkpoint. The branch was synchronized with origin, and only the intentionally preserved untracked local `Cargo.lock` remained.
 
 R-A23 is local verification only. It does not establish CI success, independent security review, authorization, provenance authenticity, host authentication, cryptographic integrity, durable persistence, external-effect proof, or production readiness.
+
+
+## R-A24 — Transfer invocation-ancestry binding
+
+**Status: VERIFIED LOCALLY** — implementation checkpoint `c2c9ae491b968b89712ab7a4677df6963c6be92e`, followed by formatting-only checkpoint `86a196356d179a733ce527d6227601e46b8b72bd` (2026-12-02).
+
+R-A24 closes a retained-state consistency gap in coordinator audit validation. Endpoint owner IDs could still match their invocation records after a child invocation's retained parent link was corrupted, even though the source invocation was no longer an ancestor of the destination. The normal transfer-creation path already enforces invocation ancestry; this change adds the corresponding read-only check when validating retained transfer state.
+
+The validator now checks source-to-destination invocation ancestry for `CapabilityTransferStarted`, `CapabilityTransferReturned`, `CapabilityTransferAbandoned`, and `CapabilityConsumed` events that reference a transfer. An invalid relationship returns `RuntimeAuditError::InvocationAncestryMismatch { source, destination }`. The check is applied after endpoint owner binding validation and does not mutate runtime state.
+
+The regression test creates two unrelated executing roots, creates a child beneath the first root, and transfers a capability from that root to the child. It then reparents the retained child record to the unrelated root through a private test-only seam while preserving structurally valid registry ordering/state. Validation rejects the retained transfer event with the exact ancestry error and verifies that audit history, registry version, and capability-ledger version remain unchanged. The seam is excluded from non-test builds.
+
+### Local verification — 2026-12-02
+
+The maintainer verified the behavior implementation:
+- focused invocation-ancestry regression — **1 passed, 0 failed**;
+- `cargo test engine::runtime::tests --lib` — **65 passed, 0 failed**;
+- `cargo check --all-targets` — **PASS**;
+- `cargo clippy --all-targets --all-features -- -D warnings` — **PASS**;
+- `cargo test --all-targets` — **280 passed, 0 failed** (157 library tests, 123 integration tests, 0 binary tests);
+- `git diff --check` — **PASS**.
+
+The maintainer then pulled formatting-only checkpoint `86a1963` and confirmed `cargo fmt --all -- --check` and `git diff --check` passed. The branch was synchronized with origin; only the intentionally preserved untracked local `Cargo.lock` remained.
+
+R-A24 is local verification only. It does not establish CI success, independent security review, authorization, provenance authenticity, host authentication, cryptographic integrity, durable persistence, external-effect proof, or production readiness.
