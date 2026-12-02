@@ -307,6 +307,20 @@ impl CapabilityLedger {
     }
 
     #[cfg(test)]
+    pub(super) fn set_transfer_parent_for_test(
+        &mut self,
+        transfer: TransferId,
+        parent_transfer: Option<TransferId>,
+    ) -> Result<(), CapabilityRuntimeError> {
+        let record = self
+            .transfers
+            .get_mut(&transfer)
+            .ok_or(CapabilityRuntimeError::UnknownTransfer(transfer))?;
+        record.parent_transfer = parent_transfer;
+        Ok(())
+    }
+
+    #[cfg(test)]
     pub(super) fn set_transfer_state_for_test(
         &mut self,
         transfer: TransferId,
