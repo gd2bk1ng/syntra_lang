@@ -200,10 +200,12 @@ impl RuntimeAuditEvent {
             | RuntimeAuditEventKind::InvocationAbandoned => {
                 self.capability.is_none() && self.transfer.is_none()
             }
-            RuntimeAuditEventKind::CapabilityGranted
-            | RuntimeAuditEventKind::CapabilityConsumed => {
+            RuntimeAuditEventKind::CapabilityGranted => {
                 self.capability.is_some() && self.transfer.is_none()
             }
+            // A consumed capability may have been in transit. In that case,
+            // retain the active transfer identity that consumption terminated.
+            RuntimeAuditEventKind::CapabilityConsumed => self.capability.is_some(),
             RuntimeAuditEventKind::CapabilityTransferStarted
             | RuntimeAuditEventKind::CapabilityTransferReturned
             | RuntimeAuditEventKind::CapabilityTransferAbandoned => {
@@ -613,6 +615,15 @@ mod tests {
                 kind: RuntimeAuditEventKind::CapabilityTransferStarted,
             })
         ));
+
+        let consumed_in_transit = RuntimeAuditEvent::new(
+            invocation,
+            RuntimeAuditEventKind::CapabilityConsumed,
+            None,
+            Some(capability),
+            Some(crate::engine::TransferId::new_for_test(1)),
+        );
+        assert_eq!(consumed_in_transit.validate_shape(), Ok(()));
     }
 
     #[test]
