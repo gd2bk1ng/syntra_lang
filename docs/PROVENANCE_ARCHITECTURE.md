@@ -1,6 +1,6 @@
 # Provenance Architecture
 
-**Status:** P0, P1.1, P1.2, P2, P3, and P4.1–P4.5 locally verified. Runtime audit boundary R-A1–R-A8.3 locally verified. R-A8 implementation checkpoint `414fb77`; final formatting checkpoint `400e793`. Checkpoint chronology is recorded in `docs/IMPLEMENTATION_STATUS.md`.  
+**Status:** P0, P1.1, P1.2, P2, P3, and P4.1–P4.5 locally verified. Runtime audit boundary R-A1–R-A8.3 locally verified; R-A9 state-backed reference validation implemented and awaiting local verification. R-A8 implementation checkpoint `414fb77`; final formatting checkpoint `400e793`. Checkpoint chronology is recorded in `docs/IMPLEMENTATION_STATUS.md`.  
 **Scope:** Source provenance, lineage, transformation boundaries, trust classification, and preservation through the compiler pipeline
 
 ## 1. Purpose
