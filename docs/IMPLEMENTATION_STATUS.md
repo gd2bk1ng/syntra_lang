@@ -25,7 +25,7 @@ Historical baseline: the general implementation matrix below was last reconciled
 | Provider-neutral Cognitive IR | Implemented contract | Capabilities, execution mechanisms, resource budgets, network/cost/audit constraints; no inference engine |
 | Invocation lifecycle coordinator | Implemented foundation | Registry-qualified IDs, parent-child lifecycle, terminal-state constraints |
 | Runtime capability ledger | Implemented foundation | Separate from verifier ledger; unique instances, ownership, affine transfer/consume, staged termination/abandonment, and host-manager-gated provisioning |
-| Runtime audit boundary | Implemented foundation (R-A1–R-A7 VERIFIED LOCALLY; R-A8.1 VERIFIED LOCALLY; R-A8.2–R-A8.3 IMPLEMENTED / UNVERIFIED LOCALLY) | Observational event vocabulary, typed cross-domain references, coordinator-bound program provenance, lifecycle and capability observations; generated audit/reference-model comparison and deterministic batch/nested termination ordering coverage; no authority, effect proof, persistence, or host authentication |
+| Runtime audit boundary | Implemented foundation (R-A1–R-A8.3 VERIFIED LOCALLY) | Observational event vocabulary, typed cross-domain references, coordinator-bound program provenance, lifecycle and capability observations; generated audit/reference-model comparison and deterministic batch/nested termination ordering coverage; no authority, effect proof, persistence, or host authentication |
 | Foundation-model/provider adapters | Not implemented here | Syntra Kernel / SMAL responsibility |
 | Local inference engines | Not implemented here | Kernel/provider integration responsibility |
 | Persistent semantic/episodic memory | Not implemented here | Kernel responsibility |
@@ -112,7 +112,7 @@ The binding is a program-root association, not a claim that each event originate
 
 ## R-A8 audit completeness and ordering hardening
 
-**Status:** **IMPLEMENTED / UNVERIFIED LOCALLY** on the current feature branch.
+**Status:** **VERIFIED LOCALLY** on published checkpoint `400e793` (R-A8 implementation `414fb77`; formatting-only follow-ups `54b439e` and `400e793`).
 
 The read-only R-A8 audit identified a concrete attribution gap: consuming a capability while it is in transit changes the active transfer record to `Consumed`, but the emitted `CapabilityConsumed` event previously omitted the `TransferId`. That made the terminal transfer transition impossible to correlate from the audit stream alone.
 
@@ -120,7 +120,7 @@ The read-only R-A8 audit identified a concrete attribution gap: consuming a capa
 
 The coordinator captures the active transfer before consumption and includes that transfer ID in the successful `CapabilityConsumed` event. Available-capability consumption continues to emit the same event with no transfer reference. Event-shape validation permits the optional transfer reference for consumption while preserving the required capability reference. A focused regression test checks that an in-transit consumption event identifies the exact transfer that becomes `Consumed`.
 
-**Local verification:** **VERIFIED** by the maintainer on published checkpoint `e69f764`: formatting PASS; audit tests 12 passed; runtime tests 38 passed; `cargo check --all-targets` PASS; `cargo test --all-targets` **128 library + 123 integration tests (251 passed, 0 failed)**; Clippy with warnings denied PASS; `git diff --check` PASS. The only untracked file was the pre-existing local `Cargo.lock`.
+**Local verification:** **VERIFIED** by the maintainer on published checkpoint `e69f764`: formatting PASS; audit tests 12 passed; runtime tests 38 passed; `cargo check --all-targets` PASS; `cargo test --all-targets` **128 library + 126 integration tests (254 passed, 0 failed)**; Clippy with warnings denied PASS; `git diff --check` PASS. The only untracked file was the pre-existing local `Cargo.lock`.
 
 ### R-A8.2 — Independent generated audit/reference-model comparison
 
@@ -130,7 +130,9 @@ The generated invocation lifecycle test now maintains a separate expected audit-
 
 New regression tests assert that multi-capability transfer events preserve request order and that nested return/abandonment emit the relevant transfer-terminal event before the invocation-terminal event at each descendant-first level. The tests check invocation, capability, and exact transfer identities, not only event kinds or counts.
 
-**R-A8.2/R-A8.3 verification:** **UNVERIFIED LOCALLY** pending maintainer execution of focused tests and repository gates on the current source checkpoint. R-A8 does not add persistence, stable event IDs, cryptographic integrity, host authentication, or external-effect proof.
+**R-A8.2/R-A8.3 local verification:** **VERIFIED** by the maintainer on implementation checkpoint `414fb77`: `cargo test engine::runtime::tests --lib` — 41 passed; `cargo test engine::audit::tests --lib` — 12 passed; `cargo check --all-targets` — PASS; `cargo test --all-targets` — **131 library + 126 integration tests (257 passed, 0 failed)**; `cargo clippy --all-targets --all-features -- -D warnings` — PASS; `git diff --check` — PASS. The maintainer then pulled formatting-only commits `54b439e` and `400e793` and confirmed `cargo fmt --all -- --check` and `git diff --check` PASS on `400e793`. The working tree was clean apart from the intentionally preserved untracked `Cargo.lock`. The full test/check/clippy gates ran before the formatting-only commits; formatting and whitespace gates passed after them.
+
+R-A8 does not add persistence, stable event IDs, cryptographic integrity, host authentication, or external-effect proof.
 
 
 ## Provenance P1.1 checkpoint
