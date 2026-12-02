@@ -1,6 +1,6 @@
 use syntra_lang::{
-    AstInvariantKind, Block, Declaration, Function, Lexer, Literal, Program, ProvenanceId, Span,
-    Statement, validate_program_invariants, validate_source,
+    AstArtifactKind, AstInvariantKind, Block, Declaration, Function, Lexer, Literal, Program,
+    ProvenanceId, Span, Statement, validate_program_invariants, validate_source,
 };
 
 fn parse(source: &str) -> Program<'_> {
@@ -55,6 +55,112 @@ fn validated_program_owns_context_scoped_ast_provenance() {
 
     let foreign_id = ProvenanceId::new(second.provenance().context(), 1);
     assert!(index.get(foreign_id).is_none());
+}
+
+#[test]
+fn recursive_ast_provenance_indexes_nested_nodes_in_preorder() {
+    let source = concat!(
+        "fn f(value: Map<String, Vec<Int<64>>>) -> Result {\n",
+        "  let x = 1 + 2 * 3;\n",
+        "  let y = -x;\n",
+        "  backtrack { return x; }\n",
+        "  return x;\n",
+        "}\n",
+        "rule check(input: Int<64>) -> Bool {\n",
+        "  return input;\n",
+        "}\n",
+        "intent mission {\n",
+        "  goal deploy {\n",
+        "    description \"controlled deployment\"\n",
+        "    priority 1\n",
+        "    condition assert_confidence(signal)\n",
+        "    target dispatch_network_command(resolve(signal))\n",
+        "  }\n",
+        "  effects { DispatchNetworkCommand, ReadTelemetry }\n",
+        "  uncertainty { confidence 0.95; assumption \"telemetry\"; evidence signal; source \"sensor\" }\n",
+        "  governance { requires operator; approval operator; policy safe; constraint risk <= 0.8 }\n",
+        "}\n",
+    );
+
+    let validated = validate_source(source).expect("nested source validation succeeds");
+    let index = validated.provenance();
+
+    let expected = [
+        AstArtifactKind::Program,
+        AstArtifactKind::Function,
+        AstArtifactKind::Parameter,
+        AstArtifactKind::TypeRef,
+        AstArtifactKind::TypeRef,
+        AstArtifactKind::TypeRef,
+        AstArtifactKind::TypeRef,
+        AstArtifactKind::TypeRef,
+        AstArtifactKind::Block,
+        AstArtifactKind::Statement,
+        AstArtifactKind::Expression,
+        AstArtifactKind::Expression,
+        AstArtifactKind::Expression,
+        AstArtifactKind::Expression,
+        AstArtifactKind::Statement,
+        AstArtifactKind::Expression,
+        AstArtifactKind::Statement,
+        AstArtifactKind::Block,
+        AstArtifactKind::Statement,
+        AstArtifactKind::Expression,
+        AstArtifactKind::Statement,
+        AstArtifactKind::Expression,
+        AstArtifactKind::Rule,
+        AstArtifactKind::Parameter,
+        AstArtifactKind::TypeRef,
+        AstArtifactKind::TypeRef,
+        AstArtifactKind::Block,
+        AstArtifactKind::Statement,
+        AstArtifactKind::Expression,
+        AstArtifactKind::Intent,
+        AstArtifactKind::IntentMember,
+        AstArtifactKind::Goal,
+        AstArtifactKind::GoalMember,
+        AstArtifactKind::GoalMember,
+        AstArtifactKind::Expression,
+        AstArtifactKind::Expression,
+        AstArtifactKind::Expression,
+        AstArtifactKind::GoalMember,
+        AstArtifactKind::Expression,
+        AstArtifactKind::Expression,
+        AstArtifactKind::Expression,
+        AstArtifactKind::IntentMember,
+        AstArtifactKind::Effects,
+        AstArtifactKind::EffectItem,
+        AstArtifactKind::EffectItem,
+        AstArtifactKind::IntentMember,
+        AstArtifactKind::Uncertainty,
+        AstArtifactKind::UncertaintyMember,
+        AstArtifactKind::Expression,
+        AstArtifactKind::UncertaintyMember,
+        AstArtifactKind::UncertaintyMember,
+        AstArtifactKind::Expression,
+        AstArtifactKind::UncertaintyMember,
+        AstArtifactKind::IntentMember,
+        AstArtifactKind::Governance,
+        AstArtifactKind::GovernanceMember,
+        AstArtifactKind::GovernanceMember,
+        AstArtifactKind::GovernanceMember,
+        AstArtifactKind::GovernanceMember,
+        AstArtifactKind::Expression,
+        AstArtifactKind::Expression,
+    ];
+
+    assert_eq!(index.records().len(), expected.len());
+
+    for (local, (record, kind)) in index.records().iter().zip(expected).enumerate() {
+        assert_eq!(record.kind(), kind);
+        assert_eq!(record.node().id(), ProvenanceId::new(index.context(), local as u64));
+        assert_eq!(record.node().origin().context(), index.context());
+        assert_eq!(
+            record.node().trust().level(),
+            syntra_lang::ProvenanceTrustLevel::Asserted
+        );
+        assert_eq!(index.get(record.node().id()), Some(record));
+    }
 }
 
 #[test]
