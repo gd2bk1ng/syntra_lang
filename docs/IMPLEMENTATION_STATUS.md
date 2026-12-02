@@ -236,9 +236,12 @@ cannot be sliced from its source buffer, instead of silently substituting an emp
 string. This remains an invariant-failure path; successful behavior relies on the
 existing structural validation of source bounds and UTF-8 boundaries.
 
-**Local verification:** PENDING. The maintainer must run the focused provenance and
-semantic tests and repository gates on the published P4.5 checkpoint before it is
-marked verified.
+**Local verification:** **VERIFIED LOCALLY** on published checkpoint `f0a5a04`.
+The maintainer reported formatting, focused provenance tests (11 passed), focused
+semantic tests (4 passed), `cargo check --all-targets`, the full suite (**108 unit
+and 123 integration tests; 231 passed, 0 failed**), Clippy with warnings denied, and
+`git diff --check` passing. The working tree retained only the untracked local
+`Cargo.lock`.
 
 ## Canonical pipeline
 
