@@ -45,7 +45,7 @@ impl ProvenanceContextId {
 }
 
 /// The kind of AST artifact indexed at the validated-program boundary.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum AstArtifactKind {
     Program,
     Function,
@@ -469,10 +469,31 @@ impl AstProvenanceIndex {
         Ok(())
     }
 
+    /// Returns the first ambiguous semantic lookup key, if any.
+    ///
+    /// The key mirrors `find`: artifact kind plus the complete source span.
+    /// The validated-program boundary rejects an index containing duplicates,
+    /// so semantic lowering can resolve each key unambiguously.
+    pub(crate) fn duplicate_lookup_key(&self) -> Option<(AstArtifactKind, Span)> {
+        let mut keys: Vec<_> = self
+            .records
+            .iter()
+            .map(|record| (record.kind, record.node.origin().span()))
+            .collect();
+        keys.sort_unstable_by_key(|(kind, span)| {
+            (*kind, span.start, span.end, span.line, span.column)
+        });
+
+        keys.windows(2)
+            .find(|pair| pair[0] == pair[1])
+            .map(|pair| pair[0])
+    }
+
     /// Resolves one indexed AST artifact by its structural kind and source span.
     ///
     /// P2 semantic lowering uses this immutable sidecar lookup to carry the
     /// exact compiler-established record into the normalized semantic model.
+    /// The validated-program boundary guarantees that each lookup key is unique.
     pub(crate) fn find(&self, kind: AstArtifactKind, span: Span) -> Option<AstProvenanceRecord> {
         self.records
             .iter()
@@ -732,6 +753,33 @@ mod tests {
         assert_eq!(edge.source(), derived);
         assert_eq!(edge.relation(), LineageRelation::DerivedFrom);
         assert_eq!(edge.target(), origin);
+    }
+
+    #[test]
+    fn index_detects_duplicate_semantic_lookup_keys() {
+        let verified = crate::compile_source("fn compute() -> Int { return 1; }")
+            .expect("fixture should verify");
+        let mut index = verified.validated_program().provenance().clone();
+        let original = index.records[1];
+        let duplicate_id = ProvenanceId::new(
+            index.context(),
+            u64::try_from(index.records.len()).expect("record count fits in u64"),
+        );
+        let duplicate_node = ProvenanceNode::new(
+            duplicate_id,
+            original.node().origin(),
+            ProvenanceTrust::asserted(),
+        )
+        .expect("duplicate fixture uses the index context");
+        index.records.push(AstProvenanceRecord {
+            kind: original.kind(),
+            node: duplicate_node,
+        });
+
+        assert_eq!(
+            index.duplicate_lookup_key(),
+            Some((original.kind(), original.node().origin().span()))
+        );
     }
 
     #[test]
