@@ -3037,12 +3037,24 @@ mod tests {
 
     #[test]
     fn recorded_audit_validation_rejects_fabricated_lifecycle_event_without_mutation() {
+        let verified =
+            crate::compile_source("intent release { goal deploy { description \"ship\" } }")
+                .expect("source should verify");
+        let semantic = crate::SemanticProgram::from_verified(&verified);
+        let program = crate::CognitiveIrProgram::from_semantic(semantic);
         let mut coordinator = RuntimeCoordinator::new().unwrap();
+        let binding = coordinator.bind_cognitive_ir(&program).unwrap();
         let invocation = coordinator.prepare_root().unwrap();
+        // Same provenance context and a valid lifecycle state, but not the
+        // exact program-root provenance attached to the retained event.
+        let fabricated_provenance = crate::provenance::ProvenanceId::new(
+            binding.provenance_root().context(),
+            u64::MAX,
+        );
         let fabricated = RuntimeAuditEvent::new(
             invocation,
-            RuntimeAuditEventKind::InvocationReturned,
-            None,
+            RuntimeAuditEventKind::InvocationPrepared,
+            Some(fabricated_provenance),
             None,
             None,
         );
@@ -3050,6 +3062,7 @@ mod tests {
         let before_registry_version = coordinator.registry.version;
         let before_ledger_version = coordinator.capability_ledger.version();
 
+        assert_eq!(coordinator.validate_audit_event_state(fabricated), Ok(()));
         assert_eq!(
             coordinator.validate_audit_event_recorded(fabricated),
             Err(RuntimeAuditError::UnrecordedAuditEvent)
