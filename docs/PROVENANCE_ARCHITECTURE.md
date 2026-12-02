@@ -656,3 +656,14 @@ R-A19 adds an audit-boundary check for the parent/child chronology relationship 
 The implementation returns `ChildReturnedAfterParent` for an incompatible ordering and fails closed with `TransferStateMismatch` when required return chronology is absent. The regression test uses a private `#[cfg(test)] pub(super)` seam to create an impossible retained-state ordering, then confirms the fabricated audit event is rejected without mutating audit history or registry/ledger versions.
 
 **Checkpoint:** `b215442d6ebe3fc0c77a7e47b9896491394cc661` (2026-12-02). The final checkpoint is formatting-only after the R-A19 behavior and Clippy correction. The maintainer's R-A19 implementation gates reported 60 runtime tests, 151 library + 125 integration tests (276 total), `cargo check --all-targets`, Clippy with warnings denied, and `git diff --check` passing.
+
+
+## R-A20 — Terminal child transfer parent-state binding
+
+R-A20 extends the read-only state-backed audit relationship checks to terminal child transfer events. For `CapabilityTransferReturned` and `CapabilityTransferAbandoned`, if the referenced transfer has a parent and that parent is `CapabilityTransferState::Consumed`, validation rejects the event with `InvalidTerminalParentState`. The check is separate from the transfer's own terminal-state check and does not change capability ownership or lifecycle transitions.
+
+The regression test covers both returned and abandoned events. It uses separate coordinators so each event's invocation lifecycle is valid, then deliberately corrupts the retained parent transfer to `Consumed` using the private `#[cfg(test)] pub(super)` seam. Both events are rejected without mutation of audit history, registry version, or capability-ledger version. The seam is not present in non-test builds.
+
+**Local verification:** **VERIFIED LOCALLY** on source checkpoint `0f52fbea2c77c1deafbc45912e19b1b3cdf284e2` (2026-12-02). The maintainer reported 61 runtime tests passed; the full suite passed **275 tests, 0 failed** (152 library, 123 integration, 0 binary); `cargo fmt --all -- --check`, `cargo diff --check`, `cargo check --all-targets`, and `cargo clippy --all-targets --all-features -- -D warnings` passed. The correct diff command was `git diff --check`. The local full-suite result is not a claim of CI success or independent security review.
+
+R-A20 is an audit-consistency invariant only. It does not establish provenance authenticity, host authentication, cryptographic integrity, durable persistence, external-effect proof, or production readiness.
