@@ -74,7 +74,7 @@ fn recursive_ast_provenance_indexes_nested_nodes_in_preorder() {
         "  }\n",
         "  effects { DispatchNetworkCommand }\n",
         "  uncertainty { confidence 0.95; assumption \"telemetry\"; evidence signal }\n",
-        "  governance { requires \"operator\"; constraint risk <= 0.8 }\n",
+        "  governance { requires operator; constraint risk <= 0.8 }\n",
         "}\n",
     );
 
