@@ -257,19 +257,17 @@ impl RuntimeAuditLog {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::{CapabilityTransferRequest, RuntimeCoordinator};
     use crate::CapabilityId;
+    use crate::engine::{CapabilityTransferRequest, RuntimeCoordinator};
 
     #[test]
     fn program_binding_preserves_cognitive_ir_provenance_root() {
-        let verified = crate::compile_source(
-            "intent release { goal deploy { description \"ship\" } }",
-        )
-        .expect("source should verify");
+        let verified =
+            crate::compile_source("intent release { goal deploy { description \"ship\" } }")
+                .expect("source should verify");
         let semantic = crate::SemanticProgram::from_verified(&verified);
         let program = crate::CognitiveIrProgram::from_semantic(semantic);
-        let (mut coordinator, _) =
-            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let (mut coordinator, _) = RuntimeCoordinator::new_with_host_provision_manager().unwrap();
 
         let binding = RuntimeProgramBinding::new(
             coordinator.registry_id(),
@@ -313,9 +311,7 @@ mod tests {
         );
         let invocation = coordinator.prepare_root().unwrap();
         let foreign = ProvenanceId::new(
-            ProvenanceContextId::new(
-                program.provenance.node().id().context().value() + 10_000,
-            ),
+            ProvenanceContextId::new(program.provenance.node().id().context().value() + 10_000),
             1,
         );
         let event = RuntimeAuditEvent::new(
@@ -356,10 +352,8 @@ mod tests {
 
     #[test]
     fn audit_event_rejects_foreign_invocation_without_mutation() {
-        let (first, _) =
-            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
-        let (mut second, _) =
-            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let (first, _) = RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let (mut second, _) = RuntimeCoordinator::new_with_host_provision_manager().unwrap();
         let invocation = second.prepare_root().unwrap();
         let binding =
             RuntimeAuditBinding::new(first.registry_id(), first.capability_ledger_id(), None);
@@ -464,10 +458,7 @@ mod tests {
             .grant_capability(&second_manager, invocation, CapabilityId::ReadFile)
             .unwrap();
         assert_eq!(
-            second
-                .capability_instance(local_capability)
-                .unwrap()
-                .id(),
+            second.capability_instance(local_capability).unwrap().id(),
             local_capability
         );
     }
