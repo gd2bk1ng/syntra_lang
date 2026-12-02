@@ -18,7 +18,7 @@ Historical baseline: the general implementation matrix below was last reconciled
 | Parser recovery and diagnostics | Implemented foundation | Fail-fast/recovering modes and source-aware diagnostics; recovery is conservative |
 | AST invariant validation | Implemented foundation | Structural/source-provenance checks before semantic verification |
 | Provenance primitives and validated AST sidecar | Partial foundation (P0 and P1.1/P1.2 verified locally) | Context-scoped identities, source origins, trust classifications, and immutable recursive AST index on `ValidatedProgram`; semantic/Cognitive IR propagation remains incomplete |
-| ValidatedProgram proof-state | Implemented foundation | Created through structural validation; owns immutable P1.1 AST provenance sidecar |
+| ValidatedProgram proof-state | Implemented foundation | Created through structural validation; owns immutable P1.1/P1.2 AST provenance sidecar |
 | Semantic verifier and VerifiedProgram | Partial foundation | Bounded callable/type/return-flow, epistemic, effect/capability, and governance checks |
 | Canonical source pipeline | Implemented foundation | validate_source, compile_source, compile_cognitive_ir |
 | Normalized semantic model | Implemented foundation | Derived from verified programs; intents, goals, effects, uncertainty, governance, callables |
@@ -71,7 +71,7 @@ The maintainer reported `cargo fmt --all -- --check`, the focused
 `cargo test --test invariant_hardening` suite with **11 passed and 0 failed**,
 `cargo check --all-targets`, `cargo clippy --all-targets --all-features -- -D warnings`,
 `git diff --check`, and `cargo test --all-targets` passing. The full suite reported
-**221 tests passed and 0 failed** across the library and integration targets. The
+**223 tests passed and 0 failed** across the library and integration targets. The
 working tree retained only the untracked local `Cargo.lock`.
 
 The verification covers the recursive AST index implementation and its invariant
