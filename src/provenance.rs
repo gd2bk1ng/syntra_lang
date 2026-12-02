@@ -36,7 +36,7 @@ impl ProvenanceContextId {
         use std::sync::atomic::Ordering;
 
         NEXT_COMPILER_CONTEXT_ID
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |current| {
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |current| {
                 current.checked_add(1)
             })
             .ok()
@@ -100,9 +100,7 @@ impl AstProvenanceIndex {
 
         for (index, declaration) in program.declarations.iter().enumerate() {
             let (kind, span) = match declaration {
-                crate::ast::Declaration::Function(value) => {
-                    (AstArtifactKind::Function, value.span)
-                }
+                crate::ast::Declaration::Function(value) => (AstArtifactKind::Function, value.span),
                 crate::ast::Declaration::Intent(value) => (AstArtifactKind::Intent, value.span),
                 crate::ast::Declaration::Rule(value) => (AstArtifactKind::Rule, value.span),
             };
