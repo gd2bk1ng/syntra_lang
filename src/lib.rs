@@ -12,6 +12,7 @@ pub mod epistemic;
 pub mod invariants;
 pub mod lexer;
 pub mod parser;
+pub mod provenance;
 pub mod pipeline;
 pub mod semantic;
 pub mod tokens;
@@ -33,6 +34,10 @@ pub use epistemic::*;
 pub use invariants::*;
 pub use lexer::{LexError, Lexer};
 pub use parser::{ParseError, ParseReport, Parser, TokenCursor};
+pub use provenance::{
+    LineageEdge, LineageRelation, ProvenanceContextId, ProvenanceError, ProvenanceId,
+    ProvenanceNode, ProvenanceOrigin, ProvenanceTrust, ProvenanceTrustLevel,
+};
 pub use pipeline::{PipelineError, compile_cognitive_ir, compile_source, validate_source};
 pub use semantic::{
     CallableKind, SemanticCallable, SemanticEffect, SemanticExpression, SemanticGoal,
