@@ -1362,10 +1362,7 @@ mod tests {
             .grant_capability(&manager, root, CapabilityId::ReadFile)
             .unwrap();
         let root_to_child = coordinator
-            .transfer_batch(
-                root,
-                &[CapabilityTransferRequest::new(capability, child)],
-            )
+            .transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)])
             .unwrap()[0];
         let child_to_grandchild = coordinator
             .transfer_batch(
