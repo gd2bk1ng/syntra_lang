@@ -25,7 +25,7 @@ Historical baseline: the general implementation matrix below was last reconciled
 | Provider-neutral Cognitive IR | Implemented contract | Capabilities, execution mechanisms, resource budgets, network/cost/audit constraints; no inference engine |
 | Invocation lifecycle coordinator | Implemented foundation | Registry-qualified IDs, parent-child lifecycle, terminal-state constraints |
 | Runtime capability ledger | Implemented foundation | Separate from verifier ledger; unique instances, ownership, affine transfer/consume, staged termination/abandonment, and host-manager-gated provisioning |
-| Runtime audit boundary | Implemented foundation (R-A1/R-A2/R-A3/R-A4/R-A5 VERIFIED LOCALLY) | Observational event vocabulary, typed cross-domain references, immutable Cognitive IR program/runtime binding, coordinator lifecycle audit observations, and capability lifecycle observations; no authority, effect proof, persistence, or host authentication |
+| Runtime audit boundary | Implemented foundation (R-A1–R-A6 VERIFIED LOCALLY; R-A7 IN PROGRESS) | Observational event vocabulary, typed cross-domain references, coordinator-bound program provenance, kind-specific event-shape validation, lifecycle and capability observations; no authority, effect proof, persistence, or host authentication |
 | Foundation-model/provider adapters | Not implemented here | Syntra Kernel / SMAL responsibility |
 | Local inference engines | Not implemented here | Kernel/provider integration responsibility |
 | Persistent semantic/episodic memory | Not implemented here | Kernel responsibility |
@@ -91,8 +91,24 @@ The implementation remains observational: audit validation does not mutate execu
 
 Local verification on the maintainer rig: `cargo fmt --all -- --check` PASS; `cargo test engine::audit::tests --lib` 8 passed; `cargo test engine::runtime::tests --lib` 37 passed; `cargo check --all-targets` PASS; `cargo test --all-targets` 123 library + 123 integration tests passed, 0 failed; `cargo clippy --all-targets --all-features -- -D warnings` PASS; `git diff --check` PASS. Working tree contains only the pre-existing untracked `Cargo.lock`.
 
+## R-A7 bound and structurally validated audit events
 
-**Local verification:** pending. The maintainer must run the focused audit/runtime tests and repository gates on the published R-A6 checkpoint before this stage is marked verified.
+**Status:** **IMPLEMENTED / UNVERIFIED LOCALLY** on the current feature branch.
+
+R-A7 completes the first coordinator-side connection between Cognitive IR provenance and the emitted audit stream:
+
+- a coordinator may bind exactly one Cognitive IR program, and only before its first invocation is prepared;
+- the coordinator retains that immutable program binding and includes its existing provenance root on subsequent lifecycle and capability audit events;
+- an unbound coordinator continues to emit events with `None` provenance;
+- rebinding and late binding are rejected without changing coordinator state;
+- event-shape validation requires capability references for grant/consume events, both capability and transfer references for transfer events, and forbids capability/transfer references on invocation lifecycle events;
+- provenance references are rejected when the supplied audit binding has no provenance context;
+- validation remains observational and does not prove object existence, source-level attribution, host authenticity, authorization, or external effects.
+
+The binding is a program-root association, not a claim that each event originated at that exact source construct. Durable audit storage, cryptographic attestation, and host authentication remain out of scope.
+
+**Local verification:** pending. Run the focused audit/runtime tests and all repository gates on the published R-A7 checkpoint before marking this stage verified.
+
 
 ## Provenance P1.1 checkpoint
 
