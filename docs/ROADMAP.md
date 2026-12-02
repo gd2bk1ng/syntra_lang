@@ -51,11 +51,13 @@ This roadmap is directional, not a delivery-date promise. A stage is complete on
 - [x] Unique capability instances and affine ownership states.
 - [x] Staged transfer/return/abandonment architecture.
 - [x] Complete the integrated branch CI gate: formatting, check, tests, and Clippy.
-- [x] Run the full Rust gate on the maintainer's 8 GB fanless Linux rig (rustc/cargo 1.99.1; 200 tests passed, zero failures) at source checkpoint `de131804545a373378e0f8fab829bd0a65815efb`.
-- [ ] Complete an independent adversarial audit of runtime authority transitions.
-- [ ] Add property/state-machine tests for lifecycle and transfer invariants.
+- [x] Preserve the historical integrated-baseline verification record (200 tests passed, zero failures) at source checkpoint `de131804545a373378e0f8fab829bd0a65815efb`.
+- [x] Complete a targeted source audit and example-based regression hardening for R79 runtime authority transitions; see `docs/R79_ADVERSARIAL_AUDIT.md`.
+- [x] Run the latest R79 Rust validation gate locally (212 tests passed, zero failures) on the source/test content published as `479a366` (metadata-only amend of `80dab22`).
+- [ ] Complete an independent external adversarial review of runtime authority transitions.
+- [ ] Add property/state-machine tests for invocation lifecycle, transfer ancestry, affine consumption, return, abandonment, and failure atomicity.
 - [ ] Define trusted host bootstrap and audited host-effect adapter contract.
-- [ ] Keep untrusted program execution disabled until runtime authority is independently reviewed.
+- [x] Keep untrusted program execution disabled pending independent review of runtime authority, isolation, and host effects.
 
 ## Stage 5 — Execution and developer tooling
 
@@ -87,3 +89,13 @@ This roadmap is directional, not a delivery-date promise. A stage is complete on
 ## Completion criteria
 
 A checklist is not proof. Each milestone requires implementation evidence, tests, documentation, review of failure modes, and a recorded verification result for the exact commit.
+
+
+## SL2 execution reliability design
+
+- [x] Document the six proposed reliability patterns in `docs/SL2_EXECUTION_RELIABILITY_DESIGN.md`: resolution-bounded queries; pure operators and uncertainty propagation; causal separability/co-invalidation; bounded perturbative simulation; external boundary sanitization; observer-safe introspection.
+- [x] Define layer ownership, prerequisites, invariants, failure modes, performance evidence, staged acceptance gates, and explicit exclusions.
+- [ ] Freeze and version individual contracts before implementing any of the six patterns.
+- [ ] Implement no broad execution-engine work until R79 property/state-machine coverage and the relevant Kernel-owned prerequisites are reviewed.
+
+The six-pattern design is **DESIGN ONLY**. It does not mark any of the six capabilities as implemented and does not authorize untrusted execution, autonomous actions, or a general-purpose interpreter.
