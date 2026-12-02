@@ -1,0 +1,396 @@
+# Provenance Architecture
+
+**Status:** Design contract — implementation not yet claimed
+**Scope:** Source provenance, lineage, transformation boundaries, trust classification, and preservation through the compiler pipeline
+
+## 1. Purpose
+
+Provenance records where a cognitive artifact came from, what transformed it, and which
+other artifacts support or constrain it. It is a lineage mechanism, not a truth oracle.
+
+The first implementation goal is deliberately narrow: establish a stable, auditable
+provenance contract that can be carried from source syntax into verified semantic
+representations without introducing a runtime authority mechanism.
+
+This stage must not implement model inference, persistent audit storage, runtime policy,
+or host-effect authorization.
+
+## 2. Core distinction
+
+Provenance answers:
+
+> Where did this artifact originate, and how did it become this artifact?
+
+Epistemic verification answers:
+
+> Is this artifact admissible as knowledge or evidence for this operation?
+
+Authority answers:
+
+> Is this execution allowed to perform the requested operation?
+
+These questions remain separate.
+
+In particular:
+
+- provenance is not evidence by itself;
+- provenance is not proof of truth;
+- confidence is not provenance;
+- a source span is not a trusted identity;
+- a declared approval is not an authorization credential;
+- a capability identifier is not provenance.
+
+## 3. Current foundation
+
+The current compiler already has source-aware spans and borrowed source text:
+
+`Span` records byte offsets plus line/column information, while AST values borrow
+from the original source. Structural invariant validation already checks span bounds,
+UTF-8 boundaries, containment, sibling ordering, and source provenance.
+
+The current pipeline is:
+
+```
+Source
+  -> Lexer
+  -> Tokens + Spans
+  -> Parser
+  -> Raw AST
+  -> Structural validation
+  -> ValidatedProgram
+  -> Semantic verification
+  -> VerifiedProgram
+  -> SemanticProgram
+  -> CognitiveIrProgram
+```
+
+The existing span model is therefore the starting point, not a reason to introduce
+a second source-location system.
+
+## 4. Provenance model
+
+The first implementation should distinguish four concepts.
+
+### 4.1 Provenance identity
+
+A provenance identity names a lineage-bearing artifact within a compilation context.
+
+It must be:
+
+- deterministic where deterministic derivation is possible;
+- scoped to an explicit provenance context;
+- non-authoritative by construction;
+- unsuitable as a capability or authorization credential;
+- stable enough for diagnostics, comparison, and audit references.
+
+A future implementation may use a typed identifier such as `ProvenanceId`, but the
+identifier format is intentionally not fixed by this document.
+
+### 4.2 Origin
+
+An origin identifies the earliest known source of an artifact.
+
+For compiler-owned artifacts, the minimum origin information is:
+
+- source context identity;
+- source span;
+- source kind.
+
+The source context identity must be explicit so that an offset such as `0..12` cannot
+be mistaken for the same source location in another source buffer.
+
+### 4.3 Lineage edge
+
+A lineage edge records how one artifact relates to another.
+
+The initial edge vocabulary should be small and semantically explicit:
+
+| Edge | Meaning |
+|---|---|
+| `derived_from` | artifact was produced from another artifact |
+| `supports` | artifact provides supporting material for another artifact |
+| `transformed_from` | representation changed while preserving semantic lineage |
+| `constrained_by` | artifact is subject to a policy/constraint artifact |
+| `authorized_by` | artifact is associated with an authorization decision |
+
+`authorized_by` is a governance relationship, not proof that authorization was valid.
+Validity remains a separate verification/runtime concern.
+
+### 4.4 Trust classification
+
+Provenance must carry a trust classification rather than implicitly becoming trusted
+because it exists.
+
+The initial conceptual states are:
+
+- `Asserted` — supplied by an input boundary;
+- `Verified` — checked by a trusted mechanism;
+- `Derived` — produced by a verified transformation;
+- `Unknown` — unavailable or not verifiable.
+
+A future implementation may refine these states, but it must not collapse them into
+a boolean such as `trusted: true`.
+
+## 5. Provenance context
+
+Every provenance identity must be interpreted within an explicit context.
+
+The context prevents accidental identity reuse across:
+
+- different source buffers;
+- different compilation sessions;
+- different programs;
+- different runtime executions.
+
+Compiler provenance and runtime authority identifiers remain separate namespaces.
+
+A provenance identifier must never be accepted where a `CapabilityId`,
+`CapabilityInstanceId`, `InvocationId`, or approval credential is required.
+
+## 6. Pipeline preservation
+
+The minimum preservation contract is:
+
+```
+Source
+  |
+  +-- origin + span
+       |
+       v
+Raw AST
+       |
+       v
+ValidatedProgram
+       |
+       v
+VerifiedProgram
+       |
+       v
+SemanticProgram
+       |
+       v
+CognitiveIrProgram
+```
+
+Each lowering step must either:
+
+1. preserve the relevant provenance reference; or
+2. explicitly terminate it with a documented reason.
+
+Silent provenance loss is a correctness defect.
+
+The first implementation should prefer references to a shared provenance structure
+over copying large source strings into semantic nodes.
+
+## 7. Source provenance
+
+Source provenance must be anchored to the original source buffer.
+
+For an AST node with span `S`, the invariant is:
+
+```
+source[S.start..S.end]
+```
+
+must remain the source slice from which the node was parsed, subject to the existing
+UTF-8 and containment invariants.
+
+Derived semantic nodes may refer to the AST/source provenance rather than owning
+duplicated source text.
+
+This preserves the current borrowed AST architecture.
+
+## 8. Transformation provenance
+
+Semantic normalization can change representation without changing lineage.
+
+For example:
+
+```
+source text
+   -> Intent AST node
+   -> SemanticIntent
+```
+
+must retain enough provenance to answer:
+
+- which source construct produced the semantic object;
+- which source span established it;
+- which transformation produced the normalized representation.
+
+Cognitive IR lowering must preserve the same lineage boundary.
+
+The provenance contract does not require every runtime object to retain the entire
+source tree. It requires an auditable path back to the relevant origin or an explicit
+statement that the path is unavailable.
+
+## 9. Provenance graph invariants
+
+The implementation should enforce at least these invariants.
+
+### P-01: Context isolation
+
+A provenance reference from context A cannot be resolved as an artifact in context B.
+
+### P-02: Origin validity
+
+An origin span must satisfy the same source bounds and UTF-8 rules already enforced
+for AST spans.
+
+### P-03: No fabricated verified status
+
+An artifact cannot transition to `Verified` merely by copying or relabeling metadata.
+
+### P-04: Transformation continuity
+
+A verified compiler transformation must retain a lineage edge to its relevant input.
+
+### P-05: Explicit loss
+
+If a transformation intentionally discards provenance, the loss must be explicit and
+observable to the receiving contract.
+
+### P-06: Namespace separation
+
+Provenance identifiers cannot substitute for runtime authority identifiers.
+
+### P-07: No authority escalation
+
+Adding provenance metadata must never grant a capability, approval, or host authority.
+
+### P-08: Deterministic identity where required
+
+Equivalent deterministic compiler transformations should not require arbitrary identity
+generation merely to preserve lineage.
+
+## 10. Adversarial requirements
+
+The implementation stage must include negative tests for:
+
+1. cross-context provenance reuse;
+2. invalid source spans;
+3. forged `Verified` provenance;
+4. provenance dropped during semantic lowering;
+5. provenance dropped during Cognitive IR lowering;
+6. lineage pointing to an unrelated source node;
+7. provenance identifier used as a capability identifier;
+8. duplicate or ambiguous provenance identity within one context;
+9. intentional provenance loss without an explicit loss record.
+
+Where mutable state is introduced, rejection must occur before mutation and leave the
+provenance structure unchanged.
+
+## 11. Reference-model testing
+
+If the first implementation introduces a provenance graph or registry with mutable
+state, generated adversarial testing should follow the existing R79 pattern:
+
+- deterministic seeds;
+- independent test-only reference model;
+- generated accepted and rejected operations;
+- complete-state equality after rejected operations;
+- explicit cross-context and stale-reference cases.
+
+The reference model must remain test-only and must not become a production API.
+
+## 12. Runtime boundary
+
+This stage does not make provenance a runtime security mechanism.
+
+A runtime audit record may later reference compiler provenance, but:
+
+- provenance cannot authenticate a host;
+- provenance cannot authorize a capability;
+- provenance cannot prove that a host effect occurred;
+- an audit record cannot be considered authoritative merely because it contains a
+  provenance identifier.
+
+Authoritative runtime events require the trusted Kernel/runtime boundary.
+
+## 13. Proposed implementation sequence
+
+### P0 — Contract and types
+
+Introduce the smallest typed provenance primitives needed to represent:
+
+- provenance context;
+- provenance identity;
+- origin;
+- lineage edge;
+- trust classification.
+
+No parser grammar changes.
+
+### P1 — AST/validated integration
+
+Attach provenance references to existing source-bearing compiler structures without
+replacing `Span` or duplicating source text.
+
+Add structural validation for provenance context and origin consistency.
+
+### P2 — Semantic preservation
+
+Carry provenance through `VerifiedProgram -> SemanticProgram`.
+
+Add tests proving that representative intents, goals, effects, uncertainty, governance,
+and callable declarations retain their source lineage.
+
+### P3 — Cognitive IR preservation
+
+Carry the relevant semantic provenance into `CognitiveIrProgram`.
+
+Verify that provider-neutral lowering does not erase compiler lineage.
+
+### P4 — Adversarial hardening
+
+Add generated rejection tests for cross-context reuse, forged trust state, stale
+references, lineage mismatch, and provenance loss.
+
+Only after these gates pass should runtime audit integration be considered.
+
+## 14. Explicit non-goals
+
+This architecture does not yet define:
+
+- persistent provenance databases;
+- distributed provenance;
+- cryptographic source attestation;
+- model-generated evidence verification;
+- truth scoring;
+- general uncertainty propagation;
+- runtime audit storage;
+- host-effect authorization;
+- capability issuance;
+- autonomous adaptation.
+
+Those require separate contracts and trust-boundary analysis.
+
+## 15. Definition of done for the first implementation
+
+The first implementation is complete only when:
+
+- provenance types have explicit ownership and lifetime rules;
+- source origins are anchored to existing `Span` invariants;
+- context isolation is enforced;
+- verified provenance cannot be forged through public construction;
+- provenance survives the intended compiler lowering stages;
+- intentional loss is explicit;
+- provenance identifiers cannot cross into capability authority APIs;
+- positive and negative tests cover the contract;
+- generated adversarial tests are added where mutable state warrants them;
+- `cargo fmt --all -- --check`, targeted tests, `cargo check --all-targets`,
+  `cargo test --all-targets`, and clippy are run at the appropriate checkpoints;
+- documentation states exactly what is implemented and what remains unverified.
+
+## 16. Relationship to Cognitive Integrity Architecture
+
+This document is the first concrete implementation contract under the broader
+Cognitive Integrity Architecture.
+
+The broader architecture defines the separation between provenance, epistemic state,
+governance, capability authority, and execution. This document narrows that architecture
+to the first implementable slice: provenance lineage and preservation.
+
+No proposed provenance feature should be interpreted as implementing the later stages
+of evidence propagation, intent-to-action governance, deterministic/exploratory
+admission, or controlled adaptation.
