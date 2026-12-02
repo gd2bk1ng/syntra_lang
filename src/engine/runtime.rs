@@ -823,13 +823,13 @@ mod tests {
     }
 
     fn model_is_terminal(state: InvocationState) -> bool {
-        matches!(state, InvocationState::Returned | InvocationState::Abandoned)
+        matches!(
+            state,
+            InvocationState::Returned | InvocationState::Abandoned
+        )
     }
 
-    fn model_has_nonterminal_descendant(
-        model: &[ModelInvocation],
-        ancestor: InvocationId,
-    ) -> bool {
+    fn model_has_nonterminal_descendant(model: &[ModelInvocation], ancestor: InvocationId) -> bool {
         model.iter().any(|candidate| {
             if model_is_terminal(candidate.state) {
                 return false;
@@ -850,10 +850,7 @@ mod tests {
         })
     }
 
-    fn assert_runtime_matches_model(
-        coordinator: &RuntimeCoordinator,
-        model: &[ModelInvocation],
-    ) {
+    fn assert_runtime_matches_model(coordinator: &RuntimeCoordinator, model: &[ModelInvocation]) {
         let actual: Vec<_> = coordinator.invocations().collect();
         assert_eq!(actual.len(), model.len());
 
@@ -886,16 +883,7 @@ mod tests {
 
     #[test]
     fn generated_lifecycle_sequences_match_independent_reference_model() {
-        const SEEDS: [u64; 8] = [
-            1,
-            7,
-            42,
-            0x5EED,
-            0xC0FFEE,
-            0xDEADBEEF,
-            0x12345678,
-            0xA5A5A5A5,
-        ];
+        const SEEDS: [u64; 8] = [1, 7, 42, 0x5EED, 0xC0FFEE, 0xDEADBEEF, 0x12345678, 0xA5A5A5A5];
         const STEPS_PER_SEED: usize = 256;
 
         for seed in SEEDS {
@@ -956,8 +944,7 @@ mod tests {
                         }
                     }
                     2 => {
-                        let can_commit =
-                            model[target_index].state == InvocationState::Prepared;
+                        let can_commit = model[target_index].state == InvocationState::Prepared;
                         let result = coordinator.commit(target);
                         if can_commit {
                             result.unwrap();
@@ -968,8 +955,7 @@ mod tests {
                         can_commit
                     }
                     3 => {
-                        let can_execute =
-                            model[target_index].state == InvocationState::Committed;
+                        let can_execute = model[target_index].state == InvocationState::Committed;
                         let result = coordinator.begin_execution(target);
                         if can_execute {
                             result.unwrap();
@@ -992,9 +978,8 @@ mod tests {
                         can_return
                     }
                     _ => {
-                        let can_abandon =
-                            model[target_index].state == InvocationState::Executing
-                                && !model_has_nonterminal_descendant(&model, target);
+                        let can_abandon = model[target_index].state == InvocationState::Executing
+                            && !model_has_nonterminal_descendant(&model, target);
                         let result = coordinator.abandon_invocation(target);
                         if can_abandon {
                             result.unwrap();
