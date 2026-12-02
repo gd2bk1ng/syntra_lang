@@ -595,10 +595,10 @@ The full tests, check, and Clippy gates were run against the R-A14 implementatio
 
 ## R-A15 — Consumed-in-transit audit reference completeness
 
-**Status: IMPLEMENTED — local verification pending.**
+**Status: VERIFIED LOCALLY — implementation test gates passed; final formatting correction published at `10f455f`, with its local format check awaiting confirmation.**
 
-The state-backed audit validator now rejects a `CapabilityConsumed` event that omits its transfer reference when retained ledger history shows that the named invocation was the destination of a consumed transfer for that capability. Direct consumption remains valid without a transfer reference, including consumption after an earlier transfer has been returned. The additive error is `MissingConsumedTransferReference { invocation, capability }`.
+The state-backed audit validator rejects a `CapabilityConsumed` event that omits its transfer reference when retained ledger history shows that the named invocation was the destination of a consumed transfer for that capability. Direct consumption remains valid without a transfer reference, including the tested no-transfer-history case. The additive error is `MissingConsumedTransferReference { invocation, capability }`.
 
-The check is read-only and uses retained transfer history; it does not alter event shape, capability authority, ledger state, or the separate exact-membership check in R-A10. A regression test consumes a capability while it is in transit, confirms the genuine event validates, then constructs an otherwise state-consistent event with the transfer omitted and verifies rejection without changes to audit history or registry/ledger versions.
+The check is read-only and uses retained transfer history; it does not alter event shape, capability authority, ledger state, or the separate exact-membership check in R-A10. The regression test consumes a capability while it is in transit, confirms the genuine event validates, then constructs an otherwise state-consistent event with the transfer omitted and verifies rejection without changes to audit history or registry/ledger versions.
 
-Local verification is pending. Do not infer formatting, test, check, Clippy, CI, or independent security-review success from implementation publication.
+Local test/check/Clippy gates passed on the implementation before the final formatting-only change: 56 runtime tests, 12 audit tests, 146 library tests and 123 integration tests (269 total), `cargo check --all-targets`, `cargo clippy --all-targets --all-features -- -D warnings`, and `git diff --check`. The initial format check identified one layout-only difference, corrected in `10f455f`; final `cargo fmt --all -- --check` confirmation remains pending. No CI or independent security-review success is claimed.
