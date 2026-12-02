@@ -86,6 +86,11 @@ impl<'src> SemanticProgram<'src> {
                             .params
                             .iter()
                             .map(|parameter| SemanticParameter {
+                                provenance: ast_provenance(
+                                    program.validated_program().provenance(),
+                                    AstArtifactKind::Parameter,
+                                    parameter.span,
+                                ),
                                 name: parameter.name,
                                 type_name: parameter.ty.name,
                                 span: parameter.span,
@@ -249,10 +254,10 @@ impl<'src> SemanticGoal<'src> {
                     semantic.priority = Some(SemanticExpression::from_ast(value, source, provenance))
                 }
                 GoalMember::Condition { value, .. } => {
-                    semantic.condition = Some(SemanticExpression::from_ast(value, source))
+                    semantic.condition = Some(SemanticExpression::from_ast(value, source, provenance))
                 }
                 GoalMember::Target { value, .. } => {
-                    semantic.target = Some(SemanticExpression::from_ast(value, source))
+                    semantic.target = Some(SemanticExpression::from_ast(value, source, provenance))
                 }
             }
         }
@@ -270,7 +275,7 @@ pub struct SemanticEffect<'src> {
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct SemanticUncertainty<'src> {
-    pub provenance: AstProvenanceRecord,
+    pub provenance: Option<AstProvenanceRecord>,
     pub confidence: Option<SemanticExpression<'src>>,
     pub assumptions: Vec<SemanticText<'src>>,
     pub evidence: Vec<SemanticExpression<'src>>,
@@ -284,14 +289,18 @@ impl<'src> SemanticUncertainty<'src> {
         provenance: &crate::provenance::AstProvenanceIndex,
     ) -> Self {
         let mut result = Self {
-            provenance: ast_provenance(provenance, AstArtifactKind::Uncertainty, value.span),
+            provenance: Some(ast_provenance(
+                provenance,
+                AstArtifactKind::Uncertainty,
+                value.span,
+            )),
             ..Default::default()
         };
 
         for member in &value.members {
             match member {
                 UncertaintyMember::Confidence { value, .. } => {
-                    result.confidence = Some(SemanticExpression::from_ast(value, source))
+                    result.confidence = Some(SemanticExpression::from_ast(value, source, provenance))
                 }
                 UncertaintyMember::Assumption { value, span } => {
                     result.assumptions.push(SemanticText {
@@ -306,7 +315,7 @@ impl<'src> SemanticUncertainty<'src> {
                 }
                 UncertaintyMember::Evidence { value, .. } => result
                     .evidence
-                    .push(SemanticExpression::from_ast(value, source)),
+                    .push(SemanticExpression::from_ast(value, source, provenance)),
                 UncertaintyMember::Source { value, span } => {
                     result.sources.push(SemanticText {
                         provenance: ast_provenance(
@@ -327,7 +336,7 @@ impl<'src> SemanticUncertainty<'src> {
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct SemanticGovernance<'src> {
-    pub provenance: AstProvenanceRecord,
+    pub provenance: Option<AstProvenanceRecord>,
     pub requires: Vec<SemanticText<'src>>,
     pub approvals: Vec<SemanticText<'src>>,
     pub policies: Vec<SemanticText<'src>>,
@@ -340,7 +349,14 @@ impl<'src> SemanticGovernance<'src> {
         source: &'src str,
         provenance: &crate::provenance::AstProvenanceIndex,
     ) -> Self {
-        let mut result = Self::default();
+        let mut result = Self {
+            provenance: Some(ast_provenance(
+                provenance,
+                AstArtifactKind::Governance,
+                value.span,
+            )),
+            ..Default::default()
+        };
 
         for member in &value.members {
             match member {
