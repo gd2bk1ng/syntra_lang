@@ -141,7 +141,7 @@ impl<'src> CognitiveIrProgram<'src> {
     ///
     /// No model, provider, network service, or paid API is selected here.
     pub fn from_semantic(semantic: SemanticProgram<'src>) -> Self {
-        let provenance = semantic.provenance.clone();
+        let provenance = semantic.provenance;
 
         Self {
             provenance,
