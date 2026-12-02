@@ -4,6 +4,7 @@
 //! selecting a foundation model, provider, network service, or runtime.
 //! Provider selection belongs downstream to the Syntra Kernel execution planner.
 
+use crate::provenance::AstProvenanceRecord;
 use crate::semantic::SemanticProgram;
 
 /// Provider-neutral model capabilities that a cognitive operation may require.
@@ -126,6 +127,11 @@ impl Default for ExecutionPolicy {
 /// A provider-neutral Cognitive IR program.
 #[derive(Debug, PartialEq)]
 pub struct CognitiveIrProgram<'src> {
+    /// Provenance of the semantic program root carried into the IR boundary.
+    ///
+    /// This is copied from the existing semantic provenance record; it does not
+    /// create a new provenance identity space or upgrade provenance trust.
+    pub provenance: AstProvenanceRecord,
     pub semantic: SemanticProgram<'src>,
     pub execution: ExecutionPolicy,
 }
@@ -135,7 +141,10 @@ impl<'src> CognitiveIrProgram<'src> {
     ///
     /// No model, provider, network service, or paid API is selected here.
     pub fn from_semantic(semantic: SemanticProgram<'src>) -> Self {
+        let provenance = semantic.provenance.clone();
+
         Self {
+            provenance,
             semantic,
             execution: ExecutionPolicy::default(),
         }
@@ -158,6 +167,8 @@ mod tests {
         let ir = CognitiveIrProgram::from_semantic(semantic);
 
         assert_eq!(ir.semantic.intents.len(), 1);
+        assert_eq!(ir.provenance, ir.semantic.provenance);
+        assert_eq!(ir.provenance.context(), ir.semantic.provenance.context());
         assert!(ir.execution.constraints.local_only);
         assert!(!ir.execution.constraints.allow_paid_services);
         assert!(
