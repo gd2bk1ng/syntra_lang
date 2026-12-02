@@ -2526,7 +2526,9 @@ mod tests {
         capability: CapabilityInstanceId,
         model: OwnershipModel,
     ) {
-        let instance = ledger.instance(capability).expect("modeled capability exists");
+        let instance = ledger
+            .instance(capability)
+            .expect("modeled capability exists");
         assert_eq!(instance.owner(), model.owner);
         assert_eq!(instance.state(), model.state);
 
@@ -2591,13 +2593,15 @@ mod tests {
 
             let version_before_rejection = ledger.version();
             let transfers_before_rejection = ledger.transfers.clone();
-            assert!(ledger
-                .transfer_batch(
-                    root,
-                    &[CapabilityTransferRequest::new(capability, grandchild)],
-                    resolve,
-                )
-                .is_err());
+            assert!(
+                ledger
+                    .transfer_batch(
+                        root,
+                        &[CapabilityTransferRequest::new(capability, grandchild)],
+                        resolve,
+                    )
+                    .is_err()
+            );
             assert_eq!(ledger.version(), version_before_rejection);
             assert_eq!(ledger.transfers, transfers_before_rejection);
             assert_ownership_model(&ledger, capability, model);
@@ -2702,5 +2706,4 @@ mod tests {
             }
         }
     }
-
 }
