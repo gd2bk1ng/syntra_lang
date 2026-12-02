@@ -663,6 +663,18 @@ mod tests {
         let model = SemanticProgram::from_verified(&verified);
         let index = verified.validated_program().provenance();
 
+        for (position, record) in index.records().iter().enumerate() {
+            assert!(
+                !index.records()[..position].iter().any(|previous| {
+                    previous.kind() == record.kind()
+                        && previous.node().origin().span() == record.node().origin().span()
+                }),
+                "semantic lookup key must be unique: {:?} at {:?}",
+                record.kind(),
+                record.node().origin().span()
+            );
+        }
+
         assert_record_matches(index, model.provenance, AstArtifactKind::Program, verified.program().span);
 
         for callable in &model.callables {
