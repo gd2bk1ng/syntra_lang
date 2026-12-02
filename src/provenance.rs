@@ -449,10 +449,7 @@ impl AstProvenanceIndex {
     /// method establishes that each referenced identity is an actual record
     /// owned by this immutable index.
     pub fn validate_edge(&self, edge: LineageEdge) -> Result<(), ProvenanceError> {
-        for (id, missing_error) in [
-            (edge.source(), ProvenanceError::UnknownSource),
-            (edge.target(), ProvenanceError::UnknownTarget),
-        ] {
+        for (id, is_source) in [(edge.source(), true), (edge.target(), false)] {
             if id.context() != self.context {
                 return Err(ProvenanceError::ContextMismatch {
                     expected: self.context,
@@ -461,7 +458,11 @@ impl AstProvenanceIndex {
             }
 
             if self.get(id).is_none() {
-                return Err(missing_error(id));
+                return Err(if is_source {
+                    ProvenanceError::UnknownSource(id)
+                } else {
+                    ProvenanceError::UnknownTarget(id)
+                });
             }
         }
 
