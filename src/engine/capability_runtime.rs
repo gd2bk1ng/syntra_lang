@@ -1256,9 +1256,10 @@ impl CapabilityLedger {
                         return Err(CapabilityRuntimeError::RegistryInvariantViolation);
                     }
                     if let Some(parent_id) = transfer.parent_transfer {
-                        let parent = self.transfers.get(&parent_id).ok_or(
-                            CapabilityRuntimeError::InvalidTerminationAncestry(*id),
-                        )?;
+                        let parent = self
+                            .transfers
+                            .get(&parent_id)
+                            .ok_or(CapabilityRuntimeError::InvalidTerminationAncestry(*id))?;
                         if matches!(
                             parent.state,
                             CapabilityTransferState::Returned | CapabilityTransferState::Abandoned
