@@ -23,6 +23,116 @@ impl ProvenanceContextId {
     }
 }
 
+/// Compiler-minted source-buffer context identities are process-unique.
+///
+/// This allocator carries identity only; it is not an authorization or security
+/// boundary. Explicitly constructed context IDs remain caller-assigned labels.
+static NEXT_COMPILER_CONTEXT_ID: std::sync::atomic::AtomicU64 =
+    std::sync::atomic::AtomicU64::new(1);
+
+impl ProvenanceContextId {
+    pub(crate) fn fresh_compiler_context() -> Option<Self> {
+        use std::sync::atomic::Ordering;
+
+        NEXT_COMPILER_CONTEXT_ID
+            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |current| {
+                current.checked_add(1)
+            })
+            .ok()
+            .map(Self)
+    }
+}
+
+/// The kind of AST artifact indexed at the validated-program boundary.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum AstArtifactKind {
+    Program,
+    Function,
+    Intent,
+    Rule,
+}
+
+/// Provenance for one source-bearing AST artifact.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AstProvenanceRecord {
+    kind: AstArtifactKind,
+    node: ProvenanceNode,
+}
+
+impl AstProvenanceRecord {
+    pub const fn kind(self) -> AstArtifactKind {
+        self.kind
+    }
+
+    pub const fn node(self) -> ProvenanceNode {
+        self.node
+    }
+}
+
+/// Immutable provenance sidecar for a structurally validated AST.
+///
+/// P1 indexes the program root and top-level declarations. IDs are assigned in
+/// deterministic preorder (program first, then declaration order) within the
+/// newly minted compilation context. This index does not duplicate source text
+/// or replace AST spans.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AstProvenanceIndex {
+    context: ProvenanceContextId,
+    records: Vec<AstProvenanceRecord>,
+}
+
+impl AstProvenanceIndex {
+    pub(crate) fn from_program(program: &crate::ast::Program<'_>, context: ProvenanceContextId) -> Self {
+        let mut records = Vec::with_capacity(program.declarations.len() + 1);
+        records.push(AstProvenanceRecord {
+            kind: AstArtifactKind::Program,
+            node: ProvenanceNode::new(
+                ProvenanceId::new(context, 0),
+                ProvenanceOrigin::new(context, program.span),
+                ProvenanceTrust::asserted(),
+            ).expect("program provenance uses one context"),
+        });
+
+        for (index, declaration) in program.declarations.iter().enumerate() {
+            let (kind, span) = match declaration {
+                crate::ast::Declaration::Function(value) => (AstArtifactKind::Function, value.span),
+                crate::ast::Declaration::Intent(value) => (AstArtifactKind::Intent, value.span),
+                crate::ast::Declaration::Rule(value) => (AstArtifactKind::Rule, value.span),
+            };
+            let local = u64::try_from(index)
+                .expect("an allocated declaration vector must fit in u64")
+                .checked_add(1)
+                .expect("program root reserves provenance ID zero");
+            records.push(AstProvenanceRecord {
+                kind,
+                node: ProvenanceNode::new(
+                    ProvenanceId::new(context, local),
+                    ProvenanceOrigin::new(context, span),
+                    ProvenanceTrust::asserted(),
+                ).expect("AST provenance uses one context"),
+            });
+        }
+
+        Self { context, records }
+    }
+
+    pub const fn context(&self) -> ProvenanceContextId {
+        self.context
+    }
+
+    pub fn records(&self) -> &[AstProvenanceRecord] {
+        &self.records
+    }
+
+    pub fn get(&self, id: ProvenanceId) -> Option<&AstProvenanceRecord> {
+        if id.context() != self.context {
+            return None;
+        }
+        self.records.get(usize::try_from(id.local()).ok()?)
+            .filter(|record| record.node.id() == id)
+    }
+}
+
 /// Identifies an artifact within one provenance context.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ProvenanceId {
