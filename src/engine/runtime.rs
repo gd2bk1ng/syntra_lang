@@ -1147,10 +1147,7 @@ mod tests {
             .grant_capability(&manager, root, CapabilityId::ReadFile)
             .unwrap();
         let transfer = coordinator
-            .transfer_batch(
-                root,
-                &[CapabilityTransferRequest::new(transferred, child)],
-            )
+            .transfer_batch(root, &[CapabilityTransferRequest::new(transferred, child)])
             .unwrap()[0];
 
         let started = coordinator
@@ -1193,17 +1190,17 @@ mod tests {
 
         coordinator.return_invocation(child).unwrap();
         let returned = coordinator.audit_events().last().copied().unwrap();
-        assert_eq!(
-            returned.kind(),
-            RuntimeAuditEventKind::InvocationReturned
-        );
+        assert_eq!(returned.kind(), RuntimeAuditEventKind::InvocationReturned);
         let transfer_return = coordinator
             .audit_events()
             .iter()
             .copied()
             .find(|event| event.kind() == RuntimeAuditEventKind::CapabilityTransferReturned)
             .unwrap();
-        assert_eq!(coordinator.validate_audit_event_state(transfer_return), Ok(()));
+        assert_eq!(
+            coordinator.validate_audit_event_state(transfer_return),
+            Ok(())
+        );
     }
 
     #[test]
@@ -1218,10 +1215,7 @@ mod tests {
             .grant_capability(&manager, root, CapabilityId::ReadFile)
             .unwrap();
         let transfer = coordinator
-            .transfer_batch(
-                root,
-                &[CapabilityTransferRequest::new(capability, child)],
-            )
+            .transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)])
             .unwrap()[0];
         coordinator.abandon_invocation(child).unwrap();
 
@@ -1229,9 +1223,7 @@ mod tests {
             .audit_events()
             .iter()
             .copied()
-            .find(|event| {
-                event.kind() == RuntimeAuditEventKind::CapabilityTransferAbandoned
-            })
+            .find(|event| event.kind() == RuntimeAuditEventKind::CapabilityTransferAbandoned)
             .unwrap();
         assert_eq!(abandoned.invocation(), child);
         assert_eq!(abandoned.capability(), Some(capability));
