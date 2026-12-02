@@ -463,9 +463,7 @@ impl RuntimeCoordinator {
             }
             RuntimeAuditEventKind::InvocationStarted => matches!(
                 invocation.state(),
-                InvocationState::Executing
-                    | InvocationState::Returned
-                    | InvocationState::Abandoned
+                InvocationState::Executing | InvocationState::Returned | InvocationState::Abandoned
             ),
             RuntimeAuditEventKind::InvocationReturned => {
                 invocation.state() == InvocationState::Returned
@@ -3047,10 +3045,8 @@ mod tests {
         let invocation = coordinator.prepare_root().unwrap();
         // Same provenance context and a valid lifecycle state, but not the
         // exact program-root provenance attached to the retained event.
-        let fabricated_provenance = crate::provenance::ProvenanceId::new(
-            binding.provenance_root().context(),
-            u64::MAX,
-        );
+        let fabricated_provenance =
+            crate::provenance::ProvenanceId::new(binding.provenance_root().context(), u64::MAX);
         let fabricated = RuntimeAuditEvent::new(
             invocation,
             RuntimeAuditEventKind::InvocationPrepared,
