@@ -388,6 +388,20 @@ The enduring non-goals remain persistent storage, source attestation, evidence
 verification, runtime audit records, and authority enforcement.
 
 
+
+
+## R-A10 — Coordinator-retained audit event validation
+
+**Status:** **IMPLEMENTED — LOCAL VERIFICATION PENDING** on the published feature branch.
+
+R-A10 adds `RuntimeCoordinator::validate_audit_event_recorded`. It first runs the R-A9 state-backed validator, then requires exact value equality with an event retained in that coordinator's immutable audit-log view. Structurally valid, state-consistent events fabricated by a caller are rejected with `RuntimeAuditError::UnrecordedAuditEvent` when they are not present in the retained log.
+
+The existing contracts remain separate: `RuntimeAuditEvent::validate_against` checks shape and identity domains; `validate_audit_event_state` checks retained runtime references and available relationships; `validate_audit_event_recorded` additionally checks exact membership in this coordinator's retained event history.
+
+The membership check is read-only. It does not provide cryptographic integrity, tamper-resistant or durable storage, stable event IDs, host authentication, provenance authenticity, or proof that an external effect occurred. It must not be described as a security attestation.
+
+Focused tests cover acceptance of a genuine retained event and rejection of fabricated lifecycle and capability events whose referenced runtime records exist, including assertions that audit history and registry/ledger versions remain unchanged.
+
 ## R-A9 — State-backed runtime audit reference validation
 
 **Status:** **VERIFIED LOCALLY** on the current feature branch at source checkpoint `ba01cb276069acbdbd83e97846553f807190ba30`, with formatting-only follow-up through `47cc0dc9ed2a2bbf574ca2e0de571462737d302d`.
