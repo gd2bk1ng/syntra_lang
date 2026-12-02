@@ -1,6 +1,6 @@
 # Provenance Architecture
 
-**Status:** P0, P1.1, P1.2, P2, P3, and P4.1–P4.5 locally verified. R-A1/R-A2 runtime audit boundary implemented on the feature branch; local verification pending. Checkpoint chronology is recorded in `docs/IMPLEMENTATION_STATUS.md`.  
+**Status:** P0, P1.1, P1.2, P2, P3, and P4.1–P4.5 locally verified. Runtime audit boundary R-A1–R-A6 locally verified; R-A7 implemented and awaiting local verification. Checkpoint chronology is recorded in `docs/IMPLEMENTATION_STATUS.md`.  
 **Scope:** Source provenance, lineage, transformation boundaries, trust classification, and preservation through the compiler pipeline
 
 ## 1. Purpose
@@ -313,7 +313,7 @@ The reference model must remain test-only and must not become a production API.
 
 This stage does not make provenance a runtime security mechanism.
 
-A runtime audit record may later reference compiler provenance, but:
+A runtime audit record may reference the Cognitive IR program-root provenance through an explicit coordinator binding, but:
 
 - provenance cannot authenticate a host;
 - provenance cannot authorize a capability;
