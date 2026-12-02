@@ -569,7 +569,7 @@ The full suite includes the audit unit tests (12 passed). The earlier R-A13 impl
 
 ## R-A14 — Transfer endpoint owner binding
 
-**Status: IMPLEMENTED — local verification pending.**
+**Status: VERIFIED LOCALLY — feature-branch checkpoint `c29a4f8b6ed09181cc3fd7534c01446943968033` (2026-12-02).**
 
 State-backed audit validation now cross-checks both invocation endpoints retained by every referenced capability transfer against the immutable owner identities in the coordinator registry. This applies to transfer-start, transfer-return, transfer-abandon, consumed-in-transit, and the earliest transfer used to reconstruct a capability's original grant owner. A mismatch returns `TransferOwnerMismatch` identifying the transfer and inconsistent invocation. Missing endpoint invocations are rejected as `UnknownInvocation`.
 
@@ -577,4 +577,16 @@ The capability ledger already validates internal transfer lineage and owner cont
 
 Adversarial tests deliberately corrupt a retained source owner and a retained destination owner, then verify that state-backed validation rejects the corresponding transfer events without changing audit history or registry/ledger versions. These tests exercise an internally inconsistent retained-state boundary; they do not imply that public callers can mutate these private records.
 
-Local verification is pending. Do not treat implementation publication as passing formatting, tests, check, Clippy, CI, or independent security review.
+### Local verification — 2026-12-02
+
+The maintainer reported:
+- `cargo fmt --all -- --check` — PASS at final formatting checkpoint `c29a4f8`.
+- `cargo test engine::runtime::tests --lib` — **55 passed, 0 failed**.
+- `cargo test engine::audit::tests --lib` — **12 passed, 0 failed**.
+- `cargo check --all-targets` — PASS.
+- `cargo test --all-targets` — **268 passed, 0 failed** (145 library tests and 123 integration tests).
+- `cargo clippy --all-targets --all-features -- -D warnings` — PASS.
+- `git diff --check` — PASS.
+- Branch synchronized with origin; only the untracked local `Cargo.lock` remained and was preserved.
+
+The full tests, check, and Clippy gates were run against the R-A14 implementation before the final formatting-only commits. The maintainer then pulled the formatting-only commits and confirmed formatting and diff checks passed. This is local verification, not CI success, independent security review, cryptographic integrity, host authentication, persistence, external-effect proof, or production-readiness certification.
