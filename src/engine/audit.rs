@@ -223,6 +223,37 @@ impl RuntimeAuditEvent {
     }
 }
 
+/// Read-only collection of runtime audit events emitted by the coordinator.
+///
+/// The log records successful lifecycle observations in execution order. It is
+/// deliberately not an authority mechanism and does not prove external effects.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RuntimeAuditLog {
+    events: Vec<RuntimeAuditEvent>,
+}
+
+impl RuntimeAuditLog {
+    pub const fn new() -> Self {
+        Self { events: Vec::new() }
+    }
+
+    pub fn events(&self) -> &[RuntimeAuditEvent] {
+        &self.events
+    }
+
+    pub const fn len(&self) -> usize {
+        self.events.len()
+    }
+
+    pub const fn is_empty(&self) -> bool {
+        self.events.is_empty()
+    }
+
+    pub(crate) fn record(&mut self, event: RuntimeAuditEvent) {
+        self.events.push(event);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
