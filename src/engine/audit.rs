@@ -1,0 +1,324 @@
+//! Runtime audit vocabulary and typed cross-domain references.
+//!
+//! This module is intentionally observational. It does not mutate the runtime
+//! registry or capability ledger, grant authority, authenticate a host, or prove
+//! that an external-world effect occurred.
+//!
+//! Audit events may associate runtime identities with compiler provenance, but
+//! each identity remains owned by its original authority boundary.
+
+use super::capability_runtime::{CapabilityInstanceId, TransferId};
+use super::identity::LedgerId;
+use super::runtime::{InvocationId, RegistryId};
+use crate::provenance::{ProvenanceContextId, ProvenanceId};
+
+/// The runtime event vocabulary exposed by the first audit boundary.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum RuntimeAuditEventKind {
+    InvocationPrepared,
+    InvocationCommitted,
+    InvocationStarted,
+    InvocationReturned,
+    InvocationAbandoned,
+    CapabilityGranted,
+    CapabilityTransferStarted,
+    CapabilityTransferReturned,
+    CapabilityTransferAbandoned,
+    CapabilityConsumed,
+}
+
+/// Runtime identity binding against which an audit event can be validated.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RuntimeAuditBinding {
+    registry_id: RegistryId,
+    ledger_id: LedgerId,
+    provenance_context: Option<ProvenanceContextId>,
+}
+
+impl RuntimeAuditBinding {
+    pub const fn new(
+        registry_id: RegistryId,
+        ledger_id: LedgerId,
+        provenance_context: Option<ProvenanceContextId>,
+    ) -> Self {
+        Self {
+            registry_id,
+            ledger_id,
+            provenance_context,
+        }
+    }
+
+    pub const fn registry_id(self) -> RegistryId {
+        self.registry_id
+    }
+
+    pub const fn ledger_id(self) -> LedgerId {
+        self.ledger_id
+    }
+
+    pub const fn provenance_context(self) -> Option<ProvenanceContextId> {
+        self.provenance_context
+    }
+}
+
+/// Errors produced when an audit event crosses an established identity boundary.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RuntimeAuditError {
+    ForeignInvocation {
+        expected: RegistryId,
+        actual: RegistryId,
+    },
+    ForeignCapability {
+        expected: LedgerId,
+        actual: LedgerId,
+    },
+    ForeignTransfer {
+        expected: LedgerId,
+        actual: LedgerId,
+    },
+    ForeignProvenance {
+        expected: ProvenanceContextId,
+        actual: ProvenanceContextId,
+    },
+}
+
+/// A typed, observational reference from one runtime event to existing
+/// compiler/runtime identities.
+///
+/// None is meaningful: the runtime must not fabricate provenance or capability
+/// relationships merely because an event exists.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RuntimeAuditEvent {
+    invocation: InvocationId,
+    kind: RuntimeAuditEventKind,
+    provenance: Option<ProvenanceId>,
+    capability: Option<CapabilityInstanceId>,
+    transfer: Option<TransferId>,
+}
+
+impl RuntimeAuditEvent {
+    pub const fn new(
+        invocation: InvocationId,
+        kind: RuntimeAuditEventKind,
+        provenance: Option<ProvenanceId>,
+        capability: Option<CapabilityInstanceId>,
+        transfer: Option<TransferId>,
+    ) -> Self {
+        Self {
+            invocation,
+            kind,
+            provenance,
+            capability,
+            transfer,
+        }
+    }
+
+    pub const fn invocation(self) -> InvocationId {
+        self.invocation
+    }
+
+    pub const fn kind(self) -> RuntimeAuditEventKind {
+        self.kind
+    }
+
+    pub const fn provenance(self) -> Option<ProvenanceId> {
+        self.provenance
+    }
+
+    pub const fn capability(self) -> Option<CapabilityInstanceId> {
+        self.capability
+    }
+
+    pub const fn transfer(self) -> Option<TransferId> {
+        self.transfer
+    }
+
+    /// Validate identity ownership without changing runtime state.
+    ///
+    /// This proves only that the referenced IDs belong to the supplied runtime
+    /// domains and, when present, the supplied provenance context. It does not
+    /// prove that an effect happened or that provenance is true/authenticated.
+    pub fn validate_against(self, binding: RuntimeAuditBinding) -> Result<(), RuntimeAuditError> {
+        if self.invocation.registry_id() != binding.registry_id {
+            return Err(RuntimeAuditError::ForeignInvocation {
+                expected: binding.registry_id,
+                actual: self.invocation.registry_id(),
+            });
+        }
+
+        if let Some(capability) = self.capability {
+            if capability.ledger_id() != binding.ledger_id {
+                return Err(RuntimeAuditError::ForeignCapability {
+                    expected: binding.ledger_id,
+                    actual: capability.ledger_id(),
+                });
+            }
+        }
+
+        if let Some(transfer) = self.transfer {
+            if transfer.ledger_id() != binding.ledger_id {
+                return Err(RuntimeAuditError::ForeignTransfer {
+                    expected: binding.ledger_id,
+                    actual: transfer.ledger_id(),
+                });
+            }
+        }
+
+        if let (Some(provenance), Some(expected)) = (self.provenance, binding.provenance_context) {
+            if provenance.context() != expected {
+                return Err(RuntimeAuditError::ForeignProvenance {
+                    expected,
+                    actual: provenance.context(),
+                });
+            }
+        }
+
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::engine::{CapabilityId, CapabilityTransferRequest, RuntimeCoordinator};
+
+    #[test]
+    fn audit_event_accepts_matching_runtime_and_provenance_domains() {
+        let (coordinator, _) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let invocation = coordinator.prepare_root().unwrap();
+        let provenance = ProvenanceId::new(ProvenanceContextId::new(7), 1);
+        let event = RuntimeAuditEvent::new(
+            invocation,
+            RuntimeAuditEventKind::InvocationPrepared,
+            Some(provenance),
+            None,
+            None,
+        );
+        let binding = RuntimeAuditBinding::new(
+            coordinator.registry_id(),
+            coordinator.capability_ledger_id(),
+            Some(provenance.context()),
+        );
+
+        assert_eq!(event.validate_against(binding), Ok(()));
+    }
+
+    #[test]
+    fn audit_event_rejects_foreign_invocation_without_mutation() {
+        let (first, _) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let (second, _) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let invocation = second.prepare_root().unwrap();
+        let binding =
+            RuntimeAuditBinding::new(first.registry_id(), first.capability_ledger_id(), None);
+        let event = RuntimeAuditEvent::new(
+            invocation,
+            RuntimeAuditEventKind::InvocationPrepared,
+            None,
+            None,
+            None,
+        );
+
+        assert!(matches!(
+            event.validate_against(binding),
+            Err(RuntimeAuditError::ForeignInvocation { .. })
+        ));
+    }
+
+    #[test]
+    fn audit_event_rejects_foreign_provenance_context() {
+        let (coordinator, _) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let invocation = coordinator.prepare_root().unwrap();
+        let provenance = ProvenanceId::new(ProvenanceContextId::new(2), 1);
+        let binding = RuntimeAuditBinding::new(
+            coordinator.registry_id(),
+            coordinator.capability_ledger_id(),
+            Some(ProvenanceContextId::new(1)),
+        );
+        let event = RuntimeAuditEvent::new(
+            invocation,
+            RuntimeAuditEventKind::InvocationStarted,
+            Some(provenance),
+            None,
+            None,
+        );
+
+        assert!(matches!(
+            event.validate_against(binding),
+            Err(RuntimeAuditError::ForeignProvenance { .. })
+        ));
+    }
+
+    #[test]
+    fn audit_event_rejects_foreign_capability_and_transfer_ledgers() {
+        let (mut first, first_manager) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let (mut second, second_manager) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+
+        let first_invocation = first.prepare_root().unwrap();
+        first.commit(first_invocation).unwrap();
+        first.begin_execution(first_invocation).unwrap();
+        let foreign_capability = first
+            .grant_capability(&first_manager, first_invocation, CapabilityId::ReadFile)
+            .unwrap();
+
+        let first_child = first.prepare_child(first_invocation).unwrap();
+        first.commit(first_child).unwrap();
+        first.begin_execution(first_child).unwrap();
+        let foreign_transfer = first
+            .transfer_batch(
+                first_invocation,
+                &[CapabilityTransferRequest::new(
+                    foreign_capability,
+                    first_child,
+                )],
+            )
+            .unwrap()[0];
+
+        let invocation = second.prepare_root().unwrap();
+        second.commit(invocation).unwrap();
+        second.begin_execution(invocation).unwrap();
+
+        let binding =
+            RuntimeAuditBinding::new(second.registry_id(), second.capability_ledger_id(), None);
+
+        let foreign_capability_event = RuntimeAuditEvent::new(
+            invocation,
+            RuntimeAuditEventKind::CapabilityGranted,
+            None,
+            Some(foreign_capability),
+            None,
+        );
+        assert!(matches!(
+            foreign_capability_event.validate_against(binding),
+            Err(RuntimeAuditError::ForeignCapability { .. })
+        ));
+
+        let foreign_transfer_event = RuntimeAuditEvent::new(
+            invocation,
+            RuntimeAuditEventKind::CapabilityTransferStarted,
+            None,
+            None,
+            Some(foreign_transfer),
+        );
+        assert!(matches!(
+            foreign_transfer_event.validate_against(binding),
+            Err(RuntimeAuditError::ForeignTransfer { .. })
+        ));
+
+        let local_capability = second
+            .grant_capability(&second_manager, invocation, CapabilityId::ReadFile)
+            .unwrap();
+        assert_eq!(
+            second
+                .capability_instance(local_capability)
+                .unwrap()
+                .id(),
+            local_capability
+        );
+    }
+}
