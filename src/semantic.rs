@@ -642,26 +642,22 @@ mod tests {
         source: &str,
         index: &crate::provenance::AstProvenanceIndex,
         value: &SemanticText<'_>,
+        kind: AstArtifactKind,
     ) {
-        assert_record_matches(
-            index,
-            value.provenance,
-            value.provenance.kind(),
-            value.span,
-        );
+        assert_record_matches(index, value.provenance, kind, value.span);
         assert!(source.get(value.span.start..value.span.end).is_some());
     }
 
     #[test]
     fn semantic_lowering_preserves_exact_ast_records_and_source_slices() {
         let source = concat!(
-            "fn compute(value: Int) -> Int { return value + 1; }\\n",
-            "intent release {\\n",
-            " goal deploy { description \"ship\" priority value + 1 condition true target 2 }\\n",
-            " effects { network }\\n",
-            " uncertainty { confidence 0.8 assumption \"staging\" evidence value + 1 source \"telemetry\" }\\n",
-            " governance { requires human approval operator policy \"release\" constraint risk <= 0.8 }\\n",
-            "}\\n"
+            "fn compute(value: Int) -> Int { return value + 1; }\n",
+            "intent release {\n",
+            " goal deploy { description \"ship\" priority value + 1 condition true target 2 }\n",
+            " effects { network }\n",
+            " uncertainty { confidence 0.8 assumption \"staging\" evidence value + 1 source \"telemetry\" }\n",
+            " governance { requires human approval operator policy \"release\" constraint risk <= 0.8 }\n",
+            "}\n"
         );
         let verified = compile_source(source).expect("fixture should verify");
         let model = SemanticProgram::from_verified(&verified);
@@ -670,7 +666,11 @@ mod tests {
         assert_record_matches(index, model.provenance, AstArtifactKind::Program, verified.program().span);
 
         for callable in &model.callables {
-            assert_record_matches(index, callable.provenance, callable.provenance.kind(), callable.span);
+            let callable_kind = match callable.kind {
+                CallableKind::Function => AstArtifactKind::Function,
+                CallableKind::Rule => AstArtifactKind::Rule,
+            };
+            assert_record_matches(index, callable.provenance, callable_kind, callable.span);
             for parameter in &callable.parameters {
                 assert_record_matches(index, parameter.provenance, AstArtifactKind::Parameter, parameter.span);
             }
@@ -727,7 +727,7 @@ mod tests {
                 .iter()
                 .chain(&intent.uncertainty.sources)
             {
-                assert_text_mapping(source, index, value);
+                assert_text_mapping(source, index, value, AstArtifactKind::UncertaintyMember);
             }
 
             if let Some(record) = intent.governance.provenance {
@@ -745,7 +745,7 @@ mod tests {
                 .chain(&intent.governance.approvals)
                 .chain(&intent.governance.policies)
             {
-                assert_text_mapping(source, index, value);
+                assert_text_mapping(source, index, value, AstArtifactKind::GovernanceMember);
             }
             for expression in &intent.governance.constraints {
                 assert_expression_mapping(source, index, expression);
