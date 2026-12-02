@@ -229,6 +229,78 @@ mod tests {
     use crate::engine::{CapabilityId, CapabilityTransferRequest, RuntimeCoordinator};
 
     #[test]
+    fn program_binding_preserves_cognitive_ir_provenance_root() {
+        let verified = crate::compile_source(
+            "intent release { goal deploy { description \"ship\" } }",
+        )
+        .expect("source should verify");
+        let semantic = crate::SemanticProgram::from_verified(&verified);
+        let program = crate::CognitiveIrProgram::from_semantic(semantic);
+        let (coordinator, _) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+
+        let binding = RuntimeProgramBinding::new(
+            coordinator.registry_id(),
+            coordinator.capability_ledger_id(),
+            program.provenance.node().id(),
+        );
+
+        assert_eq!(binding.provenance_root(), program.provenance.node().id());
+        assert_eq!(
+            binding.audit_binding().provenance_context(),
+            Some(program.provenance.node().id().context())
+        );
+
+        let invocation = coordinator.prepare_root().unwrap();
+        let event = RuntimeAuditEvent::new(
+            invocation,
+            RuntimeAuditEventKind::InvocationPrepared,
+            Some(program.provenance.node().id()),
+            None,
+            None,
+        );
+
+        assert_eq!(binding.validate_event(event), Ok(()));
+    }
+
+    #[test]
+    fn program_binding_rejects_event_from_another_provenance_context() {
+        let verified = crate::compile_source(
+            "intent release { goal deploy { description \"ship\" } }",
+        )
+        .expect("source should verify");
+        let semantic = crate::SemanticProgram::from_verified(&verified);
+        let program = crate::CognitiveIrProgram::from_semantic(semantic);
+        let (coordinator, _) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+
+        let binding = RuntimeProgramBinding::new(
+            coordinator.registry_id(),
+            coordinator.capability_ledger_id(),
+            program.provenance.node().id(),
+        );
+        let invocation = coordinator.prepare_root().unwrap();
+        let foreign = ProvenanceId::new(
+            ProvenanceContextId::new(
+                program.provenance.node().id().context().value() + 10_000,
+            ),
+            1,
+        );
+        let event = RuntimeAuditEvent::new(
+            invocation,
+            RuntimeAuditEventKind::InvocationStarted,
+            Some(foreign),
+            None,
+            None,
+        );
+
+        assert!(matches!(
+            binding.validate_event(event),
+            Err(RuntimeAuditError::ForeignProvenance { .. })
+        ));
+    }
+
+    #[test]
     fn audit_event_accepts_matching_runtime_and_provenance_domains() {
         let (coordinator, _) =
             RuntimeCoordinator::new_with_host_provision_manager().unwrap();
