@@ -36,8 +36,9 @@ pub use lexer::{LexError, Lexer};
 pub use parser::{ParseError, ParseReport, Parser, TokenCursor};
 pub use pipeline::{PipelineError, compile_cognitive_ir, compile_source, validate_source};
 pub use provenance::{
-    LineageEdge, LineageRelation, ProvenanceContextId, ProvenanceError, ProvenanceId,
-    ProvenanceNode, ProvenanceOrigin, ProvenanceTrust, ProvenanceTrustLevel,
+    AstArtifactKind, AstProvenanceIndex, AstProvenanceRecord, LineageEdge, LineageRelation,
+    ProvenanceContextId, ProvenanceError, ProvenanceId, ProvenanceNode, ProvenanceOrigin,
+    ProvenanceTrust, ProvenanceTrustLevel,
 };
 pub use semantic::{
     CallableKind, SemanticCallable, SemanticEffect, SemanticExpression, SemanticGoal,
