@@ -12,6 +12,7 @@ pub enum AstInvariantKind {
     SiblingOrderViolation,
     EmptyNodeSpan,
     SourceProvenanceViolation,
+    ProvenanceContextExhausted,
 }
 
 /// A single structural invariant violation.
@@ -56,7 +57,22 @@ pub fn validate_program_invariants<'src>(
     }
 
     match validator.finish() {
-        Ok(()) => Ok(ValidatedProgram::new(program, source)),
+        Ok(()) => {
+            let Some(context) = crate::provenance::ProvenanceContextId::fresh_compiler_context()
+            else {
+                return Err(AstInvariantReport {
+                    errors: vec![AstInvariantError {
+                        kind: AstInvariantKind::ProvenanceContextExhausted,
+                        span: program.span,
+                        message: Cow::Borrowed(
+                            "compiler provenance context identity space is exhausted",
+                        ),
+                    }],
+                });
+            };
+            let provenance = crate::provenance::AstProvenanceIndex::from_program(&program, context);
+            Ok(ValidatedProgram::new(program, source, provenance))
+        }
         Err(report) => Err(report),
     }
 }
