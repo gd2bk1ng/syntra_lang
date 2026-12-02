@@ -3507,7 +3507,13 @@ mod tests {
         let before_registry_version = coordinator.registry.version;
         let before_ledger_version = coordinator.capability_ledger.version();
 
-        assert_eq!(coordinator.validate_audit_event_state(fabricated), Ok(()));
+        assert_eq!(
+            coordinator.validate_audit_event_state(fabricated),
+            Err(RuntimeAuditError::ProgramProvenanceMismatch {
+                expected: binding.provenance_root(),
+                actual: Some(fabricated_provenance),
+            })
+        );
         assert_eq!(
             coordinator.validate_audit_event_recorded(fabricated),
             Err(RuntimeAuditError::UnrecordedAuditEvent)
