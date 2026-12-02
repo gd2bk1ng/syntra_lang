@@ -897,8 +897,8 @@ impl RuntimeCoordinator {
                     Some(record.capability()),
                     Some(transfer),
                 );
-            }        }
-
+            }
+        }
         let record = self
             .registry
             .records
@@ -1264,7 +1264,10 @@ mod tests {
 
         assert_eq!(coordinator.audit_events(), before_events.as_slice());
         assert_eq!(coordinator.registry.version, before_registry_version);
-        assert_eq!(coordinator.capability_ledger.version(), before_ledger_version);
+        assert_eq!(
+            coordinator.capability_ledger.version(),
+            before_ledger_version
+        );
     }
 
     #[test]
@@ -1796,9 +1799,9 @@ mod tests {
         assert_eq!(coordinator.audit_events(), before_events);
         assert_eq!(coordinator.registry.version, before_registry_version);
         assert_eq!(
-            coordinator.capability_ledger.version(),            before_ledger_version
-        );
-    }
+            coordinator.capability_ledger.version(),
+            before_ledger_version
+        );    }
 
     #[test]
     fn state_backed_audit_validation_checks_consumed_transfer_terminal_state() {
@@ -2695,10 +2698,10 @@ mod tests {
         coordinator.begin_execution(child).unwrap();
         assert_eq!(
             coordinator.return_invocation(root),
-            Err(RuntimeError::NonTerminalDescendant(child))        );
+            Err(RuntimeError::NonTerminalDescendant(child))
+        );
         coordinator.return_invocation(child).unwrap();
-        coordinator.return_invocation(root).unwrap();
-    }
+        coordinator.return_invocation(root).unwrap();    }
 
     #[test]
     fn invocation_allocator_issues_maximum_id_once_then_exhausts() {
@@ -3520,7 +3523,10 @@ mod tests {
         );
         assert_eq!(coordinator.audit_events(), before_events.as_slice());
         assert_eq!(coordinator.registry.version, before_registry_version);
-        assert_eq!(coordinator.capability_ledger.version(), before_ledger_version);
+        assert_eq!(
+            coordinator.capability_ledger.version(),
+            before_ledger_version
+        );
     }
 
     #[test]
