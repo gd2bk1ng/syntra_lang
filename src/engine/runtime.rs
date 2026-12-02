@@ -511,6 +511,20 @@ impl RuntimeCoordinator {
                         capability: capability_id,
                     });
                 }
+                let has_consumed_transfer_for_invocation = self
+                    .capability_ledger
+                    .transfers()
+                    .any(|transfer| {
+                        transfer.capability() == capability_id
+                            && transfer.destination_invocation() == event.invocation()
+                            && transfer.state() == CapabilityTransferState::Consumed
+                    });
+                if event.transfer().is_none() && has_consumed_transfer_for_invocation {
+                    return Err(RuntimeAuditError::MissingConsumedTransferReference {
+                        invocation: event.invocation(),
+                        capability: capability_id,
+                    });
+                }
                 if let Some(transfer_id) = event.transfer() {
                     let transfer = self
                         .capability_ledger
@@ -1697,6 +1711,52 @@ mod tests {
         assert_eq!(abandoned.capability(), Some(capability));
         assert_eq!(abandoned.transfer(), Some(transfer));
         assert_eq!(coordinator.validate_audit_event_state(abandoned), Ok(()));
+    }
+
+    #[test]
+    fn state_backed_audit_validation_requires_transfer_reference_for_in_transit_consumption() {
+        let (mut coordinator, manager) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let root = executing_root(&mut coordinator);
+        let child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(child).unwrap();
+        coordinator.begin_execution(child).unwrap();
+        let capability = coordinator
+            .grant_capability(&manager, root, CapabilityId::ReadFile)
+            .unwrap();
+        coordinator
+            .transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)])
+            .unwrap();
+        coordinator.consume_capability(child, capability).unwrap();
+
+        let actual = coordinator.audit_events().last().copied().unwrap();
+        assert_eq!(actual.kind(), RuntimeAuditEventKind::CapabilityConsumed);
+        assert_eq!(coordinator.validate_audit_event_state(actual), Ok(()));
+
+        let fabricated_without_transfer = RuntimeAuditEvent::new(
+            child,
+            RuntimeAuditEventKind::CapabilityConsumed,
+            actual.provenance(),
+            Some(capability),
+            None,
+        );
+        let before_events = coordinator.audit_events().to_vec();
+        let before_registry_version = coordinator.registry.version;
+        let before_ledger_version = coordinator.capability_ledger.version();
+
+        assert_eq!(
+            coordinator.validate_audit_event_state(fabricated_without_transfer),
+            Err(RuntimeAuditError::MissingConsumedTransferReference {
+                invocation: child,
+                capability,
+            })
+        );
+        assert_eq!(coordinator.audit_events(), before_events);
+        assert_eq!(coordinator.registry.version, before_registry_version);
+        assert_eq!(
+            coordinator.capability_ledger.version(),
+            before_ledger_version
+        );
     }
 
     #[test]
