@@ -1,6 +1,6 @@
 # R79 Adversarial Runtime Audit
 
-**Status:** Targeted source audit and regression-hardening complete; local verification passed. Independent external review and property/state-machine coverage remain open.  
+**Status:** Targeted source audit and generated state-machine/failure-atomicity regression hardening complete; local verification passed. Independent external review remains open.  
 **Branch:** `r79-adversarial-ledger-identity`  
 **Published checkpoint:** `479a366` (metadata-only amend of source/test commit `80dab22`).  
 **Audit scope:** runtime identity, capability ownership, lifecycle transitions, failure atomicity, and trusted-host provisioning.
@@ -75,12 +75,32 @@ The reported 212-test total comprised 91 library tests and 121 integration tests
 
 **Verification scope:** these results establish local validation of this R79 source/test checkpoint. They do not establish an independent security review, production readiness, a complete sandbox, durable identity, or permission to execute untrusted programs. GitHub combined commit status had no reported status entries when checked after the push; no CI success is claimed here.
 
+## Generated state-machine and failure-atomicity coverage
+
+The feature branch now includes three deterministic, dependency-free generated regression tests:
+
+- Invocation lifecycle: eight fixed seeds with 256 operations per seed, compared against an independent test-only reference model.
+- Capability ownership: eight fixed seeds exercising nested ownership, onward transfer, consumption, return, and abandonment against an independent test-only ownership model.
+- Rejected-operation atomicity: eight fixed seeds with 64 operations per seed (512 rejected-operation attempts). Six rejection classes cover non-owner transfer, duplicate batch entries, non-owner consumption, a later invalid destination after an earlier valid batch entry, same-invocation transfer, and an unknown source invocation. Each rejection compares a complete snapshot of ledger version, allocation counters, return-sequence cursor, capability instances, and transfer records, then validates ledger structure.
+
+These are deterministic generated state/sequence tests, not exhaustive model checking or a formal proof. The reference models are test-only and introduce no production APIs or dependencies.
+
+## Latest local verification
+
+At feature-branch commit `f1c430e2022b24b641cb221db58644dd7feb62c0`, the maintainer reported:
+
+- `cargo fmt --all -- --check` — PASS
+- `cargo test --lib engine::capability_runtime::tests` — PASS (29 passed, 0 failed) at the immediately preceding source/test commit; the subsequent commit changed formatting only.
+- `cargo test --all-targets` — PASS (**213 passed, 0 failed**: 95 library tests and 118 integration tests).
+- `cargo clippy --all-targets --all-features -- -D warnings` — PASS.
+
+The working tree was reported clean except for the maintainer's untracked `Cargo.lock`, which remains outside the published branch. No CI success or independent external security review is claimed.
+
 ## Remaining work
 
-1. Add property/state-machine tests for invocation lifecycle, transfer ancestry, affine consumption, return, abandonment, and failure atomicity.
-2. Review the state model and generated transition sequences independently of the example-based tests.
-3. Keep untrusted program execution disabled until runtime authority, isolation, and host-effect boundaries have been independently reviewed.
-4. Define durable identity and recovery only as part of a separately designed persistent-runtime stage.
+1. Independently review the state models, generated transition sequences, and runtime authority implementation; deterministic generated tests do not replace independent adversarial review.
+2. Keep untrusted program execution disabled until runtime authority, isolation, and host-effect boundaries have been independently reviewed.
+3. Define durable identity and recovery only as part of a separately designed persistent-runtime stage.
 
 ## Change-control boundary
 
