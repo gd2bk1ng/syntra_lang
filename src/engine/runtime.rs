@@ -7,7 +7,8 @@
 use std::collections::BTreeMap;
 
 use super::audit::{
-    RuntimeAuditEvent, RuntimeAuditEventKind, RuntimeAuditLog, RuntimeProgramBinding,
+    RuntimeAuditError, RuntimeAuditEvent, RuntimeAuditEventKind, RuntimeAuditLog,
+    RuntimeProgramBinding,
 };
 use super::capability_runtime::{
     CapabilityAbandonmentPlan, CapabilityInstanceId, CapabilityLedger, CapabilityRuntimeError,
@@ -372,6 +373,7 @@ pub struct RuntimeCoordinator {
     authority: CoordinatorPrivilegeToken,
     capability_ledger: CapabilityLedger,
     audit_log: RuntimeAuditLog,
+    program_binding: Option<RuntimeProgramBinding>,
 }
 
 /// Host-held authority to provision capability instances into exactly one
@@ -394,6 +396,7 @@ impl RuntimeCoordinator {
             authority: CoordinatorPrivilegeToken::new(),
             capability_ledger: CapabilityLedger::new(ledger_id),
             audit_log: RuntimeAuditLog::new(),
+            program_binding: None,
         })
     }
 
@@ -426,8 +429,10 @@ impl RuntimeCoordinator {
     }
 
     fn record_audit_event(&mut self, invocation: InvocationId, kind: RuntimeAuditEventKind) {
-        self.audit_log
-            .record(RuntimeAuditEvent::new(invocation, kind, None, None, None));
+        let provenance = self.program_binding.map(|binding| binding.provenance_root());
+        self.audit_log.record(RuntimeAuditEvent::new(
+            invocation, kind, provenance, None, None,
+        ));
     }
 
     fn record_capability_audit_event(
@@ -437,25 +442,37 @@ impl RuntimeCoordinator {
         capability: Option<CapabilityInstanceId>,
         transfer: Option<super::capability_runtime::TransferId>,
     ) {
+        let provenance = self.program_binding.map(|binding| binding.provenance_root());
         self.audit_log.record(RuntimeAuditEvent::new(
-            invocation, kind, None, capability, transfer,
+            invocation, kind, provenance, capability, transfer,
         ));
     }
 
     /// Bind one Cognitive IR program's existing provenance root to this
-    /// coordinator's runtime identity domains.
+    /// coordinator's audit stream.
     ///
-    /// This is observational and immutable: it does not advance registry or
-    /// ledger versions, mutate lifecycle state, or grant any authority.
+    /// Binding is allowed exactly once and only before the first invocation is
+    /// prepared. Every subsequent coordinator-emitted event then carries this
+    /// program-level root association. This is observational metadata, not
+    /// authorization, source-level event attribution, or effect proof.
     pub fn bind_cognitive_ir(
-        &self,
+        &mut self,
         program: &crate::cognitive_ir::CognitiveIrProgram<'_>,
-    ) -> RuntimeProgramBinding {
-        RuntimeProgramBinding::new(
+    ) -> Result<RuntimeProgramBinding, RuntimeAuditError> {
+        if self.program_binding.is_some() {
+            return Err(RuntimeAuditError::ProgramBindingAlreadyConfigured);
+        }
+        if !self.registry.records.is_empty() || !self.audit_log.is_empty() {
+            return Err(RuntimeAuditError::ProgramBindingAfterRuntimeStart);
+        }
+
+        let binding = RuntimeProgramBinding::new(
             self.registry_id(),
             self.capability_ledger_id(),
             program.provenance.node().id(),
-        )
+        );
+        self.program_binding = Some(binding);
+        Ok(binding)
     }
 
     pub fn prepare_root(&mut self) -> Result<InvocationId, RuntimeError> {
