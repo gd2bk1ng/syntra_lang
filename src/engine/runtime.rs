@@ -1094,6 +1094,126 @@ mod tests {
         root
     }
 
+    #[test]
+    fn state_backed_audit_validation_accepts_retained_lifecycle_history() {
+        let mut coordinator = RuntimeCoordinator::new().unwrap();
+        let invocation = coordinator.prepare_root().unwrap();
+        let prepared = coordinator.audit_events()[0];
+        coordinator.commit(invocation).unwrap();
+        let committed = coordinator.audit_events()[1];
+        coordinator.begin_execution(invocation).unwrap();
+        let started = coordinator.audit_events()[2];
+        coordinator.return_invocation(invocation).unwrap();
+        let returned = coordinator.audit_events()[3];
+
+        for event in [prepared, committed, started, returned] {
+            assert_eq!(coordinator.validate_audit_event_state(event), Ok(()));
+        }
+    }
+
+    #[test]
+    fn state_backed_audit_validation_rejects_mismatched_transfer_references() {
+        let (mut coordinator, manager) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let root = executing_root(&mut coordinator);
+        let child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(child).unwrap();
+        coordinator.begin_execution(child).unwrap();
+        let transferred = coordinator
+            .grant_capability(&manager, root, CapabilityId::ReadFile)
+            .unwrap();
+        let unrelated = coordinator
+            .grant_capability(&manager, root, CapabilityId::ReadFile)
+            .unwrap();
+        let transfer = coordinator
+            .transfer_batch(
+                root,
+                &[CapabilityTransferRequest::new(transferred, child)],
+            )
+            .unwrap()[0];
+
+        let started = coordinator
+            .audit_events()
+            .iter()
+            .copied()
+            .find(|event| event.kind() == RuntimeAuditEventKind::CapabilityTransferStarted)
+            .unwrap();
+        assert_eq!(coordinator.validate_audit_event_state(started), Ok(()));
+
+        let mismatched_capability = RuntimeAuditEvent::new(
+            root,
+            RuntimeAuditEventKind::CapabilityTransferStarted,
+            None,
+            Some(unrelated),
+            Some(transfer),
+        );
+        assert_eq!(
+            coordinator.validate_audit_event_state(mismatched_capability),
+            Err(RuntimeAuditError::CapabilityTransferMismatch {
+                expected: unrelated,
+                actual: transferred,
+            })
+        );
+
+        let mismatched_invocation = RuntimeAuditEvent::new(
+            child,
+            RuntimeAuditEventKind::CapabilityTransferStarted,
+            None,
+            Some(transferred),
+            Some(transfer),
+        );
+        assert_eq!(
+            coordinator.validate_audit_event_state(mismatched_invocation),
+            Err(RuntimeAuditError::TransferInvocationMismatch {
+                expected: child,
+                actual: root,
+            })
+        );
+
+        coordinator.return_invocation(child).unwrap();
+        let returned = coordinator.audit_events().last().copied().unwrap();
+        assert_eq!(
+            returned.kind(),
+            RuntimeAuditEventKind::InvocationReturned
+        );
+        let transfer_return = coordinator
+            .audit_events()
+            .iter()
+            .copied()
+            .find(|event| event.kind() == RuntimeAuditEventKind::CapabilityTransferReturned)
+            .unwrap();
+        assert_eq!(coordinator.validate_audit_event_state(transfer_return), Ok(()));
+    }
+
+    #[test]
+    fn state_backed_audit_validation_checks_consumed_transfer_terminal_state() {
+        let (mut coordinator, manager) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let root = executing_root(&mut coordinator);
+        let child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(child).unwrap();
+        coordinator.begin_execution(child).unwrap();
+        let capability = coordinator
+            .grant_capability(&manager, root, CapabilityId::ReadFile)
+            .unwrap();
+        let transfer = coordinator
+            .transfer_batch(
+                root,
+                &[CapabilityTransferRequest::new(capability, child)],
+            )
+            .unwrap()[0];
+        coordinator.consume_capability(child, capability).unwrap();
+
+        let consumed = coordinator.audit_events().last().copied().unwrap();
+        assert_eq!(consumed.kind(), RuntimeAuditEventKind::CapabilityConsumed);
+        assert_eq!(consumed.transfer(), Some(transfer));
+        assert_eq!(coordinator.validate_audit_event_state(consumed), Ok(()));
+        assert_eq!(
+            coordinator.capability_transfer(transfer).unwrap().state(),
+            CapabilityTransferState::Consumed
+        );
+    }
+
     #[derive(Clone, Copy)]
     struct ModelInvocation {
         id: InvocationId,
