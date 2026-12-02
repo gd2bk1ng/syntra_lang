@@ -588,30 +588,29 @@ impl RuntimeCoordinator {
                                 });
                             }
                         }
-                        RuntimeAuditEventKind::CapabilityTransferReturned => {
-                            if parent.state() == CapabilityTransferState::Returned {
-                                let child_returned_at = transfer.returned_at().ok_or(
-                                    RuntimeAuditError::TransferStateMismatch {
-                                        transfer: transfer_id,
-                                        expected: CapabilityTransferState::Returned,
-                                        actual: transfer.state(),
-                                    },
-                                )?;
-                                let parent_returned_at = parent.returned_at().ok_or(
-                                    RuntimeAuditError::TransferStateMismatch {
-                                        transfer: parent_transfer,
-                                        expected: CapabilityTransferState::Returned,
-                                        actual: parent.state(),
-                                    },
-                                )?;
-                                if child_returned_at >= parent_returned_at {
-                                    return Err(RuntimeAuditError::ChildReturnedAfterParent {
-                                        child: transfer_id,
-                                        child_returned_at,
-                                        parent: parent_transfer,
-                                        parent_returned_at,
-                                    });
-                                }
+                        RuntimeAuditEventKind::CapabilityTransferReturned
+                            if parent.state() == CapabilityTransferState::Returned => {
+                            let child_returned_at = transfer.returned_at().ok_or(
+                                RuntimeAuditError::TransferStateMismatch {
+                                    transfer: transfer_id,
+                                    expected: CapabilityTransferState::Returned,
+                                    actual: transfer.state(),
+                                },
+                            )?;
+                            let parent_returned_at = parent.returned_at().ok_or(
+                                RuntimeAuditError::TransferStateMismatch {
+                                    transfer: parent_transfer,
+                                    expected: CapabilityTransferState::Returned,
+                                    actual: parent.state(),
+                                },
+                            )?;
+                            if child_returned_at >= parent_returned_at {
+                                return Err(RuntimeAuditError::ChildReturnedAfterParent {
+                                    child: transfer_id,
+                                    child_returned_at,
+                                    parent: parent_transfer,
+                                    parent_returned_at,
+                                });
                             }
                         }
                         _ => {}
