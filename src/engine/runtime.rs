@@ -2948,7 +2948,10 @@ mod tests {
         );
         assert_eq!(coordinator.audit_events(), before_events.as_slice());
         assert_eq!(coordinator.registry.version, before_registry_version);
-        assert_eq!(coordinator.capability_ledger.version(), before_ledger_version);
+        assert_eq!(
+            coordinator.capability_ledger.version(),
+            before_ledger_version
+        );
     }
 
     #[test]
@@ -2983,5 +2986,4 @@ mod tests {
         assert_eq!(coordinator.registry.version, before_registry_version);
         assert_eq!(coordinator.capability_ledger.version(), before_ledger_version);
     }
-
 }
