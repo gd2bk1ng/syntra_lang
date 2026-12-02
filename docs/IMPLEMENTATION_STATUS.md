@@ -79,7 +79,7 @@ Failed capability operations do not append audit events. Capability/provenance a
 
 ## R-A6 adversarial audit-boundary hardening
 
-**Status:** **IN PROGRESS / UNVERIFIED**.
+**Status:** **VERIFIED LOCALLY** on published checkpoint `06312349`.
 
 R-A6 adds adversarial regression coverage around the runtime audit boundary without changing runtime authority semantics. The tests cover:
 
@@ -88,6 +88,9 @@ R-A6 adds adversarial regression coverage around the runtime audit boundary with
 - preservation of the existing cross-registry, cross-ledger, and cross-provenance identity-boundary tests.
 
 The implementation remains observational: audit validation does not mutate execution state, grant authority, or establish external-effect proof.
+
+Local verification on the maintainer rig: `cargo fmt --all -- --check` PASS; `cargo test engine::audit::tests --lib` 8 passed; `cargo test engine::runtime::tests --lib` 37 passed; `cargo check --all-targets` PASS; `cargo test --all-targets` 123 library + 123 integration tests passed, 0 failed; `cargo clippy --all-targets --all-features -- -D warnings` PASS; `git diff --check` PASS. Working tree contains only the pre-existing untracked `Cargo.lock`.
+
 
 **Local verification:** pending. The maintainer must run the focused audit/runtime tests and repository gates on the published R-A6 checkpoint before this stage is marked verified.
 
