@@ -444,3 +444,20 @@ The maintainer verified the implementation on the feature branch:
 - `git diff --check` — PASS.
 
 The working tree was synchronized with the feature branch; the only reported untracked item was the local `Cargo.lock`, which was preserved and not committed. R-A9 is verified locally. No CI success, independent security review, persistence, tamper resistance, host authentication, or production readiness is claimed.
+
+
+## R-A11 — Lifecycle audit event/state compatibility
+
+**Status:** **IMPLEMENTED — LOCAL VERIFICATION PENDING** on feature branch checkpoint `6deced25d48d2d9b33ed2001ede339045756ec90`.
+
+R-A11 strengthens `RuntimeCoordinator::validate_audit_event_state` for invocation lifecycle events. The validator now checks whether the retained invocation state could have reached the event being validated under the monotonic lifecycle:
+
+- `InvocationPrepared` is compatible with every later state.
+- `InvocationCommitted` requires a state beyond `Prepared`.
+- `InvocationStarted` requires `Executing`, `Returned`, or `Abandoned`.
+- `InvocationReturned` requires `Returned`.
+- `InvocationAbandoned` requires `Abandoned`.
+
+Valid historical prefix events remain accepted after later transitions. Impossible event/state pairs return the additive `RuntimeAuditError::InvocationStateMismatch`, including the invocation, event kind, and actual retained state. Capability-event validation is unchanged because later ownership and lifecycle transitions can make current state insufficient to reconstruct grant-time or transfer-start-time facts. Exact retained-log membership remains the stronger R-A10 check.
+
+A focused adversarial test covers fabricated return while prepared, start while committed, abandonment while executing, and abandonment after return. No runtime mutation, audit-log mutation, capability-ledger mutation, persistence, host authentication, or external-effect proof is introduced. Local formatting, targeted tests, full test suite, check, Clippy, and diff verification remain pending.
