@@ -341,7 +341,7 @@ mod tests {
     }
 
     #[test]
-    fn unbound_coordinator_keeps_provenance_absent_for_all_event_kinds() {
+    fn unbound_coordinator_keeps_provenance_absent_on_emitted_events() {
         let (mut coordinator, manager) =
             RuntimeCoordinator::new_with_host_provision_manager().unwrap();
         let invocation = coordinator.prepare_root().unwrap();
