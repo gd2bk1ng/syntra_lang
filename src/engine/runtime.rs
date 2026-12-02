@@ -573,9 +573,10 @@ impl RuntimeCoordinator {
                 self.validate_transfer_owner_bindings(*transfer)?;
 
                 let (expected_invocation, expected_state) = match event.kind() {
-                    RuntimeAuditEventKind::CapabilityTransferStarted => {
-                        (transfer.source_invocation(), None)
-                    }
+                    RuntimeAuditEventKind::CapabilityTransferStarted => (
+                        transfer.source_invocation(),
+                        Some(CapabilityTransferState::Active),
+                    ),
                     RuntimeAuditEventKind::CapabilityTransferReturned => (
                         transfer.destination_invocation(),
                         Some(CapabilityTransferState::Returned),
@@ -3521,6 +3522,52 @@ mod tests {
             Err(RuntimeAuditError::ProgramProvenanceMismatch {
                 expected: binding.provenance_root(),
                 actual: Some(fabricated_provenance),
+            })
+        );
+        assert_eq!(coordinator.audit_events(), before_events.as_slice());
+        assert_eq!(coordinator.registry.version, before_registry_version);
+        assert_eq!(
+            coordinator.capability_ledger.version(),
+            before_ledger_version
+        );
+    }
+
+    #[test]
+    fn state_backed_audit_validation_rejects_non_active_transfer_start() {
+        let mut coordinator = RuntimeCoordinator::new().unwrap();
+        let root = executing_root(&mut coordinator);
+        let child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(child).unwrap();
+        coordinator.begin_execution(child).unwrap();
+
+        let capability = coordinator
+            .grant_capability_internal(root, CapabilityId::ReadFile)
+            .unwrap();
+        let transfer = coordinator
+            .transfer_batch(
+                root,
+                &[CapabilityTransferRequest::new(capability, child)],
+            )
+            .unwrap()[0];
+
+        coordinator.return_invocation(child).unwrap();
+        let fabricated = RuntimeAuditEvent::new(
+            root,
+            RuntimeAuditEventKind::CapabilityTransferStarted,
+            None,
+            Some(capability),
+            Some(transfer),
+        );
+        let before_events = coordinator.audit_events().to_vec();
+        let before_registry_version = coordinator.registry.version;
+        let before_ledger_version = coordinator.capability_ledger.version();
+
+        assert_eq!(
+            coordinator.validate_audit_event_state(fabricated),
+            Err(RuntimeAuditError::TransferStateMismatch {
+                transfer,
+                expected: CapabilityTransferState::Active,
+                actual: CapabilityTransferState::Returned,
             })
         );
         assert_eq!(coordinator.audit_events(), before_events.as_slice());
