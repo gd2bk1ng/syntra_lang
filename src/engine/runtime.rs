@@ -1095,6 +1095,27 @@ mod tests {
     }
 
     #[test]
+    fn state_backed_audit_validation_rejects_unknown_same_registry_invocation() {
+        let coordinator = RuntimeCoordinator::new().unwrap();
+        let fabricated = InvocationId {
+            registry: coordinator.registry_id(),
+            sequence: u64::MAX,
+        };
+        let event = RuntimeAuditEvent::new(
+            fabricated,
+            RuntimeAuditEventKind::InvocationPrepared,
+            None,
+            None,
+            None,
+        );
+
+        assert_eq!(
+            coordinator.validate_audit_event_state(event),
+            Err(RuntimeAuditError::UnknownInvocation(fabricated))
+        );
+    }
+
+    #[test]
     fn state_backed_audit_validation_accepts_retained_lifecycle_history() {
         let mut coordinator = RuntimeCoordinator::new().unwrap();
         let invocation = coordinator.prepare_root().unwrap();
