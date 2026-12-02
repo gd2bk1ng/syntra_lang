@@ -1,6 +1,6 @@
 # Provenance Architecture
 
-**Status:** P0, P1.1, P1.2, P2, P3, and P4.1–P4.4 locally verified; P4.5 hardening published and awaiting local verification. Checkpoint chronology is recorded in `docs/IMPLEMENTATION_STATUS.md`.  
+**Status:** P0, P1.1, P1.2, P2, P3, and P4.1–P4.5 locally verified. R-A1/R-A2 runtime audit boundary implemented on the feature branch; local verification pending. Checkpoint chronology is recorded in `docs/IMPLEMENTATION_STATUS.md`.  
 **Scope:** Source provenance, lineage, transformation boundaries, trust classification, and preservation through the compiler pipeline
 
 ## 1. Purpose
@@ -10,7 +10,9 @@ other artifacts support or constrain it. It is a lineage mechanism, not a truth 
 
 The first implementation goal is deliberately narrow: establish a stable, auditable
 provenance contract that can be carried from source syntax into verified semantic
-representations without introducing a runtime authority mechanism.
+representations without introducing a runtime authority mechanism. Runtime audit
+integration is a separate bounded stage that may reference provenance without making
+provenance an authority mechanism.
 
 This stage must not implement model inference, persistent audit storage, runtime policy,
 or host-effect authorization.
