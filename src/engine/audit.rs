@@ -154,6 +154,11 @@ pub enum RuntimeAuditError {
     },
     UnknownCapability(CapabilityInstanceId),
     UnknownTransfer(TransferId),
+    /// A child transfer's retained parent must match its capability and handoff endpoint.
+    TransferAncestryMismatch {
+        child: TransferId,
+        parent: TransferId,
+    },
     CapabilityTransferMismatch {
         expected: CapabilityInstanceId,
         actual: CapabilityInstanceId,
