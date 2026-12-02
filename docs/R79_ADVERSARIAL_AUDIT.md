@@ -386,3 +386,43 @@ On production checkpoint `9c1f050f86b2d5625b7c42394b3718fa82b57117`, the maintai
 The branch was synchronized with origin. The only tracked local modification afterward was the rustfmt-only formatting of the regression test; the intentionally preserved untracked `Cargo.lock` was left untouched. This records local verification only, not CI success or independent security review.
 
 R-A26 does not establish authorization, provenance authenticity, host authentication, cryptographic integrity, durable persistence, proof of external effects, or production readiness.
+
+
+## R-A27 — Complete invocation-registry structural preflight
+
+**Status: VERIFIED LOCALLY** — production checkpoint `30ce76ddfa6740dd7ec5e7baf5400529d5272d3c` (2026-12-02).
+
+### Finding
+
+The registry's complete structural validator detects malformed parent graphs, but the ancestry predicate can return as soon as it reaches the requested ancestor. If that ancestor's own parent link is missing or cyclic, the predicate may report the requested relationship without examining the malformed remainder of the graph. Before R-A27, neither state-backed audit validation nor `transfer_batch()` independently preflighted the complete registry structure at its boundary.
+
+### Reproduction
+
+Two regressions used a private test-only seam to corrupt a root invocation's parent reference to a missing invocation:
+
+1. Audit validation accepted a transfer event even though `registry.validate_structure()` failed.
+2. `transfer_batch()` successfully created a transfer against the malformed registry.
+
+Both tests snapshot audit history and registry/ledger versions; the transfer test also checks capability availability. These failures reproduce a retained-state consistency gap, not a public API for arbitrary ancestry mutation.
+
+### Correction
+
+- `validate_audit_event_state()` now calls `registry.validate_structure()` before validating retained audit-event state and maps failure to `RuntimeAuditError::InvalidInvocationRegistryStructure`.
+- `transfer_batch()` now calls the same structural preflight before transfer ancestry checks and maps failure to `CapabilityRuntimeError::RegistryInvariantViolation`.
+
+The change is limited to the two runtime boundaries and the explicit audit error variant. Rejection occurs before state mutation.
+
+### Local verification
+
+- R-A27a audit-validation regression — **1 passed, 0 failed**;
+- R-A27b transfer-batch regression — **1 passed, 0 failed**;
+- runtime unit tests — **69 passed, 0 failed**;
+- `cargo fmt --all -- --check` — **PASS**;
+- `cargo check --all-targets` — **PASS**;
+- `cargo clippy --all-targets --all-features -- -D warnings` — **PASS**;
+- `cargo test --all-targets` — **282 passed, 0 failed** (161 library, 121 integration, 0 binary);
+- `git diff --check` — **PASS**.
+
+The maintainer reported these checks on the synchronized feature branch at the production checkpoint. The working tree retained a pre-existing rustfmt-only change to `src/engine/runtime.rs` and the intentionally preserved untracked `Cargo.lock`.
+
+R-A27 is a bounded retained-state structural-consistency check. It does not establish authorization beyond existing runtime contracts, host authentication, provenance authenticity, cryptographic integrity, durable persistence, external-effect proof, CI success, independent security review, or production readiness.
