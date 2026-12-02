@@ -1,6 +1,6 @@
 # Provenance Architecture
 
-**Status:** P0 locally verified; P1.1 root/top-level AST provenance sidecar and P1.2 recursive AST indexing implemented and locally verified; semantic/Cognitive IR propagation remains incomplete  
+**Status:** P0, P1.1, and P1.2 locally verified; P2 semantic provenance preservation implemented, local verification pending; Cognitive IR propagation remains incomplete  
 **Scope:** Source provenance, lineage, transformation boundaries, trust classification, and preservation through the compiler pipeline
 
 ## 1. Purpose
@@ -186,9 +186,11 @@ Silent provenance loss is a correctness defect.
 P0 provides context-scoped identity, source-origin, trust, and directed-lineage
 primitives. P1.1 attaches an immutable sidecar to `ValidatedProgram`, indexing the
 program root and top-level declarations. P1.2 extends that same sidecar recursively
-to every source-bearing AST node currently represented by the borrowed AST. Semantic
-and Cognitive IR lineage propagation are not yet implemented. Later integration should
-prefer references to shared provenance structures over copying source text.
+to every source-bearing AST node currently represented by the borrowed AST. P2 now
+preserves those compiler-established records through `VerifiedProgram ->
+SemanticProgram` for the currently represented semantic constructs. Cognitive IR
+lineage propagation remains unimplemented. Later integration should prefer references
+to shared provenance structures over copying source text.
 
 ## 7. Source provenance
 
@@ -353,12 +355,19 @@ P1.2 adds recursive-index integrity coverage proving contiguous context-scoped I
 deterministic preorder, nested-node coverage, and immutable record lookup. Semantic
 and Cognitive IR propagation are not implemented by this checkpoint.
 
-### P2 — Semantic preservation
+### P2 — Semantic preservation — implemented, local verification pending
 
-Carry provenance through `VerifiedProgram -> SemanticProgram`.
+P2 carries provenance through `VerifiedProgram -> SemanticProgram`. The normalized
+semantic program retains the validated AST provenance records for the program root,
+callables, parameters and return types, intents, goals and goal members, effects,
+uncertainty, governance, text members, and expressions. The implementation reuses the
+immutable P1.2 sidecar rather than minting a second identity space.
 
-Add tests proving that representative intents, goals, effects, uncertainty, governance,
-and callable declarations retain their source lineage.
+Focused tests cover representative callable and cognitive constructs, provenance kinds,
+source spans, and context ownership.
+
+Local verification remains pending until the maintainer runs the targeted semantic
+tests and repository gates on the exact implementation checkpoint.
 
 ### P3 — Cognitive IR preservation
 
