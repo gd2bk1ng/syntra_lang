@@ -25,7 +25,7 @@ Historical baseline: the general implementation matrix below was last reconciled
 | Provider-neutral Cognitive IR | Implemented contract | Capabilities, execution mechanisms, resource budgets, network/cost/audit constraints; no inference engine |
 | Invocation lifecycle coordinator | Implemented foundation | Registry-qualified IDs, parent-child lifecycle, terminal-state constraints |
 | Runtime capability ledger | Implemented foundation | Separate from verifier ledger; unique instances, ownership, affine transfer/consume, staged termination/abandonment, and host-manager-gated provisioning |
-| Runtime audit boundary | Implemented foundation (R-A1–R-A18 VERIFIED LOCALLY) | Observational event vocabulary, typed cross-domain references, coordinator-bound program provenance, lifecycle and capability observations; generated audit/reference-model comparison and deterministic batch/nested termination ordering coverage; no authority, effect proof, persistence, or host authentication |
+| Runtime audit boundary | Implemented foundation (R-A1–R-A19 VERIFIED LOCALLY) | Observational event vocabulary, typed cross-domain references, coordinator-bound program provenance, lifecycle and capability observations; generated audit/reference-model comparison and deterministic batch/nested termination ordering coverage; no authority, effect proof, persistence, or host authentication |
 | Foundation-model/provider adapters | Not implemented here | Syntra Kernel / SMAL responsibility |
 | Local inference engines | Not implemented here | Kernel/provider integration responsibility |
 | Persistent semantic/episodic memory | Not implemented here | Kernel responsibility |
@@ -620,3 +620,23 @@ The maintainer verified:
 - Branch synchronized with origin at `ffc898d7b6e3c5430d3975f733560808d6b7c1fc`; only the intentionally preserved untracked local `Cargo.lock` remains.
 
 The full suite and check gates passed before the final behavior-preserving Clippy correction; after that correction, the maintainer reran formatting, diff, and Clippy, all of which passed. This is local verification only, not CI success or independent security review.
+
+
+## R-A19 — Parent transfer return chronology binding
+
+**Status: VERIFIED LOCALLY** — feature-branch checkpoint `b215442d6ebe3fc0c77a7e47b9896491394cc661` (2026-12-02).
+
+R-A19 closes the parent/child return-chronology gap in state-backed audit validation for `CapabilityTransferReturned`. When a retained child transfer has a returned parent, the validator now requires the child's `returned_at` sequence to precede the parent's. Missing chronology fails closed with `TransferStateMismatch`; an incompatible ordering returns `ChildReturnedAfterParent { child, child_returned_at, parent, parent_returned_at }`. R-A19 does not replace the capability-ledger structural invariant; it independently enforces the relationship at the audit-validation boundary.
+
+The regression test `state_backed_audit_validation_rejects_child_return_after_parent` constructs nested transfers, performs legitimate descendant-first returns, corrupts the retained child return sequence through the private test-only seam, and fabricates a child return event. Validation rejects the incompatible chronology while preserving the audit log, registry version, and capability-ledger version.
+
+Local verification basis:
+- `cargo test engine::runtime::tests --lib` — **60 passed, 0 failed**
+- `cargo fmt --all -- --check` — the only reported difference was the guarded-match rustfmt layout, corrected in the final formatting-only checkpoint
+- `git diff --check` — **PASS**
+- `cargo check --all-targets` — **PASS**
+- `cargo test --all-targets` — **276 passed, 0 failed** (151 library, 125 integration, 0 binary)
+- `cargo clippy --all-targets --all-features -- -D warnings` — **PASS** after the behavior-preserving guarded-match correction
+- final source checkpoint `b215442d` changes formatting only after those behavior gates
+
+R-A19 is an audit-consistency invariant, not an authorization rule, provenance-authentication mechanism, host-trust guarantee, cryptographic integrity mechanism, persistence guarantee, or proof of external effects.
