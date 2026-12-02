@@ -201,3 +201,23 @@ R-A20 strengthens state-backed audit validation for terminal child transfer even
 - source checkpoint: `0f52fbea2c77c1deafbc45912e19b1b3cdf284e2`
 
 R-A20 is local verification only. It does not establish CI success, independent security review, cryptographic integrity, host authentication, persistence, external-effect proof, or production readiness.
+
+## R-A21 — Parent transfer identity and owner continuity
+
+R-A21 hardens state-backed audit validation for events referencing a transfer with a parent. Validation now checks all three parent/child identity relationships independently: matching capability identity, parent destination invocation equal to child source invocation, and parent destination owner equal to child source owner. It also validates the parent's invocation-owner bindings. A mismatch returns `TransferAncestryMismatch { child, parent }`.
+
+### Adversarial coverage
+
+`state_backed_audit_validation_rejects_parent_transfer_identity_mismatch` creates a nested transfer plus a separate transfer for an unrelated capability, rewrites the child's parent reference using a private test-only seam, and validates a fabricated `CapabilityTransferStarted` event. It asserts the specific ancestry mismatch error and verifies no mutation to audit history, registry version, or capability-ledger version. The seam is `#[cfg(test)] pub(super)` and is not available in production builds.
+
+### Local verification
+
+- `cargo test engine::runtime::tests --lib` — **62 passed, 0 failed**
+- `cargo fmt --all -- --check` — **PASS**
+- `git diff --check` — **PASS**
+- `cargo check --all-targets` — **PASS**
+- `cargo clippy --all-targets --all-features -- -D warnings` — **PASS**
+- `cargo test --all-targets` — **276 passed, 0 failed** (153 library, 123 integration, 0 binary)
+- final source checkpoint: `3f6b2e1f9b9b7e9a93bcb4a879a0d0df496933f6`
+
+The full-suite run and formatting/diff checks were performed on the final formatting-only checkpoint. Check and Clippy passed on the behavior-identical source immediately before that formatting-only commit. This is local verification only; no CI success, independent security review, cryptographic integrity, host authentication, persistence, external-effect proof, or production-readiness certification is claimed.
