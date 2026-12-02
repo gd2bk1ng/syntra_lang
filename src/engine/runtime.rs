@@ -1235,6 +1235,13 @@ mod tests {
         );
     }
 
+    fn assert_audit_matches_model(
+        coordinator: &RuntimeCoordinator,
+        expected: &[RuntimeAuditEvent],
+    ) {
+        assert_eq!(coordinator.audit_events(), expected);
+    }
+
     #[test]
     fn generated_lifecycle_sequences_match_independent_reference_model() {
         const SEEDS: [u64; 8] = [
@@ -1246,6 +1253,7 @@ mod tests {
             let mut random = seed;
             let mut coordinator = RuntimeCoordinator::new().unwrap();
             let mut model: Vec<ModelInvocation> = Vec::new();
+            let mut expected_audit: Vec<RuntimeAuditEvent> = Vec::new();
 
             for step in 0..STEPS_PER_SEED {
                 random ^= random << 13;
@@ -1263,8 +1271,16 @@ mod tests {
                         parent: None,
                         state: InvocationState::Prepared,
                     });
+                    expected_audit.push(RuntimeAuditEvent::new(
+                        root,
+                        RuntimeAuditEventKind::InvocationPrepared,
+                        None,
+                        None,
+                        None,
+                    ));
                     assert_eq!(coordinator.registry.version, version_before + 1);
                     assert_runtime_matches_model(&coordinator, &model);
+                    assert_audit_matches_model(&coordinator, &expected_audit);
                     continue;
                 }
 
@@ -1347,12 +1363,33 @@ mod tests {
                     }
                 };
 
+                if expected_success {
+                    let (event_invocation, event_kind) = match operation {
+                        0 | 1 => (
+                            model.last().expect("successful prepare adds an invocation").id,
+                            RuntimeAuditEventKind::InvocationPrepared,
+                        ),
+                        2 => (target, RuntimeAuditEventKind::InvocationCommitted),
+                        3 => (target, RuntimeAuditEventKind::InvocationStarted),
+                        4 => (target, RuntimeAuditEventKind::InvocationReturned),
+                        _ => (target, RuntimeAuditEventKind::InvocationAbandoned),
+                    };
+                    expected_audit.push(RuntimeAuditEvent::new(
+                        event_invocation,
+                        event_kind,
+                        None,
+                        None,
+                        None,
+                    ));
+                }
+
                 assert_eq!(
                     coordinator.registry.version,
                     version_before + u64::from(expected_success),
                     "registry version mismatch: seed={seed:#x}, step={step}, operation={operation}"
                 );
                 assert_runtime_matches_model(&coordinator, &model);
+                assert_audit_matches_model(&coordinator, &expected_audit);
             }
         }
     }
