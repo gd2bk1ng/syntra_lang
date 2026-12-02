@@ -160,6 +160,10 @@ pub enum RuntimeAuditError {
         invocation: InvocationId,
         capability: CapabilityInstanceId,
     },
+    CapabilityGrantOwnerMismatch {
+        invocation: InvocationId,
+        capability: CapabilityInstanceId,
+    },
     /// The event is state-consistent but absent from this coordinator's retained log.
     UnrecordedAuditEvent,
 }
