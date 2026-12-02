@@ -1,6 +1,6 @@
 # Provenance Architecture
 
-**Status:** P0, P1.1, P1.2, P2, and P3 locally verified; P4.1/P4.2 implementation published, local verification pending  
+**Status:** P0, P1.1, P1.2, P2, P3, and P4.1–P4.4 locally verified at the checkpoints recorded in `docs/IMPLEMENTATION_STATUS.md`  
 **Scope:** Source provenance, lineage, transformation boundaries, trust classification, and preservation through the compiler pipeline
 
 ## 1. Purpose
@@ -190,9 +190,11 @@ to every source-bearing AST node currently represented by the borrowed AST. P2
 preserves those compiler-established records through `VerifiedProgram ->
 SemanticProgram` for the currently represented semantic constructs. P3 carries the
 semantic root record into `CognitiveIrProgram`; per-node IR propagation remains
-deferred until a distinct IR node graph or transformation exists. P4.1/P4.2 add
-index-bound lineage endpoint validation and adversarial tests; local verification is
-pending.
+deferred until a distinct IR node graph or transformation exists. P4.1/P4.2 add index-bound lineage endpoint validation and adversarial tests; P4.3
+clarifies and tests public trust/origin construction boundaries; P4.4 tests semantic
+lowering against exact AST provenance records and source slices. P4 is locally
+verified, with the exact test/formatting checkpoint chronology recorded in
+`docs/IMPLEMENTATION_STATUS.md`.
 
 ## 7. Source provenance
 
@@ -410,8 +412,9 @@ whether the source or target endpoint is unknown.
 Regression tests cover a valid same-index edge, fabricated source and target IDs,
 a reference from another compilation, and index equality after a rejected check.
 These changes do not authenticate caller-created numeric context labels and do not
-turn provenance into a security credential. Local verification of P4.1/P4.2 is
-pending maintainer execution of the repository gates.
+turn provenance into a security credential. P4.1/P4.2 are locally verified; the
+maintainer's checkpoint-specific gate report is recorded in
+`docs/IMPLEMENTATION_STATUS.md`.
 
 #### P4.3 — Trust and origin construction boundaries
 
@@ -437,10 +440,12 @@ invariants before this lowering runs.
 
 Regression coverage checks that lowered semantic records resolve by their original
 IDs in the owning index, retain the expected artifact kinds and spans, and that
-expression source slices equal the corresponding source ranges. The fixture also
-asserts uniqueness of the current `(artifact kind, span)` lookup keys. This is a
-fixture-level contract check, not a claim that every future AST transformation has
-defined lineage semantics.
+expression source slices equal the corresponding source ranges. The fixture also asserts uniqueness of the current `(artifact kind, span)` lookup
+keys. This is a fixture-level contract check, not a proof that uniqueness is enforced
+for every possible valid AST; broader index-invariant hardening remains a follow-up.
+The checked source-slice extraction is protected by the validated-program boundary;
+its current fallback behavior is separately identified for robustness review, not
+claimed as a demonstrated runtime failure.
 
 Do not add transformation lineage edges until transformation ownership and relation
 semantics are explicit. Runtime audit integration remains a separate stage.
