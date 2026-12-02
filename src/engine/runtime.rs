@@ -1151,16 +1151,46 @@ mod tests {
     #[test]
     fn capability_audit_event_kinds_match_only_possible_invocation_states() {
         let cases = [
-            (RuntimeAuditEventKind::InvocationPrepared, [true, true, true, true, true]),
-            (RuntimeAuditEventKind::InvocationCommitted, [false, true, true, true, true]),
-            (RuntimeAuditEventKind::InvocationStarted, [false, false, true, true, true]),
-            (RuntimeAuditEventKind::InvocationReturned, [false, false, false, true, false]),
-            (RuntimeAuditEventKind::InvocationAbandoned, [false, false, false, false, true]),
-            (RuntimeAuditEventKind::CapabilityGranted, [false, false, true, true, true]),
-            (RuntimeAuditEventKind::CapabilityTransferStarted, [false, false, true, true, true]),
-            (RuntimeAuditEventKind::CapabilityTransferReturned, [false, false, false, true, false]),
-            (RuntimeAuditEventKind::CapabilityTransferAbandoned, [false, false, false, false, true]),
-            (RuntimeAuditEventKind::CapabilityConsumed, [false, false, true, true, true]),
+            (
+                RuntimeAuditEventKind::InvocationPrepared,
+                [true, true, true, true, true],
+            ),
+            (
+                RuntimeAuditEventKind::InvocationCommitted,
+                [false, true, true, true, true],
+            ),
+            (
+                RuntimeAuditEventKind::InvocationStarted,
+                [false, false, true, true, true],
+            ),
+            (
+                RuntimeAuditEventKind::InvocationReturned,
+                [false, false, false, true, false],
+            ),
+            (
+                RuntimeAuditEventKind::InvocationAbandoned,
+                [false, false, false, false, true],
+            ),
+            (
+                RuntimeAuditEventKind::CapabilityGranted,
+                [false, false, true, true, true],
+            ),
+            (
+                RuntimeAuditEventKind::CapabilityTransferStarted,
+                [false, false, true, true, true],
+            ),
+            (
+                RuntimeAuditEventKind::CapabilityTransferReturned,
+                [false, false, false, true, false],
+            ),
+            (
+                RuntimeAuditEventKind::CapabilityTransferAbandoned,
+                [false, false, false, false, true],
+            ),
+            (
+                RuntimeAuditEventKind::CapabilityConsumed,
+                [false, false, true, true, true],
+            ),
         ];
         let states = [
             InvocationState::Prepared,
@@ -1182,7 +1212,8 @@ mod tests {
     }
 
     #[test]
-    fn state_backed_audit_validation_rejects_capability_event_for_pre_execution_invocation_without_mutation() {
+    fn state_backed_audit_validation_rejects_capability_event_for_pre_execution_invocation_without_mutation()
+    {
         let (mut coordinator, manager) =
             RuntimeCoordinator::new_with_host_provision_manager().unwrap();
         let root = executing_root(&mut coordinator);
@@ -1220,7 +1251,10 @@ mod tests {
 
         assert_eq!(coordinator.audit_events(), before_events.as_slice());
         assert_eq!(coordinator.registry.version, before_registry_version);
-        assert_eq!(coordinator.capability_ledger.version(), before_ledger_version);
+        assert_eq!(
+            coordinator.capability_ledger.version(),
+            before_ledger_version
+        );
     }
     #[test]
     fn state_backed_audit_validation_rejects_unknown_same_registry_invocation() {
