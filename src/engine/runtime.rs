@@ -429,7 +429,9 @@ impl RuntimeCoordinator {
     }
 
     fn record_audit_event(&mut self, invocation: InvocationId, kind: RuntimeAuditEventKind) {
-        let provenance = self.program_binding.map(|binding| binding.provenance_root());
+        let provenance = self
+            .program_binding
+            .map(|binding| binding.provenance_root());
         self.audit_log.record(RuntimeAuditEvent::new(
             invocation, kind, provenance, None, None,
         ));
@@ -442,7 +444,9 @@ impl RuntimeCoordinator {
         capability: Option<CapabilityInstanceId>,
         transfer: Option<super::capability_runtime::TransferId>,
     ) {
-        let provenance = self.program_binding.map(|binding| binding.provenance_root());
+        let provenance = self
+            .program_binding
+            .map(|binding| binding.provenance_root());
         self.audit_log.record(RuntimeAuditEvent::new(
             invocation, kind, provenance, capability, transfer,
         ));
