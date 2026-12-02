@@ -4520,4 +4520,75 @@ mod tests {
             CapabilityInstanceState::Available
         );
     }
+
+    #[test]
+    fn grant_capability_rejects_malformed_invocation_registry_without_mutation() {
+        let (mut coordinator, manager) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let root = executing_root(&mut coordinator);
+
+        let missing_parent = InvocationId {
+            registry: coordinator.registry_id(),
+            sequence: u64::MAX,
+        };
+        coordinator.registry.records.get_mut(&root).unwrap().parent = Some(missing_parent);
+
+        assert_eq!(
+            coordinator.registry.validate_structure(),
+            Err(RuntimeError::RegistryInvariantViolation)
+        );
+        let before_events = coordinator.audit_events().to_vec();
+        let before_registry_version = coordinator.registry.version;
+        let before_ledger_version = coordinator.capability_ledger.version();
+        let before_instances = coordinator.capability_ledger.instances().count();
+
+        assert_eq!(
+            coordinator.grant_capability(&manager, root, CapabilityId::ReadFile),
+            Err(CapabilityRuntimeError::RegistryInvariantViolation)
+        );
+        assert_eq!(coordinator.audit_events(), before_events.as_slice());
+        assert_eq!(coordinator.registry.version, before_registry_version);
+        assert_eq!(coordinator.capability_ledger.version(), before_ledger_version);
+        assert_eq!(
+            coordinator.capability_ledger.instances().count(),
+            before_instances
+        );
+    }
+
+    #[test]
+    fn consume_capability_rejects_malformed_invocation_registry_without_mutation() {
+        let (mut coordinator, manager) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let root = executing_root(&mut coordinator);
+        let capability = coordinator
+            .grant_capability(&manager, root, CapabilityId::ReadFile)
+            .unwrap();
+
+        let missing_parent = InvocationId {
+            registry: coordinator.registry_id(),
+            sequence: u64::MAX,
+        };
+        coordinator.registry.records.get_mut(&root).unwrap().parent = Some(missing_parent);
+
+        assert_eq!(
+            coordinator.registry.validate_structure(),
+            Err(RuntimeError::RegistryInvariantViolation)
+        );
+        let before_events = coordinator.audit_events().to_vec();
+        let before_registry_version = coordinator.registry.version;
+        let before_ledger_version = coordinator.capability_ledger.version();
+
+        assert_eq!(
+            coordinator.consume_capability(root, capability),
+            Err(CapabilityRuntimeError::RegistryInvariantViolation)
+        );
+        assert_eq!(coordinator.audit_events(), before_events.as_slice());
+        assert_eq!(coordinator.registry.version, before_registry_version);
+        assert_eq!(coordinator.capability_ledger.version(), before_ledger_version);
+        assert_eq!(
+            coordinator.capability_instance(capability).unwrap().state(),
+            CapabilityInstanceState::Available
+        );
+    }
+
 }
