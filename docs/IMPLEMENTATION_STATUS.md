@@ -112,13 +112,25 @@ The binding is a program-root association, not a claim that each event originate
 
 ## R-A8 audit completeness and ordering hardening
 
-**Status:** **IN PROGRESS / UNVERIFIED LOCALLY** on the current feature branch.
+**Status:** **IMPLEMENTED / UNVERIFIED LOCALLY** on the current feature branch.
 
 The read-only R-A8 audit identified a concrete attribution gap: consuming a capability while it is in transit changes the active transfer record to `Consumed`, but the emitted `CapabilityConsumed` event previously omitted the `TransferId`. That made the terminal transfer transition impossible to correlate from the audit stream alone.
 
-The first corrective slice now captures the active transfer before consumption and includes that transfer ID in the successful `CapabilityConsumed` event. Available-capability consumption continues to emit the same event with no transfer reference. Event-shape validation permits the optional transfer reference for consumption while preserving the required capability reference. A focused regression test checks that an in-transit consumption event identifies the exact transfer that becomes `Consumed`.
+### R-A8.1 — Preserve transfer identity on in-transit consumption
 
-This source change is **UNVERIFIED LOCALLY** pending maintainer execution of the focused tests and repository gates. The remaining R-A8 work is to add independent audit/reference-model coverage for generated lifecycle sequences and explicit ordering checks for multi-transfer and nested termination cases. No persistence, stable event IDs, cryptographic integrity, host authentication, or external-effect proof is introduced.
+The coordinator captures the active transfer before consumption and includes that transfer ID in the successful `CapabilityConsumed` event. Available-capability consumption continues to emit the same event with no transfer reference. Event-shape validation permits the optional transfer reference for consumption while preserving the required capability reference. A focused regression test checks that an in-transit consumption event identifies the exact transfer that becomes `Consumed`.
+
+**Local verification:** **VERIFIED** by the maintainer on published checkpoint `e69f764`: formatting PASS; audit tests 12 passed; runtime tests 38 passed; `cargo check --all-targets` PASS; `cargo test --all-targets` **128 library + 123 integration tests (251 passed, 0 failed)**; Clippy with warnings denied PASS; `git diff --check` PASS. The only untracked file was the pre-existing local `Cargo.lock`.
+
+### R-A8.2 — Independent generated audit/reference-model comparison
+
+The generated invocation lifecycle test now maintains a separate expected audit-event sequence alongside its independent invocation-state model. After every generated operation, it compares the coordinator's complete audit history with the expected sequence. Successful prepare, commit, start, return, and abandon operations must append exactly the corresponding event in order; rejected operations must leave the sequence unchanged.
+
+### R-A8.3 — Deterministic batch and nested termination ordering
+
+New regression tests assert that multi-capability transfer events preserve request order and that nested return/abandonment emit the relevant transfer-terminal event before the invocation-terminal event at each descendant-first level. The tests check invocation, capability, and exact transfer identities, not only event kinds or counts.
+
+**R-A8.2/R-A8.3 verification:** **UNVERIFIED LOCALLY** pending maintainer execution of focused tests and repository gates on the current source checkpoint. R-A8 does not add persistence, stable event IDs, cryptographic integrity, host authentication, or external-effect proof.
 
 
 ## Provenance P1.1 checkpoint
