@@ -2510,4 +2510,197 @@ mod tests {
             Some(u64::MAX - 1)
         );
     }
+
+    #[derive(Clone, Copy)]
+    struct OwnershipModel {
+        owner: CapabilityOwnerId,
+        state: CapabilityInstanceState,
+        first_transfer: Option<TransferId>,
+        first_state: Option<CapabilityTransferState>,
+        second_transfer: Option<TransferId>,
+        second_state: Option<CapabilityTransferState>,
+    }
+
+    fn assert_ownership_model(
+        ledger: &CapabilityLedger,
+        capability: CapabilityInstanceId,
+        model: OwnershipModel,
+    ) {
+        let instance = ledger.instance(capability).expect("modeled capability exists");
+        assert_eq!(instance.owner(), model.owner);
+        assert_eq!(instance.state(), model.state);
+
+        if let Some(id) = model.first_transfer {
+            let transfer = ledger.transfer(id).expect("first modeled transfer exists");
+            assert_eq!(transfer.state(), model.first_state.unwrap());
+            assert_eq!(transfer.parent_transfer(), None);
+        }
+        if let Some(id) = model.second_transfer {
+            let transfer = ledger.transfer(id).expect("second modeled transfer exists");
+            assert_eq!(transfer.state(), model.second_state.unwrap());
+            assert_eq!(transfer.parent_transfer(), model.first_transfer);
+        }
+        assert_eq!(ledger.validate_structure(), Ok(()));
+    }
+
+    #[test]
+    fn generated_ownership_sequences_match_independent_reference_model() {
+        const SEEDS: [u64; 8] = [
+            1, 7, 42, 0x5EED, 0xC0FFEE, 0xDEADBEEF, 0x12345678, 0xA5A5A5A5,
+        ];
+
+        let (root, child, grandchild, root_owner, child_owner, grandchild_owner) = ids_three();
+        let resolve = |id| match id {
+            id if id == root => Some((root_owner, InvocationState::Executing)),
+            id if id == child => Some((child_owner, InvocationState::Executing)),
+            id if id == grandchild => Some((grandchild_owner, InvocationState::Executing)),
+            _ => None,
+        };
+
+        for seed in SEEDS {
+            let mut random = seed;
+            random ^= random << 13;
+            random ^= random >> 7;
+            random ^= random << 17;
+            let outcome = random % 3;
+            let mut ledger =
+                CapabilityLedger::new(LedgerId::mint().expect("test ledger identity available"));
+            let capability = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
+            let mut model = OwnershipModel {
+                owner: root_owner,
+                state: CapabilityInstanceState::Available,
+                first_transfer: None,
+                first_state: None,
+                second_transfer: None,
+                second_state: None,
+            };
+            assert_ownership_model(&ledger, capability, model);
+
+            let first = ledger
+                .transfer_batch(
+                    root,
+                    &[CapabilityTransferRequest::new(capability, child)],
+                    resolve,
+                )
+                .unwrap()[0];
+            model.owner = child_owner;
+            model.state = CapabilityInstanceState::InTransit { transfer: first };
+            model.first_transfer = Some(first);
+            model.first_state = Some(CapabilityTransferState::Active);
+            assert_ownership_model(&ledger, capability, model);
+
+            let version_before_rejection = ledger.version();
+            let transfers_before_rejection = ledger.transfers.clone();
+            assert!(ledger
+                .transfer_batch(
+                    root,
+                    &[CapabilityTransferRequest::new(capability, grandchild)],
+                    resolve,
+                )
+                .is_err());
+            assert_eq!(ledger.version(), version_before_rejection);
+            assert_eq!(ledger.transfers, transfers_before_rejection);
+            assert_ownership_model(&ledger, capability, model);
+
+            let second = ledger
+                .transfer_batch(
+                    child,
+                    &[CapabilityTransferRequest::new(capability, grandchild)],
+                    resolve,
+                )
+                .unwrap()[0];
+            model.owner = grandchild_owner;
+            model.state = CapabilityInstanceState::InTransit { transfer: second };
+            model.second_transfer = Some(second);
+            model.second_state = Some(CapabilityTransferState::Active);
+            assert_ownership_model(&ledger, capability, model);
+
+            match outcome {
+                0 => {
+                    ledger.consume(grandchild, capability, resolve).unwrap();
+                    model.state = CapabilityInstanceState::Consumed;
+                    model.second_state = Some(CapabilityTransferState::Consumed);
+                    assert_ownership_model(&ledger, capability, model);
+
+                    let grandchild_plan = ledger
+                        .plan_termination(grandchild, |id| {
+                            (id == grandchild).then_some(InvocationState::Executing)
+                        })
+                        .unwrap();
+                    ledger
+                        .commit_termination(&grandchild_plan, |id| {
+                            (id == grandchild).then_some(InvocationState::Executing)
+                        })
+                        .unwrap();
+                    let child_plan = ledger
+                        .plan_termination(child, |id| {
+                            (id == child).then_some(InvocationState::Executing)
+                        })
+                        .unwrap();
+                    ledger
+                        .commit_termination(&child_plan, |id| {
+                            (id == child).then_some(InvocationState::Executing)
+                        })
+                        .unwrap();
+                    model.first_state = Some(CapabilityTransferState::Consumed);
+                    assert_ownership_model(&ledger, capability, model);
+                }
+                1 => {
+                    let grandchild_plan = ledger
+                        .plan_termination(grandchild, |id| {
+                            (id == grandchild).then_some(InvocationState::Executing)
+                        })
+                        .unwrap();
+                    ledger
+                        .commit_termination(&grandchild_plan, |id| {
+                            (id == grandchild).then_some(InvocationState::Executing)
+                        })
+                        .unwrap();
+                    model.owner = child_owner;
+                    model.state = CapabilityInstanceState::InTransit { transfer: first };
+                    model.second_state = Some(CapabilityTransferState::Returned);
+                    assert_ownership_model(&ledger, capability, model);
+
+                    let child_plan = ledger
+                        .plan_termination(child, |id| {
+                            (id == child).then_some(InvocationState::Executing)
+                        })
+                        .unwrap();
+                    ledger
+                        .commit_termination(&child_plan, |id| {
+                            (id == child).then_some(InvocationState::Executing)
+                        })
+                        .unwrap();
+                    model.owner = root_owner;
+                    model.state = CapabilityInstanceState::Available;
+                    model.first_state = Some(CapabilityTransferState::Returned);
+                    assert_ownership_model(&ledger, capability, model);
+                }
+                _ => {
+                    let grandchild_plan = ledger
+                        .plan_abandonment(grandchild, |id| {
+                            (id == grandchild).then_some(InvocationState::Executing)
+                        })
+                        .unwrap();
+                    ledger.commit_abandonment(&grandchild_plan).unwrap();
+                    model.owner = child_owner;
+                    model.state = CapabilityInstanceState::InTransit { transfer: first };
+                    model.second_state = Some(CapabilityTransferState::Abandoned);
+                    assert_ownership_model(&ledger, capability, model);
+
+                    let child_plan = ledger
+                        .plan_abandonment(child, |id| {
+                            (id == child).then_some(InvocationState::Executing)
+                        })
+                        .unwrap();
+                    ledger.commit_abandonment(&child_plan).unwrap();
+                    model.owner = root_owner;
+                    model.state = CapabilityInstanceState::Available;
+                    model.first_state = Some(CapabilityTransferState::Abandoned);
+                    assert_ownership_model(&ledger, capability, model);
+                }
+            }
+        }
+    }
+
 }
