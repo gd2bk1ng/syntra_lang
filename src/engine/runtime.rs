@@ -589,7 +589,8 @@ impl RuntimeCoordinator {
                             }
                         }
                         RuntimeAuditEventKind::CapabilityTransferReturned
-                            if parent.state() == CapabilityTransferState::Returned => {
+                            if parent.state() == CapabilityTransferState::Returned =>
+                        {
                             let child_returned_at = transfer.returned_at().ok_or(
                                 RuntimeAuditError::TransferStateMismatch {
                                     transfer: transfer_id,
