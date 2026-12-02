@@ -195,31 +195,28 @@ impl RuntimeAuditEvent {
         if let Some(capability) = self.capability
             && capability.ledger_id() != binding.ledger_id
         {
-                return Err(RuntimeAuditError::ForeignCapability {
-                    expected: binding.ledger_id,
-                    actual: capability.ledger_id(),
-                });
-            }
+            return Err(RuntimeAuditError::ForeignCapability {
+                expected: binding.ledger_id,
+                actual: capability.ledger_id(),
+            });
         }
 
         if let Some(transfer) = self.transfer
             && transfer.ledger_id() != binding.ledger_id
         {
-                return Err(RuntimeAuditError::ForeignTransfer {
-                    expected: binding.ledger_id,
-                    actual: transfer.ledger_id(),
-                });
-            }
+            return Err(RuntimeAuditError::ForeignTransfer {
+                expected: binding.ledger_id,
+                actual: transfer.ledger_id(),
+            });
         }
 
         if let (Some(provenance), Some(expected)) = (self.provenance, binding.provenance_context)
             && provenance.context() != expected
         {
-                return Err(RuntimeAuditError::ForeignProvenance {
-                    expected,
-                    actual: provenance.context(),
-                });
-            }
+            return Err(RuntimeAuditError::ForeignProvenance {
+                expected,
+                actual: provenance.context(),
+            });
         }
 
         Ok(())
