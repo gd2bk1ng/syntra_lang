@@ -776,12 +776,8 @@ mod tests {
         let second_index = second.validated_program().provenance();
         let foreign_source = second_index.records()[0].node().id();
         let foreign_target = second_index.records()[1].node().id();
-        let edge = LineageEdge::new(
-            foreign_source,
-            LineageRelation::Supports,
-            foreign_target,
-        )
-        .expect("foreign endpoints share the second index context");
+        let edge = LineageEdge::new(foreign_source, LineageRelation::Supports, foreign_target)
+            .expect("foreign endpoints share the second index context");
 
         assert_eq!(
             first_index.validate_edge(edge),
