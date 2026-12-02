@@ -566,3 +566,15 @@ The maintainer verified the implementation on the feature branch:
 - Working tree synchronized with origin; only the untracked local `Cargo.lock` remained and was preserved.
 
 The full suite includes the audit unit tests (12 passed). The earlier R-A13 implementation run also passed `cargo check --all-targets` and Clippy with warnings denied; the final changes after that run corrected test assertion placement and formatting only. No CI success or independent security review is claimed.
+
+## R-A14 — Transfer endpoint owner binding
+
+**Status: IMPLEMENTED — local verification pending.**
+
+State-backed audit validation now cross-checks both invocation endpoints retained by every referenced capability transfer against the immutable owner identities in the coordinator registry. This applies to transfer-start, transfer-return, transfer-abandon, consumed-in-transit, and the earliest transfer used to reconstruct a capability's original grant owner. A mismatch returns `TransferOwnerMismatch` identifying the transfer and inconsistent invocation. Missing endpoint invocations are rejected as `UnknownInvocation`.
+
+The capability ledger already validates internal transfer lineage and owner continuity, but it does not own the invocation registry and therefore cannot independently establish that each retained source/destination owner ID matches the corresponding registry invocation. R-A14 adds this cross-domain consistency check at the coordinator boundary without changing transfer authority, capability lifecycle, or ledger mutation behavior.
+
+Adversarial tests deliberately corrupt a retained source owner and a retained destination owner, then verify that state-backed validation rejects the corresponding transfer events without changing audit history or registry/ledger versions. These tests exercise an internally inconsistent retained-state boundary; they do not imply that public callers can mutate these private records.
+
+Local verification is pending. Do not treat implementation publication as passing formatting, tests, check, Clippy, CI, or independent security review.
