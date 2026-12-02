@@ -677,3 +677,11 @@ The regression test fabricates an unrelated parent reference through a private t
 **Local verification:** **VERIFIED LOCALLY** on feature-branch source checkpoint `3f6b2e1f9b9b7e9a93bcb4a879a0d0df496933f6` (2026-12-02). The maintainer reported 62 runtime tests passed and the full suite passed **276 tests, 0 failed** (153 library, 123 integration, 0 binary). Formatting and diff checks passed on the final checkpoint. `cargo check --all-targets` and Clippy with warnings denied passed on the behavior-identical source immediately before the final formatting-only commit. The branch was synchronized with origin, with only the intentionally preserved untracked local `Cargo.lock`.
 
 R-A21 does not establish provenance authenticity, authorization, host authentication, cryptographic integrity, durable persistence, external-effect proof, CI success, independent security review, or production readiness.
+
+## R-A22 — Consumed-transfer ancestry consistency
+
+For state-backed validation of a `CapabilityConsumed` event that references an in-transit transfer, the coordinator now validates the retained transfer's parent relationship as well as the consumed transfer's own identity, destination invocation, state, and endpoint ownership. If a parent exists, it must be retained, identify the same capability, terminate at the consumed transfer's source invocation and owner, and have valid invocation-owner bindings. A missing parent is rejected; a mismatched relationship returns `TransferAncestryMismatch { child, parent }`.
+
+This is a read-only coordinator audit-boundary check. It complements ledger structural validation and the transfer lifecycle ancestry checks; it does not establish provenance authenticity, host trust, authorization, cryptographic integrity, durable persistence, or proof of external effects.
+
+**Local verification:** **VERIFIED LOCALLY** on feature-branch source checkpoint `f28d1de44061da4ff8bc9112a5d121a8ea3132f8` (2026-12-02). The maintainer reported 63 runtime tests passed; the full suite passed **276 tests, 0 failed** (154 library, 122 integration, 0 binary); formatting, diff, all-target check, and Clippy with warnings denied all passed. The branch was synchronized with origin, with only the intentionally preserved untracked local `Cargo.lock`. This is not a claim of CI success or independent security review.
