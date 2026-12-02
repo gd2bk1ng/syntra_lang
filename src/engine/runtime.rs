@@ -815,6 +815,207 @@ mod tests {
         root
     }
 
+    #[derive(Clone, Copy)]
+    struct ModelInvocation {
+        id: InvocationId,
+        parent: Option<InvocationId>,
+        state: InvocationState,
+    }
+
+    fn model_is_terminal(state: InvocationState) -> bool {
+        matches!(state, InvocationState::Returned | InvocationState::Abandoned)
+    }
+
+    fn model_has_nonterminal_descendant(
+        model: &[ModelInvocation],
+        ancestor: InvocationId,
+    ) -> bool {
+        model.iter().any(|candidate| {
+            if model_is_terminal(candidate.state) {
+                return false;
+            }
+
+            let mut cursor = candidate.parent;
+            while let Some(parent_id) = cursor {
+                if parent_id == ancestor {
+                    return true;
+                }
+                cursor = model
+                    .iter()
+                    .find(|entry| entry.id == parent_id)
+                    .expect("every modeled parent must exist")
+                    .parent;
+            }
+            false
+        })
+    }
+
+    fn assert_runtime_matches_model(
+        coordinator: &RuntimeCoordinator,
+        model: &[ModelInvocation],
+    ) {
+        let actual: Vec<_> = coordinator.invocations().collect();
+        assert_eq!(actual.len(), model.len());
+
+        for (record, expected) in actual.iter().zip(model) {
+            assert_eq!(record.id(), expected.id);
+            assert_eq!(record.parent(), expected.parent);
+            assert_eq!(record.state(), expected.state);
+            assert_eq!(record.id().registry_id(), coordinator.registry_id());
+
+            let mut cursor = expected.parent;
+            while let Some(ancestor_id) = cursor {
+                assert!(ancestor_id.value() < expected.id.value());
+                let ancestor = model
+                    .iter()
+                    .find(|entry| entry.id == ancestor_id)
+                    .expect("every modeled ancestor must exist");
+                if ancestor.state != InvocationState::Executing {
+                    assert!(model_is_terminal(ancestor.state));
+                    assert!(
+                        model_is_terminal(expected.state),
+                        "a nonterminal invocation cannot descend from a terminal ancestor"
+                    );
+                }
+                cursor = ancestor.parent;
+            }
+        }
+
+        assert_eq!(coordinator.registry.validate_structure(), Ok(()));
+    }
+
+    #[test]
+    fn generated_lifecycle_sequences_match_independent_reference_model() {
+        const SEEDS: [u64; 8] = [
+            1,
+            7,
+            42,
+            0x5EED,
+            0xC0FFEE,
+            0xDEADBEEF,
+            0x12345678,
+            0xA5A5A5A5,
+        ];
+        const STEPS_PER_SEED: usize = 256;
+
+        for seed in SEEDS {
+            let mut random = seed;
+            let mut coordinator = RuntimeCoordinator::new().unwrap();
+            let mut model: Vec<ModelInvocation> = Vec::new();
+
+            for step in 0..STEPS_PER_SEED {
+                random ^= random << 13;
+                random ^= random >> 7;
+                random ^= random << 17;
+
+                let operation = (random % 6) as u8;
+                let version_before = coordinator.registry.version;
+
+                if model.is_empty() {
+                    let root = coordinator.prepare_root().unwrap();
+                    assert_eq!(root.value(), 1);
+                    model.push(ModelInvocation {
+                        id: root,
+                        parent: None,
+                        state: InvocationState::Prepared,
+                    });
+                    assert_eq!(coordinator.registry.version, version_before + 1);
+                    assert_runtime_matches_model(&coordinator, &model);
+                    continue;
+                }
+
+                let target_index = (random as usize) % model.len();
+                let target = model[target_index].id;
+
+                let expected_success = match operation {
+                    0 => {
+                        let id = coordinator.prepare_root().unwrap();
+                        assert_eq!(id.value(), model.len() as u64 + 1);
+                        model.push(ModelInvocation {
+                            id,
+                            parent: None,
+                            state: InvocationState::Prepared,
+                        });
+                        true
+                    }
+                    1 => {
+                        let can_prepare = model[target_index].state == InvocationState::Executing;
+                        let result = coordinator.prepare_child(target);
+                        if can_prepare {
+                            let child = result.unwrap();
+                            assert_eq!(child.value(), model.len() as u64 + 1);
+                            model.push(ModelInvocation {
+                                id: child,
+                                parent: Some(target),
+                                state: InvocationState::Prepared,
+                            });
+                            true
+                        } else {
+                            assert!(result.is_err());
+                            false
+                        }
+                    }
+                    2 => {
+                        let can_commit =
+                            model[target_index].state == InvocationState::Prepared;
+                        let result = coordinator.commit(target);
+                        if can_commit {
+                            result.unwrap();
+                            model[target_index].state = InvocationState::Committed;
+                        } else {
+                            assert!(result.is_err());
+                        }
+                        can_commit
+                    }
+                    3 => {
+                        let can_execute =
+                            model[target_index].state == InvocationState::Committed;
+                        let result = coordinator.begin_execution(target);
+                        if can_execute {
+                            result.unwrap();
+                            model[target_index].state = InvocationState::Executing;
+                        } else {
+                            assert!(result.is_err());
+                        }
+                        can_execute
+                    }
+                    4 => {
+                        let can_return = model[target_index].state == InvocationState::Executing
+                            && !model_has_nonterminal_descendant(&model, target);
+                        let result = coordinator.return_invocation(target);
+                        if can_return {
+                            result.unwrap();
+                            model[target_index].state = InvocationState::Returned;
+                        } else {
+                            assert!(result.is_err());
+                        }
+                        can_return
+                    }
+                    _ => {
+                        let can_abandon =
+                            model[target_index].state == InvocationState::Executing
+                                && !model_has_nonterminal_descendant(&model, target);
+                        let result = coordinator.abandon_invocation(target);
+                        if can_abandon {
+                            result.unwrap();
+                            model[target_index].state = InvocationState::Abandoned;
+                        } else {
+                            assert!(result.is_err());
+                        }
+                        can_abandon
+                    }
+                };
+
+                assert_eq!(
+                    coordinator.registry.version,
+                    version_before + u64::from(expected_success),
+                    "registry version mismatch: seed={seed:#x}, step={step}, operation={operation}"
+                );
+                assert_runtime_matches_model(&coordinator, &model);
+            }
+        }
+    }
+
     #[test]
     fn capability_instance_ids_are_bound_to_their_ledger() {
         let mut first = RuntimeCoordinator::new().unwrap();
