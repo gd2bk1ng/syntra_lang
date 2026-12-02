@@ -475,3 +475,14 @@ The maintainer verified the R-A11 implementation on the feature branch:
 - `git diff --check` — PASS.
 
 The test, check, Clippy, and diff gates were run against the R-A11 implementation before the final formatting-only commit; the maintainer pulled that commit and confirmed formatting passed afterward. The branch was synchronized with origin. The only untracked item was local `Cargo.lock`, which was preserved and not committed. This is local verification, not a claim of CI success or independent security review.
+
+
+## R-A12 — Capability audit event/state compatibility
+
+**Status: IN PROGRESS — implementation published; local verification pending.**
+
+R-A12 extends the R-A11 state-backed audit consistency check to capability events. Grant, transfer-start, and consume events require the associated invocation to have reached `Executing`; later terminal states remain compatible with these historical events. Transfer-return events require `Returned`, while transfer-abandon events require `Abandoned`. The validator continues to accept valid historical prefixes and remains read-only.
+
+Regression coverage includes a table-driven matrix of all ten event kinds across all five invocation states, plus fabricated capability-grant events referencing a real capability but a `Prepared` or `Committed` invocation. The coordinator-level test asserts rejection with `InvocationStateMismatch` and unchanged registry/ledger versions and audit history.
+
+Local verification has not yet been reported. Do not treat implementation publication as a passing test, CI success, independent security review, or production-readiness claim.
