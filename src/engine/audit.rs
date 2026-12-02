@@ -295,14 +295,12 @@ mod tests {
 
     #[test]
     fn program_binding_rejects_event_from_another_provenance_context() {
-        let verified = crate::compile_source(
-            "intent release { goal deploy { description \"ship\" } }",
-        )
-        .expect("source should verify");
+        let verified =
+            crate::compile_source("intent release { goal deploy { description \"ship\" } }")
+                .expect("source should verify");
         let semantic = crate::SemanticProgram::from_verified(&verified);
         let program = crate::CognitiveIrProgram::from_semantic(semantic);
-        let (mut coordinator, _) =
-            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let (mut coordinator, _) = RuntimeCoordinator::new_with_host_provision_manager().unwrap();
 
         let binding = RuntimeProgramBinding::new(
             coordinator.registry_id(),
@@ -398,10 +396,8 @@ mod tests {
 
     #[test]
     fn audit_event_rejects_foreign_capability_and_transfer_ledgers() {
-        let (mut first, first_manager) =
-            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
-        let (mut second, second_manager) =
-            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let (mut first, first_manager) = RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let (mut second, second_manager) = RuntimeCoordinator::new_with_host_provision_manager().unwrap();
 
         let first_invocation = first.prepare_root().unwrap();
         first.commit(first_invocation).unwrap();
