@@ -4321,4 +4321,89 @@ mod tests {
         );
         assert_ne!(parent_transfer, child_transfer);
     }
+
+    #[test]
+    fn state_backed_audit_validation_rejects_terminal_ancestor_transfer_state() {
+        let mut coordinator = RuntimeCoordinator::new().unwrap();
+        let root = executing_root(&mut coordinator);
+
+        let child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(child).unwrap();
+        coordinator.begin_execution(child).unwrap();
+
+        let grandchild = coordinator.prepare_child(child).unwrap();
+        coordinator.commit(grandchild).unwrap();
+        coordinator.begin_execution(grandchild).unwrap();
+
+        let great_grandchild = coordinator.prepare_child(grandchild).unwrap();
+        coordinator.commit(great_grandchild).unwrap();
+        coordinator.begin_execution(great_grandchild).unwrap();
+
+        let capability = coordinator
+            .grant_capability_internal(root, CapabilityId::ReadFile)
+            .unwrap();
+        let root_to_child = coordinator
+            .transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)])
+            .unwrap()[0];
+        let child_to_grandchild = coordinator
+            .transfer_batch(
+                child,
+                &[CapabilityTransferRequest::new(capability, grandchild)],
+            )
+            .unwrap()[0];
+        let grandchild_to_great_grandchild = coordinator
+            .transfer_batch(
+                grandchild,
+                &[CapabilityTransferRequest::new(capability, great_grandchild)],
+            )
+            .unwrap()[0];
+        let started = *coordinator
+            .audit_events()
+            .iter()
+            .find(|event| {
+                event.kind() == RuntimeAuditEventKind::CapabilityTransferStarted
+                    && event.transfer() == Some(grandchild_to_great_grandchild)
+            })
+            .unwrap();
+
+        // Keep the directly referenced transfer and its immediate parent
+        // Active, but make the oldest ancestor transfer terminal. The full
+        // identity/owner/invocation chain remains connected.
+        coordinator
+            .capability_ledger
+            .set_transfer_state_for_test(
+                root_to_child,
+                CapabilityTransferState::Returned,
+                Some(1),
+            )
+            .unwrap();
+
+        let before_events = coordinator.audit_events().to_vec();
+        let before_registry_version = coordinator.registry.version;
+        let before_ledger_version = coordinator.capability_ledger.version();
+
+        assert_eq!(
+            coordinator.validate_audit_event_state(started),
+            Err(RuntimeAuditError::InvalidTerminalParentState {
+                child: grandchild_to_great_grandchild,
+                parent: root_to_child,
+                event: RuntimeAuditEventKind::CapabilityTransferStarted,
+                actual: CapabilityTransferState::Returned,
+            }),
+            "a transfer event must not validate when any ancestor transfer is terminal"
+        );
+        assert_eq!(coordinator.audit_events(), before_events.as_slice());
+        assert_eq!(coordinator.registry.version, before_registry_version);
+        assert_eq!(
+            coordinator.capability_ledger.version(),
+            before_ledger_version
+        );
+        assert_eq!(
+            coordinator
+                .capability_transfer(child_to_grandchild)
+                .unwrap()
+                .state(),
+            CapabilityTransferState::Active
+        );
+    }
 }
