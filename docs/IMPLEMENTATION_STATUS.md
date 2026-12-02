@@ -17,6 +17,7 @@ Historical baseline: the general implementation matrix below was last reconciled
 | Recursive-descent parser and borrowed AST | Partial foundation | Functions, rules, intents, goals, effects, uncertainty, governance, blocks, bounded expressions/statements |
 | Parser recovery and diagnostics | Implemented foundation | Fail-fast/recovering modes and source-aware diagnostics; recovery is conservative |
 | AST invariant validation | Implemented foundation | Structural/source-provenance checks before semantic verification |
+| Provenance primitives | Implemented foundation (P0; local verification pending) | Context-scoped identities, source origins, directed lineage edges, and opaque trust classifications; no AST/semantic/Cognitive IR propagation yet |
 | ValidatedProgram proof-state | Implemented foundation | Created through structural validation |
 | Semantic verifier and VerifiedProgram | Partial foundation | Bounded callable/type/return-flow, epistemic, effect/capability, and governance checks |
 | Canonical source pipeline | Implemented foundation | validate_source, compile_source, compile_cognitive_ir |
@@ -130,3 +131,25 @@ No CI success or independent external review is claimed for this checkpoint.
 - **NOT ESTABLISHED:** independent external security review, durable identity/recovery, a complete sandbox, or production readiness.
 
 Untrusted program execution remains disabled. The verifier ledger remains separate from the production runtime capability ledger. No merge to `main` is implied by this feature-branch checkpoint.
+
+
+## Provenance implementation checkpoint
+
+**Status:** P0 primitives implemented on `r79-adversarial-ledger-identity`; local verification pending.
+
+The initial `src/provenance.rs` module defines context-scoped provenance identities,
+source origins using the existing `Span` type, directed lineage relationships, and
+opaque trust classifications. Cross-context node/origin and lineage-edge construction
+is rejected.
+
+The public API can construct only `Asserted` and `Unknown` trust states. `Verified`
+and `Derived` classifications are not externally constructible and will require
+trusted compiler verification/transformation integration.
+
+This checkpoint does **not** yet attach provenance to AST nodes, `ValidatedProgram`,
+`VerifiedProgram`, `SemanticProgram`, or `CognitiveIrProgram`. It does not add
+persistent storage, source attestation, evidence verification, runtime audit records,
+or authority enforcement.
+
+Do not treat P0 as verified until the maintainer has run formatting, compile, targeted
+tests, and the appropriate repository gates on the exact pulled commit.
