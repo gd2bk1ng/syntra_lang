@@ -130,3 +130,28 @@ This closes the concrete R-A17 audit gap without changing runtime authority or c
 - branch synchronized at `6ed228f8b7e9b1e557e8a88cdf6a8fbe646721df`; only local untracked `Cargo.lock` remains
 
 R-A17 is local verification only. It does not establish CI success, independent security review, cryptographic integrity, host authentication, persistence, external-effect proof, or production readiness.
+
+
+## R-A18 — Parent transfer lifecycle-state binding
+
+**Status: VERIFIED LOCALLY** — checkpoint `ffc898d7b6e3c5430d3975f733560808d6b7c1fc` (2026-12-02).
+
+R-A18 closes a state-backed audit validation gap for `CapabilityTransferStarted`. The validator previously required the referenced transfer itself to be `Active`, but if that transfer had a `parent_transfer`, it did not require the retained parent transfer to also be `Active`. R-A18 now resolves the parent and requires its lifecycle state to be `CapabilityTransferState::Active`.
+
+### Adversarial coverage
+
+`state_backed_audit_validation_rejects_active_child_transfer_with_terminal_parent` creates root, child, and grandchild invocation relationships and nested capability transfers. It deliberately changes the retained parent transfer to `Returned` through a private test-only ledger seam, then fabricates a `CapabilityTransferStarted` event for the still-active child transfer. Validation rejects the event with `TransferStateMismatch { expected: Active, actual: Returned }`. The test also verifies that the audit log, registry version, and capability-ledger version remain unchanged.
+
+The test-only seam is `#[cfg(test)] pub(super)` and is absent from non-test builds. It exists specifically to exercise an internally inconsistent retained ledger state that legitimate runtime lifecycle operations cannot produce; it does not weaken the production capability-ledger API.
+
+### Local verification
+
+- `cargo test engine::runtime::tests --lib` — **59 passed, 0 failed**
+- `cargo fmt --all -- --check` — **PASS**
+- `git diff --check` — **PASS**
+- `cargo check --all-targets` — **PASS**
+- `cargo test --all-targets` — **275 passed, 0 failed** (150 library, 125 integration, 0 binary)
+- `cargo clippy --all-targets --all-features -- -D warnings` — **PASS**
+- branch synchronized at `ffc898d7b6e3c5430d3975f733560808d6b7c1fc`; only the intentionally preserved untracked local `Cargo.lock` remains
+
+The full test/check gates passed before the final behavior-preserving Clippy correction; the final formatting, diff, and Clippy gates passed afterward. R-A18 is local verification only and does not establish CI success, independent security review, cryptographic integrity, host authentication, persistence, external-effect proof, or production readiness.
