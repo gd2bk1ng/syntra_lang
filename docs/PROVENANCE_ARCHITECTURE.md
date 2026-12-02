@@ -1,6 +1,6 @@
 # Provenance Architecture
 
-**Status:** P0, P1.1, P1.2, and P2 locally verified; P3 Cognitive IR provenance propagation in progress  
+**Status:** P0, P1.1, P1.2, P2, and P3 locally verified; P4.1/P4.2 implementation published, local verification pending  
 **Scope:** Source provenance, lineage, transformation boundaries, trust classification, and preservation through the compiler pipeline
 
 ## 1. Purpose
@@ -186,11 +186,13 @@ Silent provenance loss is a correctness defect.
 P0 provides context-scoped identity, source-origin, trust, and directed-lineage
 primitives. P1.1 attaches an immutable sidecar to `ValidatedProgram`, indexing the
 program root and top-level declarations. P1.2 extends that same sidecar recursively
-to every source-bearing AST node currently represented by the borrowed AST. P2 now
+to every source-bearing AST node currently represented by the borrowed AST. P2
 preserves those compiler-established records through `VerifiedProgram ->
-SemanticProgram` for the currently represented semantic constructs. Cognitive IR
-lineage propagation remains unimplemented. Later integration should prefer references
-to shared provenance structures over copying source text.
+SemanticProgram` for the currently represented semantic constructs. P3 carries the
+semantic root record into `CognitiveIrProgram`; per-node IR propagation remains
+deferred until a distinct IR node graph or transformation exists. P4.1/P4.2 add
+index-bound lineage endpoint validation and adversarial tests; local verification is
+pending.
 
 ## 7. Source provenance
 
@@ -396,8 +398,26 @@ execution, truth, or authority.
 
 ### P4 — Adversarial hardening
 
-Add generated rejection tests for cross-context reuse, forged trust state, stale
-references, lineage mismatch, and provenance loss.
+#### P4.1/P4.2 — Index-bound lineage validation
+
+`AstProvenanceIndex::validate_edge` validates both endpoints of a `LineageEdge`
+against the immutable index that is asked to resolve it. It rejects endpoint context
+mismatches and same-context IDs that do not resolve to an indexed record. The
+constructor `LineageEdge::new` remains a lightweight context-consistency check; it
+does not claim that either endpoint exists. Validation is read-only and reports
+whether the source or target endpoint is unknown.
+
+Regression tests cover a valid same-index edge, fabricated source and target IDs,
+a reference from another compilation, and index equality after a rejected check.
+These changes do not authenticate caller-created numeric context labels and do not
+turn provenance into a security credential. Local verification of P4.1/P4.2 is
+pending maintainer execution of the repository gates.
+
+#### P4.3/P4.4 — Remaining audit work
+
+Next audit public trust/origin construction boundaries and semantic lowering's
+source-span mapping. Do not add transformation lineage edges until transformation
+ownership and relation semantics are explicit.
 
 Only after these gates pass should runtime audit integration be considered.
 
