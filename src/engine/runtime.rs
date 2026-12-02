@@ -4470,9 +4470,9 @@ mod tests {
         let before_registry_version = coordinator.registry.version;
         let before_ledger_version = coordinator.capability_ledger.version();
 
-        assert!(
-            coordinator.validate_audit_event_state(started).is_err(),
-            "audit validation must reject a transfer whose source ancestry is malformed"
+        assert_eq!(
+            coordinator.validate_audit_event_state(started),
+            Err(RuntimeAuditError::InvalidInvocationRegistryStructure)
         );
         assert_eq!(coordinator.audit_events(), before_events.as_slice());
         assert_eq!(coordinator.registry.version, before_registry_version);
