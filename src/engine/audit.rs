@@ -341,6 +341,23 @@ mod tests {
     }
 
     #[test]
+    fn unbound_coordinator_keeps_provenance_absent_for_all_event_kinds() {
+        let (mut coordinator, manager) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let invocation = coordinator.prepare_root().unwrap();
+        coordinator.commit(invocation).unwrap();
+        coordinator.begin_execution(invocation).unwrap();
+        coordinator
+            .grant_capability(&manager, invocation, CapabilityId::ReadFile)
+            .unwrap();
+
+        assert!(coordinator
+            .audit_events()
+            .iter()
+            .all(|event| event.provenance().is_none()));
+    }
+
+    #[test]
     fn coordinator_program_binding_is_single_and_must_precede_invocations() {
         let verified =
             crate::compile_source("intent release { goal deploy { description \"ship\" } }")
