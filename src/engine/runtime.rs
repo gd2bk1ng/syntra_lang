@@ -456,27 +456,8 @@ impl RuntimeCoordinator {
         // state can therefore rule out events that could not have occurred,
         // while still accepting valid historical prefix events after later
         // transitions.
-        let lifecycle_state_matches = match event.kind() {
-            RuntimeAuditEventKind::InvocationPrepared => true,
-            RuntimeAuditEventKind::InvocationCommitted => {
-                invocation.state() != InvocationState::Prepared
-            }
-            RuntimeAuditEventKind::InvocationStarted => matches!(
-                invocation.state(),
-                InvocationState::Executing | InvocationState::Returned | InvocationState::Abandoned
-            ),
-            RuntimeAuditEventKind::InvocationReturned => {
-                invocation.state() == InvocationState::Returned
-            }
-            RuntimeAuditEventKind::InvocationAbandoned => {
-                invocation.state() == InvocationState::Abandoned
-            }
-            RuntimeAuditEventKind::CapabilityGranted
-            | RuntimeAuditEventKind::CapabilityTransferStarted
-            | RuntimeAuditEventKind::CapabilityTransferReturned
-            | RuntimeAuditEventKind::CapabilityTransferAbandoned
-            | RuntimeAuditEventKind::CapabilityConsumed => true,
-        };
+        let lifecycle_state_matches =
+            audit_event_matches_invocation_state(event.kind(), invocation.state());
         if !lifecycle_state_matches {
             return Err(RuntimeAuditError::InvocationStateMismatch {
                 invocation: event.invocation(),
@@ -1132,6 +1113,29 @@ impl RuntimeCoordinator {
     }
 }
 
+fn audit_event_matches_invocation_state(
+    kind: RuntimeAuditEventKind,
+    state: InvocationState,
+) -> bool {
+    match kind {
+        RuntimeAuditEventKind::InvocationPrepared => true,
+        RuntimeAuditEventKind::InvocationCommitted => state != InvocationState::Prepared,
+        RuntimeAuditEventKind::InvocationStarted => matches!(
+            state,
+            InvocationState::Executing | InvocationState::Returned | InvocationState::Abandoned
+        ),
+        RuntimeAuditEventKind::InvocationReturned
+        | RuntimeAuditEventKind::CapabilityTransferReturned => state == InvocationState::Returned,
+        RuntimeAuditEventKind::InvocationAbandoned
+        | RuntimeAuditEventKind::CapabilityTransferAbandoned => state == InvocationState::Abandoned,
+        RuntimeAuditEventKind::CapabilityGranted
+        | RuntimeAuditEventKind::CapabilityTransferStarted
+        | RuntimeAuditEventKind::CapabilityConsumed => matches!(
+            state,
+            InvocationState::Executing | InvocationState::Returned | InvocationState::Abandoned
+        ),
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1144,6 +1148,80 @@ mod tests {
         root
     }
 
+    #[test]
+    fn capability_audit_event_kinds_match_only_possible_invocation_states() {
+        let cases = [
+            (RuntimeAuditEventKind::InvocationPrepared, [true, true, true, true, true]),
+            (RuntimeAuditEventKind::InvocationCommitted, [false, true, true, true, true]),
+            (RuntimeAuditEventKind::InvocationStarted, [false, false, true, true, true]),
+            (RuntimeAuditEventKind::InvocationReturned, [false, false, false, true, false]),
+            (RuntimeAuditEventKind::InvocationAbandoned, [false, false, false, false, true]),
+            (RuntimeAuditEventKind::CapabilityGranted, [false, false, true, true, true]),
+            (RuntimeAuditEventKind::CapabilityTransferStarted, [false, false, true, true, true]),
+            (RuntimeAuditEventKind::CapabilityTransferReturned, [false, false, false, true, false]),
+            (RuntimeAuditEventKind::CapabilityTransferAbandoned, [false, false, false, false, true]),
+            (RuntimeAuditEventKind::CapabilityConsumed, [false, false, true, true, true]),
+        ];
+        let states = [
+            InvocationState::Prepared,
+            InvocationState::Committed,
+            InvocationState::Executing,
+            InvocationState::Returned,
+            InvocationState::Abandoned,
+        ];
+
+        for (kind, expected) in cases {
+            for (state, expected_match) in states.into_iter().zip(expected) {
+                let actual = audit_event_matches_invocation_state(kind, state);
+                assert_eq!(
+                    actual, expected_match,
+                    "unexpected compatibility for {kind:?} with {state:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn state_backed_audit_validation_rejects_capability_event_for_pre_execution_invocation_without_mutation() {
+        let (mut coordinator, manager) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let root = executing_root(&mut coordinator);
+        let capability = coordinator
+            .grant_capability(&manager, root, CapabilityId::ReadFile)
+            .unwrap();
+        let prepared = coordinator.prepare_child(root).unwrap();
+        let committed = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(committed).unwrap();
+
+        let before_events = coordinator.audit_events().to_vec();
+        let before_registry_version = coordinator.registry.version;
+        let before_ledger_version = coordinator.capability_ledger.version();
+
+        for (invocation, state) in [
+            (prepared, InvocationState::Prepared),
+            (committed, InvocationState::Committed),
+        ] {
+            let fabricated = RuntimeAuditEvent::new(
+                invocation,
+                RuntimeAuditEventKind::CapabilityGranted,
+                None,
+                Some(capability),
+                None,
+            );
+            assert_eq!(
+                coordinator.validate_audit_event_state(fabricated),
+                Err(RuntimeAuditError::InvocationStateMismatch {
+                    invocation,
+                    event: RuntimeAuditEventKind::CapabilityGranted,
+                    actual: state,
+                })
+            );
+        }
+
+        assert_eq!(coordinator.audit_events(), before_events.as_slice());
+        assert_eq!(coordinator.registry.version, before_registry_version);
+        assert_eq!(coordinator.capability_ledger.version(), before_ledger_version);
+    }
     #[test]
     fn state_backed_audit_validation_rejects_unknown_same_registry_invocation() {
         let coordinator = RuntimeCoordinator::new().unwrap();
