@@ -544,6 +544,22 @@ impl RuntimeCoordinator {
                             actual: transfer.destination_invocation(),
                         });
                     }
+                    if let Some(parent_transfer) = transfer.parent_transfer() {
+                        let parent = self
+                            .capability_ledger
+                            .transfer(parent_transfer)
+                            .ok_or(RuntimeAuditError::UnknownTransfer(parent_transfer))?;
+                        if parent.capability() != transfer.capability()
+                            || parent.destination_invocation() != transfer.source_invocation()
+                            || parent.destination_owner() != transfer.source_owner()
+                        {
+                            return Err(RuntimeAuditError::TransferAncestryMismatch {
+                                child: transfer_id,
+                                parent: parent_transfer,
+                            });
+                        }
+                        self.validate_transfer_owner_bindings(*parent)?;
+                    }
                     if transfer.state() != CapabilityTransferState::Consumed {
                         return Err(RuntimeAuditError::TransferStateMismatch {
                             transfer: transfer_id,
@@ -3709,6 +3725,73 @@ mod tests {
                 child_returned_at: 3,
                 parent: parent_transfer,
                 parent_returned_at: 2,
+            })
+        );
+        assert_eq!(coordinator.audit_events(), before_events.as_slice());
+        assert_eq!(coordinator.registry.version, before_registry_version);
+        assert_eq!(
+            coordinator.capability_ledger.version(),
+            before_ledger_version
+        );
+    }
+
+    #[test]
+    fn state_backed_audit_validation_rejects_consumed_transfer_parent_identity_mismatch() {
+        let mut coordinator = RuntimeCoordinator::new().unwrap();
+        let root = executing_root(&mut coordinator);
+        let child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(child).unwrap();
+        coordinator.begin_execution(child).unwrap();
+        let grandchild = coordinator.prepare_child(child).unwrap();
+        coordinator.commit(grandchild).unwrap();
+        coordinator.begin_execution(grandchild).unwrap();
+
+        let capability = coordinator
+            .grant_capability_internal(root, CapabilityId::ReadFile)
+            .unwrap();
+        let unrelated_capability = coordinator
+            .grant_capability_internal(root, CapabilityId::WriteFile)
+            .unwrap();
+        coordinator
+            .transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)])
+            .unwrap();
+        let unrelated_parent_transfer = coordinator
+            .transfer_batch(
+                root,
+                &[CapabilityTransferRequest::new(unrelated_capability, child)],
+            )
+            .unwrap()[0];
+        let child_transfer = coordinator
+            .transfer_batch(
+                child,
+                &[CapabilityTransferRequest::new(capability, grandchild)],
+            )
+            .unwrap()[0];
+
+        coordinator
+            .consume_capability(grandchild, capability)
+            .unwrap();
+        let consumed_event = *coordinator.audit_events().last().unwrap();
+        assert_eq!(
+            consumed_event.kind(),
+            RuntimeAuditEventKind::CapabilityConsumed
+        );
+        assert_eq!(consumed_event.transfer(), Some(child_transfer));
+
+        coordinator
+            .capability_ledger
+            .set_transfer_parent_for_test(child_transfer, Some(unrelated_parent_transfer))
+            .unwrap();
+
+        let before_events = coordinator.audit_events().to_vec();
+        let before_registry_version = coordinator.registry.version;
+        let before_ledger_version = coordinator.capability_ledger.version();
+
+        assert_eq!(
+            coordinator.validate_audit_event_state(consumed_event),
+            Err(RuntimeAuditError::TransferAncestryMismatch {
+                child: child_transfer,
+                parent: unrelated_parent_transfer,
             })
         );
         assert_eq!(coordinator.audit_events(), before_events.as_slice());
