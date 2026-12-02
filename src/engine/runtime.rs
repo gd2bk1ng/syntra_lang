@@ -538,6 +538,7 @@ impl RuntimeCoordinator {
                         });
                     }
                     self.validate_transfer_owner_bindings(*transfer)?;
+                    self.validate_transfer_invocation_ancestry(*transfer)?;
                     if transfer.destination_invocation() != event.invocation() {
                         return Err(RuntimeAuditError::TransferInvocationMismatch {
                             expected: event.invocation(),
@@ -598,6 +599,7 @@ impl RuntimeCoordinator {
                     });
                 }
                 self.validate_transfer_owner_bindings(*transfer)?;
+                self.validate_transfer_invocation_ancestry(*transfer)?;
 
                 if let Some(parent_transfer) = transfer.parent_transfer() {
                     let parent = self
@@ -706,6 +708,25 @@ impl RuntimeCoordinator {
                 Err(RuntimeAuditError::InvalidEventShape { kind: event.kind() })
             }
         }
+    }
+
+    /// Check that the retained transfer endpoints still have the ancestry required at creation.
+    ///
+    /// This is a consistency check over current retained registry state; it does
+    /// not authenticate that state or reconstruct historical ancestry.
+    fn validate_transfer_invocation_ancestry(
+        &self,
+        transfer: CapabilityTransferRecord,
+    ) -> Result<(), RuntimeAuditError> {
+        let source = transfer.source_invocation();
+        let destination = transfer.destination_invocation();
+        if !self.registry.is_ancestor_or_self(source, destination) {
+            return Err(RuntimeAuditError::InvocationAncestryMismatch {
+                source,
+                destination,
+            });
+        }
+        Ok(())
     }
 
     /// Check both retained transfer endpoints against the registry's immutable owner identities.
