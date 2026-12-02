@@ -1,6 +1,6 @@
 # Provenance Architecture
 
-**Status:** P0, P1.1, P1.2, P2, P3, and P4.1–P4.4 locally verified at the checkpoints recorded in `docs/IMPLEMENTATION_STATUS.md`  
+**Status:** P0, P1.1, P1.2, P2, P3, and P4.1–P4.4 locally verified; P4.5 hardening published and awaiting local verification. Checkpoint chronology is recorded in `docs/IMPLEMENTATION_STATUS.md`.  
 **Scope:** Source provenance, lineage, transformation boundaries, trust classification, and preservation through the compiler pipeline
 
 ## 1. Purpose
@@ -440,12 +440,26 @@ invariants before this lowering runs.
 
 Regression coverage checks that lowered semantic records resolve by their original
 IDs in the owning index, retain the expected artifact kinds and spans, and that
-expression source slices equal the corresponding source ranges. The fixture also asserts uniqueness of the current `(artifact kind, span)` lookup
-keys. This is a fixture-level contract check, not a proof that uniqueness is enforced
-for every possible valid AST; broader index-invariant hardening remains a follow-up.
-The checked source-slice extraction is protected by the validated-program boundary;
-its current fallback behavior is separately identified for robustness review, not
-claimed as a demonstrated runtime failure.
+expression source slices equal the corresponding source ranges. The fixture-level
+uniqueness assertion is supplemented by the P4.5 validated-index invariant below.
+
+#### P4.5 — Lookup-key uniqueness and source-slice failure
+
+The provenance index now checks for duplicate `(artifact kind, complete source span)`
+keys before a `ValidatedProgram` is constructed. A duplicate is reported as a
+structural invariant error (`DuplicateProvenanceLookupKey`), so semantic lowering's
+kind/span lookup is unambiguous for every accepted validated program. The focused
+unit test constructs a duplicate-key index fixture with distinct provenance IDs and
+confirms the duplicate is detected.
+
+Semantic expression lowering no longer replaces an invalid source slice with an
+empty string. It explicitly fails on violation of the validated-source-span invariant.
+This is a defensive invariant assertion, not a recoverable user-input path: malformed
+spans should already have been rejected before semantic lowering.
+
+P4.5 local verification is pending the maintainer's execution of the repository
+gates. Do not treat the published implementation as locally verified until that
+checkpoint is tested.
 
 Do not add transformation lineage edges until transformation ownership and relation
 semantics are explicit. Runtime audit integration remains a separate stage.
