@@ -82,24 +82,16 @@ fn recursive_ast_provenance_indexes_nested_nodes_in_preorder() {
     let index = validated.provenance();
 
     assert!(index.records().len() > 20);
-    assert_eq!(
-        index.records()[0].kind(),
-        AstArtifactKind::Program
-    );
-    assert_eq!(
-        index.records()[1].kind(),
-        AstArtifactKind::Function
-    );
-    assert_eq!(
-        index.records()[2].kind(),
-        AstArtifactKind::Parameter
-    );
-    assert_eq!(
-        index.records()[3].kind(),
-        AstArtifactKind::TypeRef
-    );
+    assert_eq!(index.records()[0].kind(), AstArtifactKind::Program);
+    assert_eq!(index.records()[1].kind(), AstArtifactKind::Function);
+    assert_eq!(index.records()[2].kind(), AstArtifactKind::Parameter);
+    assert_eq!(index.records()[3].kind(), AstArtifactKind::TypeRef);
 
-    let kinds = index.records().iter().map(|record| record.kind()).collect::<Vec<_>>();
+    let kinds = index
+        .records()
+        .iter()
+        .map(|record| record.kind())
+        .collect::<Vec<_>>();
     let position = |kind| {
         kinds
             .iter()
@@ -130,7 +122,6 @@ fn recursive_ast_provenance_indexes_nested_nodes_in_preorder() {
         assert_eq!(index.get(record.node().id()), Some(record));
     }
 }
-
 
 #[test]
 fn valid_ast_passes_invariant_validation() {
