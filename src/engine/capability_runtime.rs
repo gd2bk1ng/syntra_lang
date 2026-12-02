@@ -2518,6 +2518,127 @@ mod tests {
         );
     }
 
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    struct CapabilityLedgerSnapshot {
+        version: u64,
+        next_instance_id: Option<u64>,
+        next_transfer_id: Option<u64>,
+        next_return_sequence: Option<u64>,
+        instances: BTreeMap<CapabilityInstanceId, CapabilityInstanceRecord>,
+        transfers: BTreeMap<TransferId, CapabilityTransferRecord>,
+    }
+
+    fn capability_ledger_snapshot(ledger: &CapabilityLedger) -> CapabilityLedgerSnapshot {
+        CapabilityLedgerSnapshot {
+            version: ledger.version,
+            next_instance_id: ledger.next_instance_id,
+            next_transfer_id: ledger.next_transfer_id,
+            next_return_sequence: ledger.next_return_sequence,
+            instances: ledger.instances.clone(),
+            transfers: ledger.transfers.clone(),
+        }
+    }
+
+    #[test]
+    fn generated_rejected_capability_operations_preserve_complete_ledger_state() {
+        const SEEDS: [u64; 8] = [
+            1, 7, 42, 0x5EED, 0xC0FFEE, 0xDEADBEEF, 0x12345678, 0xA5A5A5A5,
+        ];
+
+        let (root, child, grandchild, root_owner, child_owner, grandchild_owner) = ids_three();
+        let missing_invocation = InvocationId::new_for_test(99);
+        let resolve = |id| match id {
+            id if id == root => Some((root_owner, InvocationState::Executing)),
+            id if id == child => Some((child_owner, InvocationState::Executing)),
+            id if id == grandchild => Some((grandchild_owner, InvocationState::Executing)),
+            _ => None,
+        };
+
+        for seed in SEEDS {
+            let mut random = seed;
+            let mut ledger =
+                CapabilityLedger::new(LedgerId::mint().expect("test ledger identity available"));
+            let nested = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
+            let first_batch = ledger
+                .transfer_batch(
+                    root,
+                    &[CapabilityTransferRequest::new(nested, child)],
+                    resolve,
+                )
+                .unwrap();
+            ledger
+                .transfer_batch(
+                    child,
+                    &[CapabilityTransferRequest::new(nested, grandchild)],
+                    resolve,
+                )
+                .unwrap();
+            let sibling_a = ledger.grant(root_owner, CapabilityId::WriteFile).unwrap();
+            let sibling_b = ledger.grant(root_owner, CapabilityId::Network).unwrap();
+            ledger
+                .transfer_batch(
+                    root,
+                    &[
+                        CapabilityTransferRequest::new(sibling_a, child),
+                        CapabilityTransferRequest::new(sibling_b, child),
+                    ],
+                    resolve,
+                )
+                .unwrap();
+
+            assert_eq!(first_batch.len(), 1);
+            for _ in 0..64 {
+                random ^= random << 13;
+                random ^= random >> 7;
+                random ^= random << 17;
+
+                let before = capability_ledger_snapshot(&ledger);
+                let result = match random % 6 {
+                    0 => ledger.transfer_batch(
+                        root,
+                        &[CapabilityTransferRequest::new(nested, grandchild)],
+                        resolve,
+                    ).map(|_| ()),
+                    1 => ledger.transfer_batch(
+                        child,
+                        &[
+                            CapabilityTransferRequest::new(sibling_a, grandchild),
+                            CapabilityTransferRequest::new(sibling_a, grandchild),
+                        ],
+                        resolve,
+                    ).map(|_| ()),
+                    2 => ledger.consume(root, nested, resolve),
+                    3 => ledger.transfer_batch(
+                        child,
+                        &[
+                            CapabilityTransferRequest::new(sibling_a, grandchild),
+                            CapabilityTransferRequest::new(sibling_b, missing_invocation),
+                        ],
+                        resolve,
+                    ).map(|_| ()),
+                    4 => ledger.transfer_batch(
+                        child,
+                        &[CapabilityTransferRequest::new(sibling_a, child)],
+                        resolve,
+                    ).map(|_| ()),
+                    _ => ledger.transfer_batch(
+                        missing_invocation,
+                        &[CapabilityTransferRequest::new(sibling_a, grandchild)],
+                        resolve,
+                    ).map(|_| ()),
+                };
+
+                assert!(result.is_err(), "seed {seed}, step produced success");
+                assert_eq!(
+                    capability_ledger_snapshot(&ledger),
+                    before,
+                    "seed {seed}: rejected operation changed ledger state"
+                );
+                assert_eq!(ledger.validate_structure(), Ok(()));
+            }
+        }
+    }
+
     #[derive(Clone, Copy)]
     struct OwnershipModel {
         owner: CapabilityOwnerId,
