@@ -503,7 +503,11 @@ impl ProvenanceId {
     }
 }
 
-/// The source origin of an artifact, anchored to a source context and span.
+/// A caller-described source origin, identified by a context label and span.
+///
+/// Constructing an origin does not validate the span against source text or a
+/// compiler-owned AST index. Compiler validation is represented by membership
+/// in the immutable AstProvenanceIndex, not by this value alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ProvenanceOrigin {
     context: ProvenanceContextId,
@@ -511,6 +515,7 @@ pub struct ProvenanceOrigin {
 }
 
 impl ProvenanceOrigin {
+    /// Creates descriptive origin metadata without validating source ownership.
     pub const fn new(context: ProvenanceContextId, span: Span) -> Self {
         Self { context, span }
     }
@@ -627,6 +632,9 @@ pub struct ProvenanceNode {
 
 impl ProvenanceNode {
     /// Creates a node only when its identity and origin share one context.
+    ///
+    /// This checks context-label consistency only. It does not authenticate the
+    /// context, validate the span, or establish membership in a compiler index.
     pub fn new(
         id: ProvenanceId,
         origin: ProvenanceOrigin,
@@ -807,6 +815,23 @@ mod tests {
             Err(ProvenanceError::UnknownTarget(missing))
         );
         assert_eq!(*index, before);
+    }
+
+    #[test]
+    fn caller_supplied_origin_is_not_compiler_validated() {
+        let context = ProvenanceContextId::new(77);
+        let id = ProvenanceId::new(context, u64::MAX);
+        let origin = ProvenanceOrigin::new(context, span(usize::MAX, 0));
+        let node = ProvenanceNode::new(id, origin, ProvenanceTrust::asserted())
+            .expect("matching context labels are sufficient for descriptive metadata");
+
+        assert_eq!(node.origin(), origin);
+        assert_eq!(node.trust().level(), ProvenanceTrustLevel::Asserted);
+
+        let verified = crate::compile_source("fn compute() -> Int { return 1; }")
+            .expect("fixture should verify");
+        let index = verified.validated_program().provenance();
+        assert!(index.get(node.id()).is_none());
     }
 
     #[test]
