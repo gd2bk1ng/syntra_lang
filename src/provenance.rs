@@ -50,7 +50,22 @@ pub enum AstArtifactKind {
     Program,
     Function,
     Intent,
+    IntentMember,
+    Goal,
+    GoalMember,
+    Effects,
+    EffectItem,
+    Uncertainty,
+    UncertaintyMember,
+    Governance,
+    GovernanceMember,
     Rule,
+    Parameter,
+    TypeRef,
+    Block,
+    Statement,
+    Annotation,
+    Expression,
 }
 
 /// Provenance for one source-bearing AST artifact.
@@ -72,10 +87,11 @@ impl AstProvenanceRecord {
 
 /// Immutable provenance sidecar for a structurally validated AST.
 ///
-/// P1 indexes the program root and top-level declarations. IDs are assigned in
-/// deterministic preorder (program first, then declaration order) within the
-/// newly minted compilation context. This index does not duplicate source text
-/// or replace AST spans.
+/// P1.2 indexes every source-bearing AST node in deterministic preorder,
+/// starting with the program root and descending through declarations,
+/// members, signatures, blocks, statements, and expressions. IDs are local to
+/// the newly minted compilation context. This index does not duplicate source
+/// text or replace AST spans.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AstProvenanceIndex {
     context: ProvenanceContextId,
@@ -87,39 +103,299 @@ impl AstProvenanceIndex {
         program: &crate::ast::Program<'_>,
         context: ProvenanceContextId,
     ) -> Self {
-        let mut records = Vec::with_capacity(program.declarations.len() + 1);
-        records.push(AstProvenanceRecord {
-            kind: AstArtifactKind::Program,
-            node: ProvenanceNode::new(
-                ProvenanceId::new(context, 0),
-                ProvenanceOrigin::new(context, program.span),
-                ProvenanceTrust::asserted(),
-            )
-            .expect("program provenance uses one context"),
-        });
+        let mut records = Vec::new();
+        Self::index_record(
+            &mut records,
+            context,
+            AstArtifactKind::Program,
+            program.span,
+        );
 
-        for (index, declaration) in program.declarations.iter().enumerate() {
-            let (kind, span) = match declaration {
-                crate::ast::Declaration::Function(value) => (AstArtifactKind::Function, value.span),
-                crate::ast::Declaration::Intent(value) => (AstArtifactKind::Intent, value.span),
-                crate::ast::Declaration::Rule(value) => (AstArtifactKind::Rule, value.span),
-            };
-            let local = u64::try_from(index)
-                .expect("an allocated declaration vector must fit in u64")
-                .checked_add(1)
-                .expect("program root reserves provenance ID zero");
-            records.push(AstProvenanceRecord {
-                kind,
-                node: ProvenanceNode::new(
-                    ProvenanceId::new(context, local),
-                    ProvenanceOrigin::new(context, span),
-                    ProvenanceTrust::asserted(),
-                )
-                .expect("AST provenance uses one context"),
-            });
+        for declaration in &program.declarations {
+            Self::index_declaration(&mut records, context, declaration);
         }
 
         Self { context, records }
+    }
+
+    fn index_record(
+        records: &mut Vec<AstProvenanceRecord>,
+        context: ProvenanceContextId,
+        kind: AstArtifactKind,
+        span: Span,
+    ) -> ProvenanceId {
+        let local = u64::try_from(records.len())
+            .expect("an allocated provenance record vector must fit in u64");
+        let id = ProvenanceId::new(context, local);
+        records.push(AstProvenanceRecord {
+            kind,
+            node: ProvenanceNode::new(
+                id,
+                ProvenanceOrigin::new(context, span),
+                ProvenanceTrust::asserted(),
+            )
+            .expect("AST provenance uses one context"),
+        });
+        id
+    }
+
+    fn index_declaration(
+        records: &mut Vec<AstProvenanceRecord>,
+        context: ProvenanceContextId,
+        declaration: &crate::ast::Declaration<'_>,
+    ) {
+        match declaration {
+            crate::ast::Declaration::Function(function) => {
+                Self::index_record(records, context, AstArtifactKind::Function, function.span);
+                for parameter in &function.params {
+                    Self::index_parameter(records, context, parameter);
+                }
+                if let Some(return_type) = &function.return_type {
+                    Self::index_type_ref(records, context, return_type);
+                }
+                Self::index_block(records, context, &function.body);
+            }
+            crate::ast::Declaration::Intent(intent) => {
+                Self::index_record(records, context, AstArtifactKind::Intent, intent.span);
+                for member in &intent.members {
+                    Self::index_intent_member(records, context, member);
+                }
+            }
+            crate::ast::Declaration::Rule(rule) => {
+                Self::index_record(records, context, AstArtifactKind::Rule, rule.span);
+                for parameter in &rule.params {
+                    Self::index_parameter(records, context, parameter);
+                }
+                if let Some(return_type) = &rule.return_type {
+                    Self::index_type_ref(records, context, return_type);
+                }
+                Self::index_block(records, context, &rule.body);
+            }
+        }
+    }
+
+    fn index_parameter(
+        records: &mut Vec<AstProvenanceRecord>,
+        context: ProvenanceContextId,
+        parameter: &crate::ast::Parameter<'_>,
+    ) {
+        Self::index_record(records, context, AstArtifactKind::Parameter, parameter.span);
+        Self::index_type_ref(records, context, &parameter.ty);
+    }
+
+    fn index_type_ref(
+        records: &mut Vec<AstProvenanceRecord>,
+        context: ProvenanceContextId,
+        type_ref: &crate::ast::TypeRef<'_>,
+    ) {
+        Self::index_record(records, context, AstArtifactKind::TypeRef, type_ref.span);
+        for argument in &type_ref.arguments {
+            Self::index_type_ref(records, context, argument);
+        }
+    }
+
+    fn index_intent_member(
+        records: &mut Vec<AstProvenanceRecord>,
+        context: ProvenanceContextId,
+        member: &crate::ast::IntentMember<'_>,
+    ) {
+        Self::index_record(records, context, AstArtifactKind::IntentMember, member.span);
+        Self::index_intent_value(records, context, &member.value);
+    }
+
+    fn index_intent_value(
+        records: &mut Vec<AstProvenanceRecord>,
+        context: ProvenanceContextId,
+        value: &crate::ast::IntentValue<'_>,
+    ) {
+        match value {
+            crate::ast::IntentValue::String(_) => {}
+            crate::ast::IntentValue::Block(block) => Self::index_block(records, context, block),
+            crate::ast::IntentValue::Goal(goal) => Self::index_goal(records, context, goal),
+            crate::ast::IntentValue::Effects(effects) => {
+                Self::index_effects(records, context, effects)
+            }
+            crate::ast::IntentValue::Uncertainty(uncertainty) => {
+                Self::index_uncertainty(records, context, uncertainty)
+            }
+            crate::ast::IntentValue::Governance(governance) => {
+                Self::index_governance(records, context, governance)
+            }
+        }
+    }
+
+    fn index_goal(
+        records: &mut Vec<AstProvenanceRecord>,
+        context: ProvenanceContextId,
+        goal: &crate::ast::Goal<'_>,
+    ) {
+        Self::index_record(records, context, AstArtifactKind::Goal, goal.span);
+        for member in &goal.members {
+            let span = match member {
+                crate::ast::GoalMember::Description { span, .. }
+                | crate::ast::GoalMember::Priority { span, .. }
+                | crate::ast::GoalMember::Condition { span, .. }
+                | crate::ast::GoalMember::Target { span, .. } => *span,
+            };
+            Self::index_record(records, context, AstArtifactKind::GoalMember, span);
+            match member {
+                crate::ast::GoalMember::Description { .. } => {}
+                crate::ast::GoalMember::Priority { value, .. }
+                | crate::ast::GoalMember::Condition { value, .. }
+                | crate::ast::GoalMember::Target { value, .. } => {
+                    Self::index_expression(records, context, value)
+                }
+            }
+        }
+    }
+
+    fn index_effects(
+        records: &mut Vec<AstProvenanceRecord>,
+        context: ProvenanceContextId,
+        effects: &crate::ast::Effects<'_>,
+    ) {
+        Self::index_record(records, context, AstArtifactKind::Effects, effects.span);
+        for item in &effects.items {
+            Self::index_record(records, context, AstArtifactKind::EffectItem, item.span);
+        }
+    }
+
+    fn index_uncertainty(
+        records: &mut Vec<AstProvenanceRecord>,
+        context: ProvenanceContextId,
+        uncertainty: &crate::ast::Uncertainty<'_>,
+    ) {
+        Self::index_record(records, context, AstArtifactKind::Uncertainty, uncertainty.span);
+        for member in &uncertainty.members {
+            let span = match member {
+                crate::ast::UncertaintyMember::Confidence { span, .. }
+                | crate::ast::UncertaintyMember::Assumption { span, .. }
+                | crate::ast::UncertaintyMember::Evidence { span, .. }
+                | crate::ast::UncertaintyMember::Source { span, .. } => *span,
+            };
+            Self::index_record(records, context, AstArtifactKind::UncertaintyMember, span);
+            match member {
+                crate::ast::UncertaintyMember::Confidence { value, .. }
+                | crate::ast::UncertaintyMember::Evidence { value, .. } => {
+                    Self::index_expression(records, context, value)
+                }
+                crate::ast::UncertaintyMember::Assumption { .. }
+                | crate::ast::UncertaintyMember::Source { .. } => {}
+            }
+        }
+    }
+
+    fn index_governance(
+        records: &mut Vec<AstProvenanceRecord>,
+        context: ProvenanceContextId,
+        governance: &crate::ast::Governance<'_>,
+    ) {
+        Self::index_record(records, context, AstArtifactKind::Governance, governance.span);
+        for member in &governance.members {
+            let span = match member {
+                crate::ast::GovernanceMember::Requires { span, .. }
+                | crate::ast::GovernanceMember::Approval { span, .. }
+                | crate::ast::GovernanceMember::Policy { span, .. }
+                | crate::ast::GovernanceMember::Constraint { span, .. } => *span,
+            };
+            Self::index_record(records, context, AstArtifactKind::GovernanceMember, span);
+            if let crate::ast::GovernanceMember::Constraint { value, .. } = member {
+                Self::index_expression(records, context, value);
+            }
+        }
+    }
+
+    fn index_block(
+        records: &mut Vec<AstProvenanceRecord>,
+        context: ProvenanceContextId,
+        block: &crate::ast::Block<'_>,
+    ) {
+        Self::index_record(records, context, AstArtifactKind::Block, block.span);
+        for statement in &block.statements {
+            Self::index_statement(records, context, statement);
+        }
+    }
+
+    fn index_statement(
+        records: &mut Vec<AstProvenanceRecord>,
+        context: ProvenanceContextId,
+        statement: &crate::ast::Statement<'_>,
+    ) {
+        let span = match statement {
+            crate::ast::Statement::Let { span, .. }
+            | crate::ast::Statement::Return { span, .. }
+            | crate::ast::Statement::Expression { span, .. }
+            | crate::ast::Statement::Backtrack { span, .. } => *span,
+            crate::ast::Statement::Annotation(annotation) => annotation.span,
+        };
+        Self::index_record(records, context, AstArtifactKind::Statement, span);
+
+        match statement {
+            crate::ast::Statement::Let { value, .. } => {
+                if let Some(value) = value {
+                    Self::index_expression(records, context, value);
+                }
+            }
+            crate::ast::Statement::Return { value, .. }
+            | crate::ast::Statement::Expression {
+                expression: value, ..
+            } => Self::index_expression(records, context, value),
+            crate::ast::Statement::Backtrack { body, .. } => {
+                Self::index_block(records, context, body)
+            }
+            crate::ast::Statement::Annotation(annotation) => {
+                Self::index_annotation(records, context, annotation)
+            }
+        }
+    }
+
+    fn index_annotation(
+        records: &mut Vec<AstProvenanceRecord>,
+        context: ProvenanceContextId,
+        annotation: &crate::ast::Annotation<'_>,
+    ) {
+        Self::index_record(records, context, AstArtifactKind::Annotation, annotation.span);
+        for argument in &annotation.arguments {
+            Self::index_expression(records, context, argument);
+        }
+    }
+
+    fn index_expression(
+        records: &mut Vec<AstProvenanceRecord>,
+        context: ProvenanceContextId,
+        expression: &crate::ast::Expression<'_>,
+    ) {
+        Self::index_record(
+            records,
+            context,
+            AstArtifactKind::Expression,
+            expression.span(),
+        );
+
+        match expression {
+            crate::ast::Expression::Identifier(_, _)
+            | crate::ast::Expression::Literal(_, _)
+            | crate::ast::Expression::Symbolic { .. } => {}
+            crate::ast::Expression::Call {
+                callee, arguments, ..
+            } => {
+                Self::index_expression(records, context, callee);
+                for argument in arguments {
+                    Self::index_expression(records, context, argument);
+                }
+            }
+            crate::ast::Expression::Unary { operand, .. } => {
+                Self::index_expression(records, context, operand);
+            }
+            crate::ast::Expression::Binary { left, right, .. } => {
+                Self::index_expression(records, context, left);
+                Self::index_expression(records, context, right);
+            }
+            crate::ast::Expression::Block(block) => Self::index_block(records, context, block),
+            crate::ast::Expression::SelfModify { patch, .. } => {
+                Self::index_expression(records, context, patch);
+            }
+        }
     }
 
     pub const fn context(&self) -> ProvenanceContextId {
