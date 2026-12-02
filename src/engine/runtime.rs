@@ -1302,12 +1302,25 @@ mod tests {
                 &[CapabilityTransferRequest::new(capability, child)],
             )
             .unwrap();
+        coordinator.return_invocation(child).unwrap();
+
+        // A second root transfer gets a later ID; the first transfer still
+        // preserves the original grant attribution.
+        let second_child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(second_child).unwrap();
+        coordinator.begin_execution(second_child).unwrap();
+        coordinator
+            .transfer_batch(
+                root,
+                &[CapabilityTransferRequest::new(capability, second_child)],
+            )
+            .unwrap();
 
         // Historical grant attribution remains valid after ownership moves.
         assert_eq!(coordinator.validate_audit_event_state(grant_event), Ok(()));
 
         let fabricated = RuntimeAuditEvent::new(
-            child,
+            second_child,
             RuntimeAuditEventKind::CapabilityGranted,
             None,
             Some(capability),
@@ -1320,7 +1333,7 @@ mod tests {
         assert_eq!(
             coordinator.validate_audit_event_state(fabricated),
             Err(RuntimeAuditError::CapabilityGrantOwnerMismatch {
-                invocation: child,
+                invocation: second_child,
                 capability,
             })
         );
