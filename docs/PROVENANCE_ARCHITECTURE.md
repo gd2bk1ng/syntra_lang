@@ -1,6 +1,6 @@
 # Provenance Architecture
 
-**Status:** P0 locally verified; P1.1 root/top-level AST provenance sidecar implemented, local verification pending; recursive AST and later pipeline propagation remain incomplete
+**Status:** P0 locally verified; P1.1 root/top-level AST provenance sidecar and P1.2 recursive AST indexing implemented and locally verified; semantic/Cognitive IR propagation remains incomplete  
 **Scope:** Source provenance, lineage, transformation boundaries, trust classification, and preservation through the compiler pipeline
 
 ## 1. Purpose
@@ -184,10 +184,11 @@ Each lowering step must either:
 Silent provenance loss is a correctness defect.
 
 P0 provides context-scoped identity, source-origin, trust, and directed-lineage
-primitives. P1.1 now attaches an immutable sidecar to `ValidatedProgram`, indexing
-the program root and top-level declarations. It does not yet index every nested AST
-node or propagate lineage into semantic and Cognitive IR nodes. Later integration
-should prefer references to shared provenance structures over copying source text.
+primitives. P1.1 attaches an immutable sidecar to `ValidatedProgram`, indexing the
+program root and top-level declarations. P1.2 extends that same sidecar recursively
+to every source-bearing AST node currently represented by the borrowed AST. Semantic
+and Cognitive IR lineage propagation are not yet implemented. Later integration should
+prefer references to shared provenance structures over copying source text.
 
 ## 7. Source provenance
 
@@ -332,7 +333,7 @@ No parser grammar changes were made. The local maintainer verification at the P0
 checkpoint passed formatting, compilation, all 221 tests, and Clippy with warnings
 denied.
 
-### P1 — AST/validated integration — P1.1 and P1.2 implemented
+### P1 — AST/validated integration — P1.1 and P1.2 implemented and locally verified
 
 `ValidatedProgram` owns an immutable `AstProvenanceIndex` sidecar. P1.1 established
 the program root and top-level declaration records. P1.2 extends the same sidecar to
