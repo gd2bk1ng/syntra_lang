@@ -1312,10 +1312,7 @@ mod tests {
         coordinator.commit(child).unwrap();
         coordinator.begin_execution(child).unwrap();
         coordinator
-            .transfer_batch(
-                root,
-                &[CapabilityTransferRequest::new(capability, child)],
-            )
+            .transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)])
             .unwrap();
         coordinator.return_invocation(child).unwrap();
 
