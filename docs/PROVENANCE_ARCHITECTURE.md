@@ -595,10 +595,19 @@ The full tests, check, and Clippy gates were run against the R-A14 implementatio
 
 ## R-A15 — Consumed-in-transit audit reference completeness
 
-**Status: VERIFIED LOCALLY — implementation test gates passed; final formatting correction published at `10f455f`, with its local format check awaiting confirmation.**
+**Status: VERIFIED LOCALLY — feature-branch checkpoint `8506c82542ad9ef5613059ee49cefad0fce6a63b` (2026-12-02).**
 
 The state-backed audit validator rejects a `CapabilityConsumed` event that omits its transfer reference when retained ledger history shows that the named invocation was the destination of a consumed transfer for that capability. Direct consumption remains valid without a transfer reference, including the tested no-transfer-history case. The additive error is `MissingConsumedTransferReference { invocation, capability }`.
 
 The check is read-only and uses retained transfer history; it does not alter event shape, capability authority, ledger state, or the separate exact-membership check in R-A10. The regression test consumes a capability while it is in transit, confirms the genuine event validates, then constructs an otherwise state-consistent event with the transfer omitted and verifies rejection without changes to audit history or registry/ledger versions.
 
 Local test/check/Clippy gates passed on the implementation before the final formatting-only change: 56 runtime tests, 12 audit tests, 146 library tests and 123 integration tests (269 total), `cargo check --all-targets`, `cargo clippy --all-targets --all-features -- -D warnings`, and `git diff --check`. The initial format check identified one layout-only difference, corrected in `10f455f`; final `cargo fmt --all -- --check` confirmation remains pending. No CI or independent security-review success is claimed.
+
+
+## R-A16 — Exact bound program-provenance identity
+
+**Status: IMPLEMENTED — local verification pending.** Source commits: `4114977` and `b76d2de`.
+
+A coordinator bound to a `CognitiveIrProgram` now requires audit events to carry the exact provenance root captured by that binding. Context equality alone is insufficient: a different provenance ID in the same context, or a missing provenance reference, returns `ProgramProvenanceMismatch { expected, actual }`. Both `RuntimeProgramBinding::validate_event` and coordinator state-backed validation enforce the exact root. Unbound coordinators retain the existing no-provenance behavior.
+
+Regression tests cover same-context alternate identity and missing provenance. Coordinator-level rejection must leave the audit log and registry/ledger versions unchanged. This is an exact association check, not provenance authentication, semantic attribution proof, host trust, or external-effect proof. Local verification is pending.
