@@ -271,3 +271,32 @@ In the `CapabilityTransferState::Consumed` structural-validation branch, when a 
 The behavior gates passed before the final formatting-only correction. The maintainer pulled checkpoint `6db66d7` and confirmed `cargo fmt --all -- --check` and `git diff --check` passed afterward. The branch was synchronized with origin; only the intentionally preserved untracked `Cargo.lock` remained. No CI success or independent security review is claimed.
 
 R-A23 closes this bounded ledger structural-validation gap only. It does not establish authorization, provenance authenticity, host authentication, cryptographic integrity, durable persistence, external-effect proof, or production readiness.
+
+
+## R-A24 — Transfer invocation-ancestry validation
+
+**Status: VERIFIED LOCALLY** — implementation checkpoint `c2c9ae491b968b89712ab7a4677df6963c6be92e`; formatting-only checkpoint `86a196356d179a733ce527d6227601e46b8b72bd` (2026-12-02).
+
+### Finding
+
+The retained transfer audit validator checked that source and destination owner IDs matched their invocation records, but did not independently re-check that the source invocation remained an ancestor of the destination. A structurally valid retained registry could therefore be corrupted by reparenting the destination invocation to an unrelated executing root while preserving the endpoint owner bindings. The normal transfer-creation path already rejects non-ancestor endpoints; the gap was in subsequent audit validation of retained state.
+
+### Correction
+
+A new `validate_transfer_invocation_ancestry(&CapabilityTransferRecord)` check uses the invocation registry's `is_ancestor_or_self(source, destination)` relationship. It is applied to `CapabilityTransferStarted`, `CapabilityTransferReturned`, `CapabilityTransferAbandoned`, and `CapabilityConsumed` events that reference a transfer. Invalid ancestry returns `RuntimeAuditError::InvocationAncestryMismatch { source, destination }`. The check is read-only and does not alter transfer creation or lifecycle semantics.
+
+### Adversarial coverage
+
+The regression creates two executing roots, creates a child under the first, and performs a legitimate capability transfer from the first root to that child. It then reparents the retained child record to the unrelated root through a private test-only seam, leaving the registry structurally valid. The captured transfer-start event is rejected with the exact `InvocationAncestryMismatch` error. The test snapshots and verifies no mutation to audit history, registry version, or capability-ledger version. The seam is `#[cfg(test)]` and absent from non-test builds.
+
+### Local verification
+
+- focused invocation-ancestry regression — **1 passed, 0 failed**;
+- `cargo test engine::runtime::tests --lib` — **65 passed, 0 failed**;
+- `cargo check --all-targets` — **PASS**;
+- `cargo clippy --all-targets --all-features -- -D warnings` — **PASS**;
+- `cargo test --all-targets` — **280 passed, 0 failed** (157 library, 123 integration, 0 binary);
+- `git diff --check` — **PASS**;
+- after pulling formatting-only checkpoint `86a1963`, `cargo fmt --all -- --check` and `git diff --check` — **PASS**.
+
+The branch was synchronized with origin; only the intentionally preserved untracked local `Cargo.lock` remained. R-A24 is local verification only. It does not establish CI success, independent security review, authorization, provenance authenticity, host authentication, cryptographic integrity, persistence, external-effect proof, or production readiness.
