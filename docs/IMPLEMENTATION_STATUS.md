@@ -76,6 +76,21 @@ Failed capability operations do not append audit events. Capability/provenance a
 
 **Local verification:** **VERIFIED** on `1dd88e3`. The maintainer reported `cargo fmt --all -- --check`, `cargo check --all-targets`, `cargo test --all-targets` (**121 library tests and 123 integration tests; 244 passed, 0 failed**), `cargo clippy --all-targets --all-features -- -D warnings`, and `git diff --check` passing. The working tree retained only the untracked local `Cargo.lock`.
 
+
+## R-A6 adversarial audit-boundary hardening
+
+**Status:** **IN PROGRESS / UNVERIFIED**.
+
+R-A6 adds adversarial regression coverage around the runtime audit boundary without changing runtime authority semantics. The tests cover:
+
+- foreign capability references rejected by audit validation without mutating the receiving coordinator's audit log or capability-ledger version;
+- failed invocation transitions rejected without appending audit events;
+- preservation of the existing cross-registry, cross-ledger, and cross-provenance identity-boundary tests.
+
+The implementation remains observational: audit validation does not mutate execution state, grant authority, or establish external-effect proof.
+
+**Local verification:** pending. The maintainer must run the focused audit/runtime tests and repository gates on the published R-A6 checkpoint before this stage is marked verified.
+
 ## Provenance P1.1 checkpoint
 
 **Published branch:** `r79-adversarial-ledger-identity`.
