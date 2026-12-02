@@ -17,7 +17,7 @@ Historical baseline: the general implementation matrix below was last reconciled
 | Recursive-descent parser and borrowed AST | Partial foundation | Functions, rules, intents, goals, effects, uncertainty, governance, blocks, bounded expressions/statements |
 | Parser recovery and diagnostics | Implemented foundation | Fail-fast/recovering modes and source-aware diagnostics; recovery is conservative |
 | AST invariant validation | Implemented foundation | Structural/source-provenance checks before semantic verification |
-| Provenance primitives and compiler preservation | Partial foundation (P0, P1.1, P1.2, P2, and P3 verified locally; P4.1/P4.2 implementation pending local verification) | Context-scoped identities, source origins, trust classifications, immutable recursive AST index on `ValidatedProgram`, semantic-node lineage, semantic root provenance carried into `CognitiveIrProgram`, and index-bound validation for lineage-edge endpoints; per-node IR propagation is deferred until a distinct IR node graph or transformation boundary exists |
+| Provenance primitives and compiler preservation | Partial foundation (P0, P1.1, P1.2, P2, and P3 verified locally; P4.1–P4.4 implementation pending final local verification) | Context-scoped identities, source origins, trust classifications, immutable recursive AST index on `ValidatedProgram`, semantic-node lineage, semantic root provenance carried into `CognitiveIrProgram`, and index-bound validation for lineage-edge endpoints; per-node IR propagation is deferred until a distinct IR node graph or transformation boundary exists |
 | ValidatedProgram proof-state | Implemented foundation | Created through structural validation; owns immutable P1.1/P1.2 AST provenance sidecar |
 | Semantic verifier and VerifiedProgram | Partial foundation | Bounded callable/type/return-flow, epistemic, effect/capability, and governance checks |
 | Canonical source pipeline | Implemented foundation | validate_source, compile_source, compile_cognitive_ir |
@@ -111,9 +111,31 @@ IDs, cross-compilation references, and index immutability after rejected validat
 These tests do not claim that caller-assigned numeric context labels are authentic
 or that provenance is an authorization credential.
 
-**Local verification:** UNVERIFIED. The maintainer must pull the published commits
-and run the focused provenance tests and repository gates before this checkpoint
-can be marked verified.
+**Maintainer test report at source checkpoint `9276b9a`:** the focused
+provenance suite passed **9/9**, the full suite passed **105 library tests and all
+integration tests**, `cargo check --all-targets`, Clippy with warnings denied,
+and `git diff --check` passed. `cargo fmt --all -- --check` identified one
+formatting-only difference; that exact rustfmt adjustment was published in
+`f34b7d4`. Final combined verification remains pending after the subsequent P4.3/P4.4
+test and documentation changes.
+
+## Provenance P4.3/P4.4 checkpoint
+
+**Published branch:** `r79-adversarial-ledger-identity`.
+
+P4.3 documents and tests the public trust/origin boundary. Caller-created origins
+are descriptive metadata: matching context labels do not validate source spans or
+establish membership in a compiler-owned index. Public callers remain limited to
+`Asserted` and `Unknown` trust construction.
+
+P4.4 adds semantic-lowering regression coverage. It checks that lowered semantic
+records retain the exact indexed provenance IDs, expected kinds and source spans,
+and that expression source slices match their original source ranges. The fixture
+also checks uniqueness of the current artifact-kind/span lookup keys.
+
+**Local verification:** UNVERIFIED. These additions have not yet been run on the
+published checkpoint. Do not treat them as verified until the maintainer completes
+the focused tests and repository gates.
 
 ## Canonical pipeline
 
