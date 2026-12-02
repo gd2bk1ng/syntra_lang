@@ -147,6 +147,8 @@ pub enum RuntimeAuditError {
         actual: Option<ProvenanceId>,
     },
     UnknownInvocation(InvocationId),
+    /// The coordinator's retained invocation registry failed structural validation.
+    InvalidInvocationRegistryStructure,
     InvocationStateMismatch {
         invocation: InvocationId,
         event: RuntimeAuditEventKind,
