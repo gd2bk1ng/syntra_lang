@@ -4154,4 +4154,57 @@ mod tests {
             before_ledger_version
         );
     }
+
+    #[test]
+    fn state_backed_audit_validation_rejects_transfer_between_non_ancestor_invocations() {
+        let mut coordinator = RuntimeCoordinator::new().unwrap();
+        let source = executing_root(&mut coordinator);
+        let unrelated_root = executing_root(&mut coordinator);
+        let destination = coordinator.prepare_child(source).unwrap();
+        coordinator.commit(destination).unwrap();
+        coordinator.begin_execution(destination).unwrap();
+
+        let capability = coordinator
+            .grant_capability_internal(source, CapabilityId::ReadFile)
+            .unwrap();
+        let transfer = coordinator
+            .transfer_batch(
+                source,
+                &[CapabilityTransferRequest::new(capability, destination)],
+            )
+            .unwrap()[0];
+        let started = *coordinator
+            .audit_events()
+            .iter()
+            .find(|event| {
+                event.kind() == RuntimeAuditEventKind::CapabilityTransferStarted
+                    && event.transfer() == Some(transfer)
+            })
+            .unwrap();
+
+        // Preserve a structurally valid registry graph while severing the
+        // actual source→destination ancestry required by transfer creation.
+        coordinator
+            .registry
+            .records
+            .get_mut(&destination)
+            .unwrap()
+            .parent = Some(unrelated_root);
+
+        let before_events = coordinator.audit_events().to_vec();
+        let before_registry_version = coordinator.registry.version;
+        let before_ledger_version = coordinator.capability_ledger.version();
+
+        assert!(
+            coordinator.validate_audit_event_state(started).is_err(),
+            "a retained transfer event must not validate when its source is no longer an ancestor of its destination"
+        );
+        assert_eq!(coordinator.audit_events(), before_events.as_slice());
+        assert_eq!(coordinator.registry.version, before_registry_version);
+        assert_eq!(
+            coordinator.capability_ledger.version(),
+            before_ledger_version
+        );
+    }
+
 }
