@@ -537,5 +537,4 @@ mod tests {
             before_failed_termination
         );
     }
-
 }
