@@ -422,7 +422,9 @@ impl<'src> SemanticExpression<'src> {
         provenance: &crate::provenance::AstProvenanceIndex,
     ) -> Self {
         let span = expression_span(expression);
-        let expression_source = source.get(span.start..span.end).unwrap_or("");
+        let expression_source = source
+            .get(span.start..span.end)
+            .expect("validated AST expression span must be a valid source slice");
         Self {
             provenance: ast_provenance(provenance, AstArtifactKind::Expression, span),
             source: expression_source,
