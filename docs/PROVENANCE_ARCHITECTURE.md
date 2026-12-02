@@ -696,3 +696,14 @@ The regression test constructs a nested transfer chain, consumes the child trans
 **Local verification:** **VERIFIED LOCALLY** on final feature-branch checkpoint `6db66d7dc5a644ffb56b4bf4b3cdaba1cb5504a5` (2026-12-02). The behavior implementation passed the focused regression test, all 30 capability-runtime unit tests, `cargo check --all-targets`, Clippy with warnings denied, and the full suite (**278 passed, 0 failed**: 156 library, 123 integration, 0 binary). A subsequent formatting-only correction was pulled and verified with `cargo fmt --all -- --check` and `git diff --check`. This is local verification, not CI success or independent security review.
 
 R-A23 is a ledger structural-consistency invariant. It does not establish provenance authenticity, authorization, host authentication, cryptographic integrity, durable persistence, external-effect proof, or production readiness.
+
+
+## R-A24 — Invocation ancestry at the runtime audit boundary
+
+R-A24 adds a read-only retained-state consistency check to coordinator audit validation. Matching source and destination owner bindings are not sufficient if the invocation registry's retained parent relationship no longer places the source invocation above the destination. The validator now requires source-to-destination invocation ancestry for transfer-start, transfer-return, transfer-abandonment, and consumed-transfer audit events that reference a transfer. A mismatch is rejected with `InvocationAncestryMismatch { source, destination }`.
+
+The normal transfer-creation path already enforces this ancestry relationship. R-A24 validates it again when checking retained state; it does not claim that public callers can rewrite invocation ancestry. The regression constructs a legitimate root/child transfer, reparents the retained child to an unrelated executing root using a private test-only seam, and confirms rejection without mutation of audit history, registry version, or capability-ledger version. The test seam is excluded from non-test builds.
+
+**Local verification:** **VERIFIED LOCALLY** on implementation checkpoint `c2c9ae491b968b89712ab7a4677df6963c6be92e`; formatting-only checkpoint `86a196356d179a733ce527d6227601e46b8b72bd` was subsequently pulled and verified. The maintainer reported the focused regression test and 65 runtime unit tests passing, `cargo check --all-targets`, Clippy with warnings denied, and the full suite (**280 passed, 0 failed**: 157 library, 123 integration, 0 binary). The final formatting and diff checks passed on `86a1963`; the branch was synchronized with origin and only the intentionally preserved untracked `Cargo.lock` remained.
+
+This check is an invocation/transfer consistency invariant only. It does not establish provenance authenticity, authorization, host authentication, cryptographic integrity, durable persistence, external-effect proof, CI success, independent security review, or production readiness.
