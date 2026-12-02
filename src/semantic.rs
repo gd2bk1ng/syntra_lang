@@ -675,7 +675,12 @@ mod tests {
             );
         }
 
-        assert_record_matches(index, model.provenance, AstArtifactKind::Program, verified.program().span);
+        assert_record_matches(
+            index,
+            model.provenance,
+            AstArtifactKind::Program,
+            verified.program().span,
+        );
 
         for callable in &model.callables {
             let callable_kind = match callable.kind {
@@ -684,7 +689,12 @@ mod tests {
             };
             assert_record_matches(index, callable.provenance, callable_kind, callable.span);
             for parameter in &callable.parameters {
-                assert_record_matches(index, parameter.provenance, AstArtifactKind::Parameter, parameter.span);
+                assert_record_matches(
+                    index,
+                    parameter.provenance,
+                    AstArtifactKind::Parameter,
+                    parameter.span,
+                );
             }
             if let Some(return_type) = callable.return_type_provenance {
                 assert_record_matches(
@@ -699,7 +709,12 @@ mod tests {
         for intent in &model.intents {
             assert_record_matches(index, intent.provenance, AstArtifactKind::Intent, intent.span);
             for effect in &intent.effects {
-                assert_record_matches(index, effect.provenance, AstArtifactKind::EffectItem, effect.span);
+                assert_record_matches(
+                    index,
+                    effect.provenance,
+                    AstArtifactKind::EffectItem,
+                    effect.span,
+                );
             }
             for goal in &intent.goals {
                 assert_record_matches(index, goal.provenance, AstArtifactKind::Goal, goal.span);
