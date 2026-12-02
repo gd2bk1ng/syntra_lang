@@ -300,3 +300,52 @@ The regression creates two executing roots, creates a child under the first, and
 - after pulling formatting-only checkpoint `86a1963`, `cargo fmt --all -- --check` and `git diff --check` — **PASS**.
 
 The branch was synchronized with origin; only the intentionally preserved untracked local `Cargo.lock` remained. R-A24 is local verification only. It does not establish CI success, independent security review, authorization, provenance authenticity, host authentication, cryptographic integrity, persistence, external-effect proof, or production readiness.
+
+
+## R-A25 — Complete retained parent-transfer ancestry validation
+
+**Status: VERIFIED LOCALLY** — feature-branch source checkpoint `43d338385ec3befcd0915ec8a719246404784c21` (2026-12-02).
+
+### Finding
+
+R-A24 checked invocation ancestry for the transfer directly referenced by an audit event. Its parent-transfer checks validated immediate identity and owner continuity, but did not validate invocation ancestry for every ancestor transfer in the chain.
+
+Consider a valid chain:
+
+```text
+Invocation tree:  A → B → C
+Transfers:        T1 A→B; T2 B→C; T2.parent_transfer = T1
+```
+
+If retained invocation B is reparented beneath an unrelated executing root U, T1's A→B ancestry becomes invalid while T2's direct B→C ancestry remains valid. Before R-A25, validation of an event for T2 could therefore accept the descendant transfer without discovering the invalid ancestry of T1. This is a retained-state audit-consistency gap, not evidence that public APIs permit arbitrary invocation reparenting.
+
+### Correction
+
+`validate_transfer_invocation_ancestry` now walks the complete `parent_transfer` chain iteratively. At each link it:
+
+1. rejects repeated transfer IDs to prevent cycles;
+2. validates source and destination invocation-owner bindings;
+3. verifies source-to-destination invocation ancestry;
+4. resolves the parent and checks capability identity, invocation continuity, and owner continuity.
+
+Unknown parent references fail closed. The expanded check remains read-only and is used for transfer-start, transfer-return, transfer-abandonment, and consumed-transfer events that reference a transfer.
+
+### Adversarial coverage
+
+`state_backed_audit_validation_rejects_invalid_ancestor_transfer_invocation_ancestry` constructs roots A and U, child B under A, and grandchild C under B, then creates T1 A→B and T2 B→C. It reparents B under U using the private test-only seam. The test confirms T2's direct ancestry remains valid while the ancestor transfer T1's ancestry is invalid. State-backed validation rejects the T2 event with `InvocationAncestryMismatch { source: A, destination: B }`. Audit history, registry version, and capability-ledger version are verified unchanged. The test seam is excluded from non-test builds.
+
+### Local verification
+
+On feature-branch checkpoint `43d338385ec3befcd0915ec8a719246404784c21`, the maintainer reported:
+
+- `cargo fmt --all -- --check` — **PASS**;
+- focused R-A25 regression — **1 passed, 0 failed**;
+- `cargo test engine::runtime::tests --lib` — **66 passed, 0 failed**;
+- `cargo check --all-targets` — **PASS**;
+- `cargo clippy --all-targets --all-features -- -D warnings` — **PASS**;
+- `cargo test --all-targets` — **281 passed, 0 failed** (158 library, 123 integration, 0 binary);
+- `git diff --check` — **PASS**.
+
+The branch was synchronized with origin; only the intentionally preserved untracked local `Cargo.lock` remained. This is local verification only, not CI success or independent security review.
+
+R-A25 does not establish authorization, provenance authenticity, host authentication, cryptographic integrity, durable persistence, external-effect proof, or production readiness.
