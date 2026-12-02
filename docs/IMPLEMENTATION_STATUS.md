@@ -42,15 +42,15 @@ Historical baseline: the general implementation matrix below was last reconciled
 
 R-A3 adds an immutable `RuntimeProgramBinding` that carries the existing Cognitive IR provenance root together with the coordinator's registry and capability-ledger identities. The binding validates observational audit events for identity-domain compatibility only. It does not authorize execution, prove provenance authenticity, or prove external effects.
 
-**Local verification:** **VERIFIED** on published checkpoint `2fd2b6e`. The maintainer reported:
+**Local verification:** **PARTIAL / UNVERIFIED** on published checkpoint `2fd2b6e`. The maintainer reported:
 
-- `cargo fmt --all -- --check` — the source was not yet formatted, so this gate was **not PASS** at that exact checkpoint;
+- `cargo fmt --all -- --check` — **FAIL** at that exact checkpoint because `src/engine/audit.rs` still required rustfmt formatting;
 - `cargo check --all-targets` — PASS;
 - `cargo test --all-targets` — **237 passed, 0 failed**;
 - `cargo clippy --all-targets --all-features -- -D warnings` — PASS;
 - `git diff --check` — PASS.
 
-The formatting differences shown by the maintainer are rustfmt-only changes in `src/engine/audit.rs`; they do not constitute a compiler/test failure, but the checkpoint is recorded accurately rather than overstating the formatting gate. The working tree retained only the untracked local `Cargo.lock`.
+The formatting failure is a source-quality gate failure, so R-A3 is not marked VERIFIED until the same checkpoint passes formatting as well as compilation, tests, Clippy, and diff checks. The working tree retained only the untracked local `Cargo.lock`.
 
 ## R-A4 coordinator lifecycle audit integration
 
