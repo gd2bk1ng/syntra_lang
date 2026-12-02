@@ -2706,4 +2706,135 @@ mod tests {
             }
         }
     }
+
+
+    #[test]
+    fn mixed_nested_consumption_return_and_abandonment_preserve_lineage() {
+        let (root, child, grandchild, root_owner, child_owner, grandchild_owner) = ids_three();
+        let mut ledger =
+            CapabilityLedger::new(LedgerId::mint().expect("test ledger identity available"));
+        let consumed = ledger.grant(root_owner, CapabilityId::ReadFile).unwrap();
+        let returned_then_abandoned = ledger.grant(root_owner, CapabilityId::WriteFile).unwrap();
+
+        let root_requests = [
+            CapabilityTransferRequest::new(consumed, child),
+            CapabilityTransferRequest::new(returned_then_abandoned, child),
+        ];
+        let root_transfers = ledger
+            .transfer_batch(
+                root,
+                &root_requests,
+                |id| match id {
+                    id if id == root => Some((root_owner, InvocationState::Executing)),
+                    id if id == child => Some((child_owner, InvocationState::Executing)),
+                    _ => None,
+                },
+            )
+            .unwrap();
+        let consumed_parent_transfer = root_transfers[0];
+        let abandoned_parent_transfer = root_transfers[1];
+
+        let child_requests = [
+            CapabilityTransferRequest::new(consumed, grandchild),
+            CapabilityTransferRequest::new(returned_then_abandoned, grandchild),
+        ];
+        let child_transfers = ledger
+            .transfer_batch(
+                child,
+                &child_requests,
+                |id| match id {
+                    id if id == child => Some((child_owner, InvocationState::Executing)),
+                    id if id == grandchild => Some((grandchild_owner, InvocationState::Executing)),
+                    _ => None,
+                },
+            )
+            .unwrap();
+        let consumed_child_transfer = child_transfers[0];
+        let returned_child_transfer = child_transfers[1];
+
+        assert_eq!(
+            ledger.transfer(consumed_child_transfer).unwrap().parent_transfer(),
+            Some(consumed_parent_transfer)
+        );
+        assert_eq!(
+            ledger.transfer(returned_child_transfer).unwrap().parent_transfer(),
+            Some(abandoned_parent_transfer)
+        );
+
+        ledger
+            .consume(grandchild, consumed, |id| {
+                (id == grandchild).then_some((grandchild_owner, InvocationState::Executing))
+            })
+            .unwrap();
+
+        let grandchild_plan = ledger
+            .plan_termination(grandchild, |id| {
+                (id == grandchild).then_some(InvocationState::Executing)
+            })
+            .unwrap();
+        ledger
+            .commit_termination(&grandchild_plan, |id| {
+                (id == grandchild).then_some(InvocationState::Executing)
+            })
+            .unwrap();
+
+        assert_eq!(
+            ledger.transfer(consumed_child_transfer).unwrap().state(),
+            CapabilityTransferState::Consumed
+        );
+        assert_eq!(
+            ledger.transfer(consumed_parent_transfer).unwrap().state(),
+            CapabilityTransferState::Consumed
+        );
+        assert_eq!(
+            ledger.instance(consumed).unwrap().state(),
+            CapabilityInstanceState::Consumed
+        );
+        assert_eq!(
+            ledger.transfer(returned_child_transfer).unwrap().state(),
+            CapabilityTransferState::Returned
+        );
+        assert_eq!(
+            ledger.transfer(returned_child_transfer).unwrap().returned_at(),
+            Some(1)
+        );
+        assert_eq!(
+            ledger.instance(returned_then_abandoned).unwrap().state(),
+            CapabilityInstanceState::InTransit {
+                transfer: abandoned_parent_transfer
+            }
+        );
+
+        let return_sequence_after_grandchild = ledger.next_return_sequence;
+        let child_plan = ledger
+            .plan_abandonment(child, |id| {
+                (id == child).then_some(InvocationState::Executing)
+            })
+            .unwrap();
+        ledger.commit_abandonment(&child_plan).unwrap();
+
+        assert_eq!(
+            ledger.transfer(abandoned_parent_transfer).unwrap().state(),
+            CapabilityTransferState::Abandoned
+        );
+        assert_eq!(
+            ledger.transfer(abandoned_parent_transfer).unwrap().returned_at(),
+            None
+        );
+        assert_eq!(
+            ledger.transfer(returned_child_transfer).unwrap().state(),
+            CapabilityTransferState::Returned
+        );
+        assert_eq!(
+            ledger.transfer(returned_child_transfer).unwrap().returned_at(),
+            Some(1)
+        );
+        assert_eq!(
+            ledger.instance(returned_then_abandoned).unwrap().state(),
+            CapabilityInstanceState::Available
+        );
+        assert_eq!(ledger.next_return_sequence, return_sequence_after_grandchild);
+        assert_eq!(ledger.validate_structure(), Ok(()));
+    }
+
 }
