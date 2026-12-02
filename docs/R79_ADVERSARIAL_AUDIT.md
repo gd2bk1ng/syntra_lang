@@ -241,3 +241,33 @@ R-A22 extends the read-only coordinator audit checks to the `CapabilityConsumed`
 - source checkpoint: `f28d1de44061da4ff8bc9112a5d121a8ea3132f8`
 
 This is local verification only. R-A22 does not establish CI success, independent security review, authorization, provenance authenticity, host authentication, cryptographic integrity, persistence, external-effect proof, or production readiness.
+
+
+## R-A23 — Consumed child transfer with terminal parent state
+
+**Status: VERIFIED LOCALLY** — final formatting checkpoint `6db66d7dc5a644ffb56b4bf4b3cdaba1cb5504a5` (2026-12-02).
+
+### Finding
+
+The R-A20/R-A22 checks covered terminal-parent relationships at the coordinator audit boundary, but the ledger's own `validate_structure()` path did not reject a `Consumed` child transfer whose retained parent had already become `Returned` or `Abandoned`. Such a retained state conflicts with descendant-first semantics: a child transfer cannot remain consumed beneath a parent transfer that has terminated by return or abandonment.
+
+### Correction
+
+In the `CapabilityTransferState::Consumed` structural-validation branch, when a parent transfer exists, the validator now resolves it and rejects parent states `Returned` and `Abandoned` with `InvalidTerminationAncestry(child_transfer)`. Missing parent references continue to fail closed with the same ancestry error. Parent states `Active` and `Consumed` remain allowed. This is a read-only structural check; it does not change normal runtime transitions or capability authority.
+
+### Adversarial coverage
+
+`consumed_child_transfer_rejects_terminal_parent_state` independently tests both `Returned` and `Abandoned` parent states. Each case builds a root → child → grandchild transfer chain, consumes the child transfer, corrupts the retained parent state through the private test-only seam, and asserts `InvalidTerminationAncestry`. It also confirms the ledger version and transfer states remain unchanged. The seam is excluded from non-test builds.
+
+### Local verification
+
+- focused regression test — **1 passed, 0 failed**;
+- `cargo test engine::capability_runtime::tests --lib` — **30 passed, 0 failed**;
+- `cargo check --all-targets` — **PASS**;
+- `cargo clippy --all-targets --all-features -- -D warnings` — **PASS**;
+- `cargo test --all-targets` — **278 passed, 0 failed** (156 library, 123 integration, 0 binary);
+- `git diff --check` — **PASS**.
+
+The behavior gates passed before the final formatting-only correction. The maintainer pulled checkpoint `6db66d7` and confirmed `cargo fmt --all -- --check` and `git diff --check` passed afterward. The branch was synchronized with origin; only the intentionally preserved untracked `Cargo.lock` remained. No CI success or independent security review is claimed.
+
+R-A23 closes this bounded ledger structural-validation gap only. It does not establish authorization, provenance authenticity, host authentication, cryptographic integrity, durable persistence, external-effect proof, or production readiness.
