@@ -728,13 +728,15 @@ impl CapabilityLedger {
                 .instances
                 .get(&record.capability)
                 .ok_or(CapabilityRuntimeError::RegistryInvariantViolation)?;
-            if instance.state
-                != (CapabilityInstanceState::InTransit {
-                    transfer: *transfer_id,
-                })
-            {
-                return Err(CapabilityRuntimeError::RegistryInvariantViolation);
-            }
+            let consumed = match instance.state {
+                CapabilityInstanceState::InTransit { transfer }
+                    if transfer == *transfer_id =>
+                {
+                    false
+                }
+                CapabilityInstanceState::Consumed => true,
+                _ => return Err(CapabilityRuntimeError::RegistryInvariantViolation),
+            };
             if let Some(parent_id) = record.parent_transfer {
                 let parent = self.transfers.get(&parent_id).ok_or(
                     CapabilityRuntimeError::InvalidTerminationAncestry(*transfer_id),
@@ -755,25 +757,32 @@ impl CapabilityLedger {
                 record.capability,
                 record.source_owner,
                 record.parent_transfer,
+                consumed,
             ));
         }
 
-        // No fallible operation remains after this point.
-        for (transfer_id, capability, source_owner, parent_transfer) in staged {
+        // No fallible operation remains after this point. A consumed
+        // descendant closes its still-active ancestor as Consumed; an
+        // in-transit capability is restored and the transfer is Abandoned.
+        for (transfer_id, capability, source_owner, parent_transfer, consumed) in staged {
             let instance = self
                 .instances
                 .get_mut(&capability)
                 .expect("preflighted instance");
-            instance.owner = source_owner;
-            instance.state = match parent_transfer {
-                Some(parent) => CapabilityInstanceState::InTransit { transfer: parent },
-                None => CapabilityInstanceState::Available,
-            };
             let record = self
                 .transfers
                 .get_mut(&transfer_id)
                 .expect("preflighted transfer");
-            record.state = CapabilityTransferState::Abandoned;
+            if consumed {
+                record.state = CapabilityTransferState::Consumed;
+            } else {
+                instance.owner = source_owner;
+                instance.state = match parent_transfer {
+                    Some(parent) => CapabilityInstanceState::InTransit { transfer: parent },
+                    None => CapabilityInstanceState::Available,
+                };
+                record.state = CapabilityTransferState::Abandoned;
+            }
             record.returned_at = None;
         }
 
@@ -2784,7 +2793,7 @@ mod tests {
         );
         assert_eq!(
             ledger.transfer(consumed_parent_transfer).unwrap().state(),
-            CapabilityTransferState::Consumed
+            CapabilityTransferState::Active
         );
         assert_eq!(
             ledger.instance(consumed).unwrap().state(),
@@ -2813,6 +2822,18 @@ mod tests {
             .unwrap();
         ledger.commit_abandonment(&child_plan).unwrap();
 
+        assert_eq!(
+            ledger.transfer(consumed_parent_transfer).unwrap().state(),
+            CapabilityTransferState::Consumed
+        );
+        assert_eq!(
+            ledger.transfer(consumed_parent_transfer).unwrap().returned_at(),
+            None
+        );
+        assert_eq!(
+            ledger.instance(consumed).unwrap().state(),
+            CapabilityInstanceState::Consumed
+        );
         assert_eq!(
             ledger.transfer(abandoned_parent_transfer).unwrap().state(),
             CapabilityTransferState::Abandoned
