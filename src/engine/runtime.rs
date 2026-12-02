@@ -439,12 +439,15 @@ impl RuntimeCoordinator {
         &self,
         event: RuntimeAuditEvent,
     ) -> Result<(), RuntimeAuditError> {
-        event.validate_against(super::audit::RuntimeAuditBinding::new(
-            self.registry_id(),
-            self.capability_ledger_id(),
-            self.program_binding
-                .map(|binding| binding.provenance_root().context()),
-        ))?;
+        if let Some(binding) = self.program_binding {
+            binding.validate_event(event)?;
+        } else {
+            event.validate_against(super::audit::RuntimeAuditBinding::new(
+                self.registry_id(),
+                self.capability_ledger_id(),
+                None,
+            ))?;
+        }
 
         let invocation = self
             .registry
@@ -1221,6 +1224,48 @@ mod tests {
         coordinator.commit(root).unwrap();
         coordinator.begin_execution(root).unwrap();
         root
+    }
+
+    #[test]
+    fn state_backed_audit_validation_requires_exact_bound_program_provenance() {
+        let verified =
+            crate::compile_source("intent release { goal deploy { description \"ship\" } }")
+                .expect("source should verify");
+        let semantic = crate::SemanticProgram::from_verified(&verified);
+        let program = crate::CognitiveIrProgram::from_semantic(semantic);
+        let (mut coordinator, _) = RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let binding = coordinator.bind_cognitive_ir(&program).unwrap();
+        let root = binding.provenance_root();
+        let invocation = coordinator.prepare_root().unwrap();
+        let emitted = coordinator.audit_events()[0];
+        assert_eq!(coordinator.validate_audit_event_state(emitted), Ok(()));
+
+        let same_context_different_id =
+            crate::provenance::ProvenanceId::new(root.context(), root.local() + 1);
+        let before_events = coordinator.audit_events().to_vec();
+        let before_registry_version = coordinator.registry.version;
+        let before_ledger_version = coordinator.capability_ledger.version();
+
+        for actual in [Some(same_context_different_id), None] {
+            let fabricated = RuntimeAuditEvent::new(
+                invocation,
+                RuntimeAuditEventKind::InvocationPrepared,
+                actual,
+                None,
+                None,
+            );
+            assert_eq!(
+                coordinator.validate_audit_event_state(fabricated),
+                Err(RuntimeAuditError::ProgramProvenanceMismatch {
+                    expected: root,
+                    actual,
+                })
+            );
+        }
+
+        assert_eq!(coordinator.audit_events(), before_events.as_slice());
+        assert_eq!(coordinator.registry.version, before_registry_version);
+        assert_eq!(coordinator.capability_ledger.version(), before_ledger_version);
     }
 
     #[test]
