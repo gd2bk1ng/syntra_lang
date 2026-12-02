@@ -452,6 +452,41 @@ impl RuntimeCoordinator {
             .get(&event.invocation())
             .ok_or(RuntimeAuditError::UnknownInvocation(event.invocation()))?;
 
+        // Lifecycle events describe a monotonic invocation history. Current
+        // state can therefore rule out events that could not have occurred,
+        // while still accepting valid historical prefix events after later
+        // transitions.
+        let lifecycle_state_matches = match event.kind() {
+            RuntimeAuditEventKind::InvocationPrepared => true,
+            RuntimeAuditEventKind::InvocationCommitted => {
+                invocation.state() != InvocationState::Prepared
+            }
+            RuntimeAuditEventKind::InvocationStarted => matches!(
+                invocation.state(),
+                InvocationState::Executing
+                    | InvocationState::Returned
+                    | InvocationState::Abandoned
+            ),
+            RuntimeAuditEventKind::InvocationReturned => {
+                invocation.state() == InvocationState::Returned
+            }
+            RuntimeAuditEventKind::InvocationAbandoned => {
+                invocation.state() == InvocationState::Abandoned
+            }
+            RuntimeAuditEventKind::CapabilityGranted
+            | RuntimeAuditEventKind::CapabilityTransferStarted
+            | RuntimeAuditEventKind::CapabilityTransferReturned
+            | RuntimeAuditEventKind::CapabilityTransferAbandoned
+            | RuntimeAuditEventKind::CapabilityConsumed => true,
+        };
+        if !lifecycle_state_matches {
+            return Err(RuntimeAuditError::InvocationStateMismatch {
+                invocation: event.invocation(),
+                event: event.kind(),
+                actual: invocation.state(),
+            });
+        }
+
         let Some(capability_id) = event.capability() else {
             return Ok(());
         };
@@ -1147,6 +1182,79 @@ mod tests {
         for event in [prepared, committed, started, returned] {
             assert_eq!(coordinator.validate_audit_event_state(event), Ok(()));
         }
+    }
+
+    #[test]
+    fn state_backed_audit_validation_rejects_impossible_lifecycle_state_pairs() {
+        let mut coordinator = RuntimeCoordinator::new().unwrap();
+        let invocation = coordinator.prepare_root().unwrap();
+
+        let returned_while_prepared = RuntimeAuditEvent::new(
+            invocation,
+            RuntimeAuditEventKind::InvocationReturned,
+            None,
+            None,
+            None,
+        );
+        assert_eq!(
+            coordinator.validate_audit_event_state(returned_while_prepared),
+            Err(RuntimeAuditError::InvocationStateMismatch {
+                invocation,
+                event: RuntimeAuditEventKind::InvocationReturned,
+                actual: InvocationState::Prepared,
+            })
+        );
+
+        coordinator.commit(invocation).unwrap();
+        let started_while_committed = RuntimeAuditEvent::new(
+            invocation,
+            RuntimeAuditEventKind::InvocationStarted,
+            None,
+            None,
+            None,
+        );
+        assert_eq!(
+            coordinator.validate_audit_event_state(started_while_committed),
+            Err(RuntimeAuditError::InvocationStateMismatch {
+                invocation,
+                event: RuntimeAuditEventKind::InvocationStarted,
+                actual: InvocationState::Committed,
+            })
+        );
+
+        coordinator.begin_execution(invocation).unwrap();
+        let abandoned_while_executing = RuntimeAuditEvent::new(
+            invocation,
+            RuntimeAuditEventKind::InvocationAbandoned,
+            None,
+            None,
+            None,
+        );
+        assert_eq!(
+            coordinator.validate_audit_event_state(abandoned_while_executing),
+            Err(RuntimeAuditError::InvocationStateMismatch {
+                invocation,
+                event: RuntimeAuditEventKind::InvocationAbandoned,
+                actual: InvocationState::Executing,
+            })
+        );
+
+        coordinator.return_invocation(invocation).unwrap();
+        let abandoned_after_return = RuntimeAuditEvent::new(
+            invocation,
+            RuntimeAuditEventKind::InvocationAbandoned,
+            None,
+            None,
+            None,
+        );
+        assert_eq!(
+            coordinator.validate_audit_event_state(abandoned_after_return),
+            Err(RuntimeAuditError::InvocationStateMismatch {
+                invocation,
+                event: RuntimeAuditEventKind::InvocationAbandoned,
+                actual: InvocationState::Returned,
+            })
+        );
     }
 
     #[test]
