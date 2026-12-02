@@ -3711,31 +3711,31 @@ mod tests {
 
     #[test]
     fn state_backed_audit_validation_rejects_terminal_transfer_with_consumed_parent() {
-        let mut coordinator = RuntimeCoordinator::new().unwrap();
-        let root = executing_root(&mut coordinator);
-        let child = coordinator.prepare_child(root).unwrap();
-        coordinator.commit(child).unwrap();
-        coordinator.begin_execution(child).unwrap();
-        let grandchild = coordinator.prepare_child(child).unwrap();
-        coordinator.commit(grandchild).unwrap();
-        coordinator.begin_execution(grandchild).unwrap();
+        let mut returned_coordinator = RuntimeCoordinator::new().unwrap();
+        let root = executing_root(&mut returned_coordinator);
+        let child = returned_coordinator.prepare_child(root).unwrap();
+        returned_coordinator.commit(child).unwrap();
+        returned_coordinator.begin_execution(child).unwrap();
+        let grandchild = returned_coordinator.prepare_child(child).unwrap();
+        returned_coordinator.commit(grandchild).unwrap();
+        returned_coordinator.begin_execution(grandchild).unwrap();
 
-        let capability = coordinator
+        let capability = returned_coordinator
             .grant_capability_internal(root, CapabilityId::ReadFile)
             .unwrap();
-        let parent_transfer = coordinator
+        let parent_transfer = returned_coordinator
             .transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)])
             .unwrap()[0];
-        let child_transfer = coordinator
+        let child_transfer = returned_coordinator
             .transfer_batch(
                 child,
                 &[CapabilityTransferRequest::new(capability, grandchild)],
             )
             .unwrap()[0];
 
-        coordinator.return_invocation(grandchild).unwrap();
+        returned_coordinator.return_invocation(grandchild).unwrap();
 
-        coordinator
+        returned_coordinator
             .capability_ledger
             .set_transfer_state_for_test(
                 parent_transfer,
@@ -3751,12 +3751,12 @@ mod tests {
             Some(capability),
             Some(child_transfer),
         );
-        let before_events = coordinator.audit_events().to_vec();
-        let before_registry_version = coordinator.registry.version;
-        let before_ledger_version = coordinator.capability_ledger.version();
+        let before_events = returned_coordinator.audit_events().to_vec();
+        let before_registry_version = returned_coordinator.registry.version;
+        let before_ledger_version = returned_coordinator.capability_ledger.version();
 
         assert_eq!(
-            coordinator.validate_audit_event_state(returned_event),
+            returned_coordinator.validate_audit_event_state(returned_event),
             Err(RuntimeAuditError::InvalidTerminalParentState {
                 child: child_transfer,
                 parent: parent_transfer,
@@ -3764,16 +3764,50 @@ mod tests {
                 actual: CapabilityTransferState::Consumed,
             })
         );
-        assert_eq!(coordinator.audit_events(), before_events.as_slice());
-        assert_eq!(coordinator.registry.version, before_registry_version);
         assert_eq!(
-            coordinator.capability_ledger.version(),
+            returned_coordinator.audit_events(),
+            before_events.as_slice()
+        );
+        assert_eq!(
+            returned_coordinator.registry.version,
+            before_registry_version
+        );
+        assert_eq!(
+            returned_coordinator.capability_ledger.version(),
             before_ledger_version
         );
 
-        coordinator
+        let mut abandoned_coordinator = RuntimeCoordinator::new().unwrap();
+        let root = executing_root(&mut abandoned_coordinator);
+        let child = abandoned_coordinator.prepare_child(root).unwrap();
+        abandoned_coordinator.commit(child).unwrap();
+        abandoned_coordinator.begin_execution(child).unwrap();
+        let grandchild = abandoned_coordinator.prepare_child(child).unwrap();
+        abandoned_coordinator.commit(grandchild).unwrap();
+        abandoned_coordinator.begin_execution(grandchild).unwrap();
+
+        let capability = abandoned_coordinator
+            .grant_capability_internal(root, CapabilityId::ReadFile)
+            .unwrap();
+        let parent_transfer = abandoned_coordinator
+            .transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)])
+            .unwrap()[0];
+        let child_transfer = abandoned_coordinator
+            .transfer_batch(
+                child,
+                &[CapabilityTransferRequest::new(capability, grandchild)],
+            )
+            .unwrap()[0];
+
+        abandoned_coordinator.abandon_invocation(grandchild).unwrap();
+
+        abandoned_coordinator
             .capability_ledger
-            .set_transfer_state_for_test(child_transfer, CapabilityTransferState::Abandoned, None)
+            .set_transfer_state_for_test(
+                parent_transfer,
+                CapabilityTransferState::Consumed,
+                None,
+            )
             .unwrap();
 
         let abandoned_event = RuntimeAuditEvent::new(
@@ -3783,9 +3817,12 @@ mod tests {
             Some(capability),
             Some(child_transfer),
         );
+        let before_events = abandoned_coordinator.audit_events().to_vec();
+        let before_registry_version = abandoned_coordinator.registry.version;
+        let before_ledger_version = abandoned_coordinator.capability_ledger.version();
 
         assert_eq!(
-            coordinator.validate_audit_event_state(abandoned_event),
+            abandoned_coordinator.validate_audit_event_state(abandoned_event),
             Err(RuntimeAuditError::InvalidTerminalParentState {
                 child: child_transfer,
                 parent: parent_transfer,
@@ -3793,10 +3830,16 @@ mod tests {
                 actual: CapabilityTransferState::Consumed,
             })
         );
-        assert_eq!(coordinator.audit_events(), before_events.as_slice());
-        assert_eq!(coordinator.registry.version, before_registry_version);
         assert_eq!(
-            coordinator.capability_ledger.version(),
+            abandoned_coordinator.audit_events(),
+            before_events.as_slice()
+        );
+        assert_eq!(
+            abandoned_coordinator.registry.version,
+            before_registry_version
+        );
+        assert_eq!(
+            abandoned_coordinator.capability_ledger.version(),
             before_ledger_version
         );
     }
