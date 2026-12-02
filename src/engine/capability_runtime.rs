@@ -482,34 +482,45 @@ impl CapabilityLedger {
             }
         };
 
-        if let Some(transfer) = active_transfer {
-            let transfer_record = self
+        // Consumption closes the complete active transfer ancestry. Every
+        // ancestor otherwise remains Active while the instance is Consumed,
+        // contradicting the ledger's active-transfer ownership invariant.
+        let mut active_transfers = Vec::new();
+        let mut cursor = active_transfer;
+        let mut expected_destination_invocation = invocation;
+        let mut expected_destination_owner = owner;
+        while let Some(transfer) = cursor {
+            let record = self
                 .transfers
                 .get(&transfer)
                 .ok_or(CapabilityRuntimeError::RegistryInvariantViolation)?;
-            if transfer_record.state != CapabilityTransferState::Active
-                || transfer_record.destination_invocation != invocation
-                || transfer_record.destination_owner != owner
+            if record.state != CapabilityTransferState::Active
+                || record.capability != capability
+                || record.destination_invocation != expected_destination_invocation
+                || record.destination_owner != expected_destination_owner
             {
                 return Err(CapabilityRuntimeError::CapabilityNotAvailable(capability));
             }
+            active_transfers.push(transfer);
+            expected_destination_invocation = record.source_invocation;
+            expected_destination_owner = record.source_owner;
+            cursor = record.parent_transfer;
         }
 
         let next_version = self.next_version()?;
-        // Both the instance and optional transfer were validated above.
-        // Do not introduce a fallible operation after the first mutation.
+        // All transfer ancestors were preflighted before the first mutation.
         let instance = self
             .instances
             .get_mut(&capability)
             .expect("preflighted capability instance");
         instance.state = CapabilityInstanceState::Consumed;
 
-        if let Some(transfer) = active_transfer {
-            let transfer_record = self
+        for transfer in active_transfers {
+            let record = self
                 .transfers
                 .get_mut(&transfer)
-                .expect("preflighted active transfer");
-            transfer_record.state = CapabilityTransferState::Consumed;
+                .expect("preflighted active transfer ancestry");
+            record.state = CapabilityTransferState::Consumed;
         }
 
         self.version = next_version;
@@ -1812,6 +1823,7 @@ mod tests {
             )
             .unwrap()[0];
         ledger.consume(grandchild, capability, |id| (id == grandchild).then_some(grandchild_owner)).unwrap();
+        assert!(ledger.validate_structure().is_ok());
 
         let grandchild_plan = ledger
             .plan_termination(grandchild, |id| (id == grandchild).then_some(InvocationState::Executing))
