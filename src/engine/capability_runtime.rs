@@ -729,8 +729,7 @@ impl CapabilityLedger {
                 .get(&record.capability)
                 .ok_or(CapabilityRuntimeError::RegistryInvariantViolation)?;
             let consumed = match instance.state {
-                CapabilityInstanceState::InTransit { transfer } if transfer == *transfer_id =>
-                {
+                CapabilityInstanceState::InTransit { transfer } if transfer == *transfer_id => {
                     false
                 }
                 CapabilityInstanceState::Consumed => true,
@@ -2852,7 +2851,10 @@ mod tests {
             CapabilityTransferState::Returned
         );
         assert_eq!(
-            ledger.transfer(returned_child_transfer).unwrap().returned_at(),
+            ledger
+                .transfer(returned_child_transfer)
+                .unwrap()
+                .returned_at(),
             Some(1)
         );
         assert_eq!(
