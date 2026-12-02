@@ -2574,7 +2574,9 @@ mod tests {
                 )
                 .unwrap();
             let sibling_a = ledger.grant(root_owner, CapabilityId::WriteFile).unwrap();
-            let sibling_b = ledger.grant(root_owner, CapabilityId::DispatchNetworkCommand).unwrap();
+            let sibling_b = ledger
+                .grant(root_owner, CapabilityId::DispatchNetworkCommand)
+                .unwrap();
             ledger
                 .transfer_batch(
                     root,
