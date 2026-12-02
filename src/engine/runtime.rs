@@ -2956,11 +2956,16 @@ mod tests {
         let (mut coordinator, manager) =
             RuntimeCoordinator::new_with_host_provision_manager().unwrap();
         let root = executing_root(&mut coordinator);
+        let child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(child).unwrap();
+        coordinator.begin_execution(child).unwrap();
         let capability = coordinator
             .grant_capability(&manager, root, CapabilityId::ReadFile)
             .unwrap();
+        // The capability and invocation both exist, but this exact grant event
+        // was never emitted for the child invocation.
         let fabricated = RuntimeAuditEvent::new(
-            root,
+            child,
             RuntimeAuditEventKind::CapabilityGranted,
             None,
             Some(capability),
