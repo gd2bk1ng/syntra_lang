@@ -527,3 +527,10 @@ admission, or controlled adaptation.
 The runtime coordinator now exposes an additional read-only validation layer that composes R-A9 state-backed reference validation with exact event membership in the coordinator's retained audit log. This distinguishes a genuine retained event from a fabricated event that merely references existing invocation/capability records.
 
 Exact membership is a consistency check against the current in-memory log, not a cryptographic or tamper-resistant integrity guarantee. It does not add persistence, stable event identifiers, host authentication, provenance authenticity, or external-effect proof. Local verification was completed on 2026-12-02: focused runtime tests (49) and audit tests (12), `cargo check --all-targets`, the full suite (262 passed: 139 library and 123 integration), Clippy with `-D warnings`, and `git diff --check` passed at the implementation checkpoint. After final formatting-only commit `877011e`, the maintainer confirmed `cargo fmt --all -- --check` passed and the branch was synchronized. The only untracked item was local `Cargo.lock`, preserved and not committed. This is local verification, not a cryptographic integrity guarantee, CI claim, or independent security review.
+
+
+## R-A11 — Lifecycle audit event/state compatibility
+
+The state-backed audit validator now rejects invocation lifecycle events that are impossible given the invocation's retained monotonic state. It still accepts valid historical prefix events after later transitions (for example, a retained `InvocationPrepared` event for an invocation that has since returned). Impossible pairs produce `InvocationStateMismatch` with the invocation, event kind, and actual state.
+
+This is a read-only consistency check, not proof that an event was emitted; R-A10 exact retained-log membership remains the separate check for that property. Capability-event validation is unchanged where current ownership/state cannot reconstruct historical facts. R-A11 is implemented on the feature branch and awaits local verification. No authority, provenance-authenticity, host-trust, persistence, or external-effect guarantee is added.
