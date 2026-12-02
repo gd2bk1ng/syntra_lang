@@ -3841,7 +3841,9 @@ mod tests {
                 )
                 .unwrap()[0];
 
-            coordinator.consume_capability(grandchild, capability).unwrap();
+            coordinator
+                .consume_capability(grandchild, capability)
+                .unwrap();
             let consumed_event = *coordinator.audit_events().last().unwrap();
             assert_eq!(
                 consumed_event.kind(),
