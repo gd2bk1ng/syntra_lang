@@ -306,6 +306,22 @@ impl CapabilityLedger {
         self.transfers.values()
     }
 
+    #[cfg(test)]
+    pub(super) fn set_transfer_state_for_test(
+        &mut self,
+        transfer: TransferId,
+        state: CapabilityTransferState,
+        returned_at: Option<u64>,
+    ) -> Result<(), CapabilityRuntimeError> {
+        let record = self
+            .transfers
+            .get_mut(&transfer)
+            .ok_or(CapabilityRuntimeError::UnknownTransfer(transfer))?;
+        record.state = state;
+        record.returned_at = returned_at;
+        Ok(())
+    }
+
     /// Mint one capability instance for a coordinator-resolved owner.
     ///
     /// The owner identity is supplied by the engine, not manufactured by the
