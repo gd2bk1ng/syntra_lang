@@ -17,7 +17,7 @@ Historical baseline: the general implementation matrix below was last reconciled
 | Recursive-descent parser and borrowed AST | Partial foundation | Functions, rules, intents, goals, effects, uncertainty, governance, blocks, bounded expressions/statements |
 | Parser recovery and diagnostics | Implemented foundation | Fail-fast/recovering modes and source-aware diagnostics; recovery is conservative |
 | AST invariant validation | Implemented foundation | Structural/source-provenance checks before semantic verification |
-| Provenance primitives and compiler preservation | Partial foundation (P0, P1.1, P1.2, P2, and P3 verified locally) | Context-scoped identities, source origins, trust classifications, immutable recursive AST index on `ValidatedProgram`, semantic-node lineage, and semantic root provenance carried into `CognitiveIrProgram`; per-node IR propagation is deferred until a distinct IR node graph or transformation boundary exists |
+| Provenance primitives and compiler preservation | Partial foundation (P0, P1.1, P1.2, P2, and P3 verified locally; P4.1/P4.2 implementation pending local verification) | Context-scoped identities, source origins, trust classifications, immutable recursive AST index on `ValidatedProgram`, semantic-node lineage, semantic root provenance carried into `CognitiveIrProgram`, and index-bound validation for lineage-edge endpoints; per-node IR propagation is deferred until a distinct IR node graph or transformation boundary exists |
 | ValidatedProgram proof-state | Implemented foundation | Created through structural validation; owns immutable P1.1/P1.2 AST provenance sidecar |
 | Semantic verifier and VerifiedProgram | Partial foundation | Bounded callable/type/return-flow, epistemic, effect/capability, and governance checks |
 | Canonical source pipeline | Implemented foundation | validate_source, compile_source, compile_cognitive_ir |
@@ -95,6 +95,25 @@ context as the validated source program.
 
 **Local verification:** **VERIFIED** on published checkpoint `f6aaf32`.
 The maintainer reported the focused semantic provenance tests and repository gates passing on the implementation checkpoint, including formatting, `cargo check --all-targets`, `cargo test --all-targets`, Clippy with warnings denied, and `git diff --check`. The full suite reported **224 tests passed and 0 failed**. The working tree retained only the untracked local `Cargo.lock`.
+
+## Provenance P4.1/P4.2 checkpoint
+
+**Published branch:** `r79-adversarial-ledger-identity`.
+
+P4.1 adds `AstProvenanceIndex::validate_edge`, a read-only operation that verifies
+both lineage-edge endpoint IDs resolve in the receiving immutable index. It rejects
+context mismatches and fabricated same-context IDs, distinguishing unknown source
+and target endpoints. `LineageEdge::new` remains a constructor-level check of
+endpoint context agreement only; it does not imply that the IDs exist.
+
+P4.2 adds regression tests for valid same-index edges, fabricated source and target
+IDs, cross-compilation references, and index immutability after rejected validation.
+These tests do not claim that caller-assigned numeric context labels are authentic
+or that provenance is an authorization credential.
+
+**Local verification:** UNVERIFIED. The maintainer must pull the published commits
+and run the focused provenance tests and repository gates before this checkpoint
+can be marked verified.
 
 ## Canonical pipeline
 
