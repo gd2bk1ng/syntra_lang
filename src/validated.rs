@@ -5,6 +5,7 @@
 //! structural AST invariant validation has completed successfully.
 
 use crate::ast::Program;
+use crate::provenance::AstProvenanceIndex;
 
 /// A SyntraLang program that has passed structural AST invariant validation.
 ///
@@ -15,11 +16,16 @@ use crate::ast::Program;
 pub struct ValidatedProgram<'src> {
     program: Program<'src>,
     source: &'src str,
+    provenance: AstProvenanceIndex,
 }
 
 impl<'src> ValidatedProgram<'src> {
-    pub(crate) fn new(program: Program<'src>, source: &'src str) -> Self {
-        Self { program, source }
+    pub(crate) fn new(
+        program: Program<'src>,
+        source: &'src str,
+        provenance: AstProvenanceIndex,
+    ) -> Self {
+        Self { program, source, provenance }
     }
 
     pub fn program(&self) -> &Program<'src> {
@@ -28,5 +34,10 @@ impl<'src> ValidatedProgram<'src> {
 
     pub fn source(&self) -> &'src str {
         self.source
+    }
+
+    /// Immutable source and AST lineage established by structural validation.
+    pub fn provenance(&self) -> &AstProvenanceIndex {
+        &self.provenance
     }
 }
