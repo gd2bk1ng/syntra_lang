@@ -744,3 +744,16 @@ The motivating edge case is that an ancestry query may reach its requested ances
 **Local verification:** **VERIFIED LOCALLY** on feature-branch production checkpoint `30ce76ddfa6740dd7ec5e7baf5400529d5272d3c` (2026-12-02). The maintainer reported both focused regressions passing, 69 runtime unit tests passing, `cargo fmt --all -- --check`, `cargo check --all-targets`, Clippy with warnings denied, the full suite (**282 passed, 0 failed**: 161 library, 121 integration, 0 binary), and `git diff --check` passing. The branch was synchronized with origin; a pre-existing local rustfmt-only change and the intentionally preserved untracked `Cargo.lock` remained.
 
 This is a bounded structural-consistency preflight, not a claim of host authentication, provenance authenticity, cryptographic integrity, persistence, external-effect proof, CI success, independent security review, or production readiness.
+
+
+## R-A28 — Invocation-registry preflight for capability grant and consume
+
+R-A28 extends the complete invocation-registry structural preflight to the two coordinator operations that mutate capability-ledger state through invocation ownership: `grant_capability()` and `consume_capability()`. Both now call `RuntimeInvocationRegistry::validate_structure()` before proceeding. A malformed retained invocation parent graph returns `CapabilityRuntimeError::RegistryInvariantViolation` before capability-ledger mutation.
+
+The finding was reproduced with two private test-only regressions. The grant case corrupted the executing root's parent link to a missing invocation and observed that grant incorrectly succeeded. The consume case granted a capability while the registry was valid, corrupted the root's parent link, and observed that consumption incorrectly succeeded. The tests assert rejection without changes to audit history or registry/ledger versions; they also verify grant does not create an instance and consume leaves the capability Available. These tests model retained-state corruption and do not imply that public callers can rewrite invocation ancestry.
+
+Production fix: `492c3194444b2fe0609ce88efc7aabacaefcd985` (2026-12-02), limited to `src/engine/runtime.rs`.
+
+**Local verification:** **VERIFIED LOCALLY** on the synchronized feature branch. Both focused R-A28 regressions passed; the runtime unit suite passed **71/71**; `cargo check --all-targets` and Clippy with warnings denied passed; `cargo test --all-targets` passed **283 tests** (163 library, 120 integration, 0 binary). After applying the preserved rustfmt-only working-tree changes, `cargo fmt --all -- --check` and `git diff --check` passed. The behavior gates preceded the final formatting-only reconciliation. The local rustfmt-only changes and untracked `Cargo.lock` remain preserved.
+
+R-A28 is a bounded retained-state consistency check. It does not establish authorization beyond existing runtime contracts, host authentication, provenance authenticity, cryptographic integrity, durable persistence, external-effect proof, CI success, independent security review, or production readiness.
