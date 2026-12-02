@@ -192,8 +192,9 @@ impl RuntimeAuditEvent {
             });
         }
 
-        if let Some(capability) = self.capability {
-            if capability.ledger_id() != binding.ledger_id {
+        if let Some(capability) = self.capability
+            && capability.ledger_id() != binding.ledger_id
+        {
                 return Err(RuntimeAuditError::ForeignCapability {
                     expected: binding.ledger_id,
                     actual: capability.ledger_id(),
@@ -201,8 +202,9 @@ impl RuntimeAuditEvent {
             }
         }
 
-        if let Some(transfer) = self.transfer {
-            if transfer.ledger_id() != binding.ledger_id {
+        if let Some(transfer) = self.transfer
+            && transfer.ledger_id() != binding.ledger_id
+        {
                 return Err(RuntimeAuditError::ForeignTransfer {
                     expected: binding.ledger_id,
                     actual: transfer.ledger_id(),
@@ -210,8 +212,9 @@ impl RuntimeAuditEvent {
             }
         }
 
-        if let (Some(provenance), Some(expected)) = (self.provenance, binding.provenance_context) {
-            if provenance.context() != expected {
+        if let (Some(provenance), Some(expected)) = (self.provenance, binding.provenance_context)
+            && provenance.context() != expected
+        {
                 return Err(RuntimeAuditError::ForeignProvenance {
                     expected,
                     actual: provenance.context(),
@@ -226,7 +229,8 @@ impl RuntimeAuditEvent {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::{CapabilityId, CapabilityTransferRequest, RuntimeCoordinator};
+    use crate::engine::{CapabilityTransferRequest, RuntimeCoordinator};
+    use crate::CapabilityId;
 
     #[test]
     fn program_binding_preserves_cognitive_ir_provenance_root() {
@@ -236,7 +240,7 @@ mod tests {
         .expect("source should verify");
         let semantic = crate::SemanticProgram::from_verified(&verified);
         let program = crate::CognitiveIrProgram::from_semantic(semantic);
-        let (coordinator, _) =
+        let (mut coordinator, _) =
             RuntimeCoordinator::new_with_host_provision_manager().unwrap();
 
         let binding = RuntimeProgramBinding::new(
@@ -326,7 +330,7 @@ mod tests {
     fn audit_event_rejects_foreign_invocation_without_mutation() {
         let (first, _) =
             RuntimeCoordinator::new_with_host_provision_manager().unwrap();
-        let (second, _) =
+        let (mut second, _) =
             RuntimeCoordinator::new_with_host_provision_manager().unwrap();
         let invocation = second.prepare_root().unwrap();
         let binding =
