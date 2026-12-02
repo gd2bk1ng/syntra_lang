@@ -438,11 +438,7 @@ impl RuntimeCoordinator {
         transfer: Option<super::capability_runtime::TransferId>,
     ) {
         self.audit_log.record(RuntimeAuditEvent::new(
-            invocation,
-            kind,
-            None,
-            capability,
-            transfer,
+            invocation, kind, None, capability, transfer,
         ));
     }
 
@@ -1041,16 +1037,16 @@ mod tests {
         let before = coordinator.audit_events().len();
 
         let transfer = coordinator
-            .transfer_batch(
-                root,
-                &[CapabilityTransferRequest::new(capability, child)],
-            )
+            .transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)])
             .unwrap()[0];
 
         let events = coordinator.audit_events();
         assert_eq!(events.len(), before + 1);
         let event = events.last().copied().unwrap();
-        assert_eq!(event.kind(), RuntimeAuditEventKind::CapabilityTransferStarted);
+        assert_eq!(
+            event.kind(),
+            RuntimeAuditEventKind::CapabilityTransferStarted
+        );
         assert_eq!(event.invocation(), root);
         assert_eq!(event.capability(), Some(capability));
         assert_eq!(event.transfer(), Some(transfer));
@@ -1090,10 +1086,7 @@ mod tests {
             .unwrap();
 
         let transfer = coordinator
-            .transfer_batch(
-                root,
-                &[CapabilityTransferRequest::new(capability, child)],
-            )
+            .transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)])
             .unwrap()[0];
         let before_return = coordinator.audit_events().len();
 
