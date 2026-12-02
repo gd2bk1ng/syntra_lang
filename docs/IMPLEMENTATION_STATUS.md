@@ -448,7 +448,7 @@ The working tree was synchronized with the feature branch; the only reported unt
 
 ## R-A11 — Lifecycle audit event/state compatibility
 
-**Status:** **IMPLEMENTED — LOCAL VERIFICATION PENDING** on feature branch checkpoint `6deced25d48d2d9b33ed2001ede339045756ec90`.
+**Status:** **VERIFIED LOCALLY** on feature branch checkpoint `b82cefddcf7fa2622389b93e815a6e0aac043185` (final formatting-only follow-up included).
 
 R-A11 strengthens `RuntimeCoordinator::validate_audit_event_state` for invocation lifecycle events. The validator now checks whether the retained invocation state could have reached the event being validated under the monotonic lifecycle:
 
@@ -460,4 +460,18 @@ R-A11 strengthens `RuntimeCoordinator::validate_audit_event_state` for invocatio
 
 Valid historical prefix events remain accepted after later transitions. Impossible event/state pairs return the additive `RuntimeAuditError::InvocationStateMismatch`, including the invocation, event kind, and actual retained state. Capability-event validation is unchanged because later ownership and lifecycle transitions can make current state insufficient to reconstruct grant-time or transfer-start-time facts. Exact retained-log membership remains the stronger R-A10 check.
 
-A focused adversarial test covers fabricated return while prepared, start while committed, abandonment while executing, and abandonment after return. No runtime mutation, audit-log mutation, capability-ledger mutation, persistence, host authentication, or external-effect proof is introduced. Local formatting, targeted tests, full test suite, check, Clippy, and diff verification remain pending.
+A focused adversarial test covers fabricated return while prepared, start while committed, abandonment while executing, and abandonment after return. No runtime mutation, audit-log mutation, capability-ledger mutation, persistence, host authentication, or external-effect proof is introduced.
+
+### Local verification — 2026-12-02
+
+The maintainer verified the R-A11 implementation on the feature branch:
+
+- `cargo fmt --all -- --check` — PASS after final formatting-only commit `b82cefd`.
+- `cargo test engine::runtime::tests --lib` — **50 passed, 0 failed**.
+- `cargo test engine::audit::tests --lib` — **12 passed, 0 failed**.
+- `cargo check --all-targets` — PASS.
+- `cargo test --all-targets` — **250 passed, 0 failed** (140 library tests and 110 integration tests).
+- `cargo clippy --all-targets --all-features -- -D warnings` — PASS.
+- `git diff --check` — PASS.
+
+The test, check, Clippy, and diff gates were run against the R-A11 implementation before the final formatting-only commit; the maintainer pulled that commit and confirmed formatting passed afterward. The branch was synchronized with origin. The only untracked item was local `Cargo.lock`, which was preserved and not committed. This is local verification, not a claim of CI success or independent security review.
