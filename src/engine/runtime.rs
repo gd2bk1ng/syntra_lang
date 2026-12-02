@@ -897,8 +897,7 @@ impl RuntimeCoordinator {
                     Some(record.capability()),
                     Some(transfer),
                 );
-            }
-        }
+            }        }
 
         let record = self
             .registry
@@ -1797,8 +1796,7 @@ mod tests {
         assert_eq!(coordinator.audit_events(), before_events);
         assert_eq!(coordinator.registry.version, before_registry_version);
         assert_eq!(
-            coordinator.capability_ledger.version(),
-            before_ledger_version
+            coordinator.capability_ledger.version(),            before_ledger_version
         );
     }
 
@@ -2697,8 +2695,7 @@ mod tests {
         coordinator.begin_execution(child).unwrap();
         assert_eq!(
             coordinator.return_invocation(root),
-            Err(RuntimeError::NonTerminalDescendant(child))
-        );
+            Err(RuntimeError::NonTerminalDescendant(child))        );
         coordinator.return_invocation(child).unwrap();
         coordinator.return_invocation(root).unwrap();
     }
@@ -3516,14 +3513,14 @@ mod tests {
         );
         assert_eq!(
             coordinator.validate_audit_event_recorded(fabricated),
-            Err(RuntimeAuditError::UnrecordedAuditEvent)
+            Err(RuntimeAuditError::ProgramProvenanceMismatch {
+                expected: binding.provenance_root(),
+                actual: Some(fabricated_provenance),
+            })
         );
         assert_eq!(coordinator.audit_events(), before_events.as_slice());
         assert_eq!(coordinator.registry.version, before_registry_version);
-        assert_eq!(
-            coordinator.capability_ledger.version(),
-            before_ledger_version
-        );
+        assert_eq!(coordinator.capability_ledger.version(), before_ledger_version);
     }
 
     #[test]
