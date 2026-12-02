@@ -1,6 +1,6 @@
 use syntra_lang::{
     AstInvariantKind, Block, Declaration, Function, Lexer, Literal, Program, Span, Statement,
-    validate_program_invariants,
+    ProvenanceId, validate_program_invariants, validate_source,
 };
 
 fn parse(source: &str) -> Program<'_> {
@@ -11,6 +11,39 @@ fn parse(source: &str) -> Program<'_> {
 
 fn kinds(report: &syntra_lang::AstInvariantReport<'_>) -> Vec<AstInvariantKind> {
     report.errors.iter().map(|error| error.kind).collect()
+}
+
+
+#[test]
+fn validated_program_owns_context_scoped_ast_provenance() {
+    let source = "fn compute() {}";
+    let first = validate_source(source).expect("first source validation succeeds");
+    let second = validate_source(source).expect("second source validation succeeds");
+
+    let index = first.provenance();
+    assert_ne!(index.context(), second.provenance().context());
+    assert_eq!(index.records().len(), 2);
+
+    let program_record = &index.records()[0];
+    assert_eq!(program_record.kind(), syntra_lang::AstArtifactKind::Program);
+    assert_eq!(program_record.node().id(), ProvenanceId::new(index.context(), 0));
+    assert_eq!(program_record.node().origin().span(), first.program().span);
+    assert_eq!(
+        program_record.node().trust().level(),
+        syntra_lang::ProvenanceTrustLevel::Asserted
+    );
+
+    let declaration_record = &index.records()[1];
+    assert_eq!(declaration_record.kind(), syntra_lang::AstArtifactKind::Function);
+    assert_eq!(declaration_record.node().id(), ProvenanceId::new(index.context(), 1));
+    assert_eq!(
+        declaration_record.node().origin().span(),
+        first.program().declarations[0].span()
+    );
+    assert!(index.get(declaration_record.node().id()).is_some());
+
+    let foreign_id = ProvenanceId::new(second.provenance().context(), 1);
+    assert!(index.get(foreign_id).is_none());
 }
 
 #[test]
