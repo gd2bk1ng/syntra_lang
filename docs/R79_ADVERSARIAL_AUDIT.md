@@ -221,3 +221,23 @@ R-A21 hardens state-backed audit validation for events referencing a transfer wi
 - final source checkpoint: `3f6b2e1f9b9b7e9a93bcb4a879a0d0df496933f6`
 
 The full-suite run and formatting/diff checks were performed on the final formatting-only checkpoint. Check and Clippy passed on the behavior-identical source immediately before that formatting-only commit. This is local verification only; no CI success, independent security review, cryptographic integrity, host authentication, persistence, external-effect proof, or production-readiness certification is claimed.
+
+## R-A22 — Consumed-transfer parent identity and owner continuity
+
+R-A22 extends the read-only coordinator audit checks to the `CapabilityConsumed` path when the event references a consumed in-transit transfer. In addition to validating the consumed transfer's capability, destination invocation, lifecycle state, and endpoint owner bindings, validation now resolves and checks its parent transfer when present. The parent must carry the same capability; its destination invocation and owner must match the child's source invocation and owner; and its own invocation-owner bindings must be valid. Missing parents fail closed, while identity/continuity mismatches return `TransferAncestryMismatch { child, parent }`.
+
+### Adversarial coverage
+
+`state_backed_audit_validation_rejects_consumed_transfer_parent_identity_mismatch` constructs a root → child → grandchild invocation chain. It transfers ReadFile through the child, creates an unrelated WriteFile transfer to the child, transfers ReadFile onward, and consumes it in the grandchild. The test then redirects the consumed child's retained parent pointer to the unrelated WriteFile transfer through a private test-only seam. State-backed validation rejects the fabricated `CapabilityConsumed` event with `TransferAncestryMismatch` and verifies audit history, registry version, and capability-ledger version are unchanged. The seam is excluded from non-test builds.
+
+### Local verification
+
+- `cargo test engine::runtime::tests --lib` — **63 passed, 0 failed**
+- `cargo fmt --all -- --check` — **PASS**
+- `git diff --check` — **PASS**
+- `cargo check --all-targets` — **PASS**
+- `cargo clippy --all-targets --all-features -- -D warnings` — **PASS**
+- `cargo test --all-targets` — **276 passed, 0 failed** (154 library, 122 integration, 0 binary)
+- source checkpoint: `f28d1de44061da4ff8bc9112a5d121a8ea3132f8`
+
+This is local verification only. R-A22 does not establish CI success, independent security review, authorization, provenance authenticity, host authentication, cryptographic integrity, persistence, external-effect proof, or production readiness.
