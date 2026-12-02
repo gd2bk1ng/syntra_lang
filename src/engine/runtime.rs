@@ -1272,11 +1272,17 @@ mod tests {
             ]
         );
         assert_eq!(
-            events.iter().map(|event| event.capability()).collect::<Vec<_>>(),
+            events
+                .iter()
+                .map(|event| event.capability())
+                .collect::<Vec<_>>(),
             vec![Some(first_capability), Some(second_capability)]
         );
         assert_eq!(
-            events.iter().map(|event| event.transfer()).collect::<Vec<_>>(),
+            events
+                .iter()
+                .map(|event| event.transfer())
+                .collect::<Vec<_>>(),
             vec![Some(transfers[0]), Some(transfers[1])]
         );
         assert!(events.iter().all(|event| event.invocation() == root));
@@ -1297,10 +1303,7 @@ mod tests {
             .grant_capability(&manager, root, CapabilityId::ReadFile)
             .unwrap();
         let root_to_child = coordinator
-            .transfer_batch(
-                root,
-                &[CapabilityTransferRequest::new(capability, child)],
-            )
+            .transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)])
             .unwrap()[0];
         let child_to_grandchild = coordinator
             .transfer_batch(
@@ -1537,7 +1540,10 @@ mod tests {
                 if expected_success {
                     let (event_invocation, event_kind) = match operation {
                         0 | 1 => (
-                            model.last().expect("successful prepare adds an invocation").id,
+                            model
+                                .last()
+                                .expect("successful prepare adds an invocation")
+                                .id,
                             RuntimeAuditEventKind::InvocationPrepared,
                         ),
                         2 => (target, RuntimeAuditEventKind::InvocationCommitted),
