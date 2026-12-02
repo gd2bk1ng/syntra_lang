@@ -403,4 +403,4 @@ The validator checks event-specific relationships:
 
 The validator deliberately does not infer grant-time ownership from the capability's current owner, because ownership can change through later transfers. A grant event's retained capability reference is checked for existence only. This layer does not establish provenance authenticity, source-level causal attribution, external-effect completion, host trust, persistence, or tamper resistance.
 
-Focused tests cover historical invocation events, mismatched capability/transfer references, wrong transfer invocation, and consumed-transfer terminal state. Local formatting, focused tests, full tests, check, and Clippy remain pending maintainer execution.
+Focused tests cover historical invocation events, rejection of a fabricated same-registry invocation, mismatched capability/transfer references, wrong transfer invocation, and returned, abandoned, and consumed transfer terminal states. Local formatting, focused tests, full tests, check, and Clippy remain pending maintainer execution.
