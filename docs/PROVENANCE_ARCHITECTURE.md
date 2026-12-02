@@ -1,6 +1,6 @@
 # Provenance Architecture
 
-**Status:** Design contract — implementation not yet claimed
+**Status:** Design contract; P0 provenance primitives implemented, pipeline integration not yet claimed
 **Scope:** Source provenance, lineage, transformation boundaries, trust classification, and preservation through the compiler pipeline
 
 ## 1. Purpose
@@ -83,8 +83,8 @@ It must be:
 - unsuitable as a capability or authorization credential;
 - stable enough for diagnostics, comparison, and audit references.
 
-A future implementation may use a typed identifier such as `ProvenanceId`, but the
-identifier format is intentionally not fixed by this document.
+P0 now provides `ProvenanceContextId` and `ProvenanceId` as distinct typed identifiers.
+Their numeric values are caller-assigned labels, not secrets or authority credentials.
 
 ### 4.2 Origin
 
@@ -121,7 +121,11 @@ Validity remains a separate verification/runtime concern.
 Provenance must carry a trust classification rather than implicitly becoming trusted
 because it exists.
 
-The initial conceptual states are:
+P0 defines the four classification values. Public construction is currently limited
+to `Asserted` and `Unknown`; `Verified` and `Derived` remain unavailable until trusted
+compiler verification/transformation paths are integrated.
+
+The conceptual states are:
 
 - `Asserted` — supplied by an input boundary;
 - `Verified` — checked by a trusted mechanism;
@@ -179,7 +183,9 @@ Each lowering step must either:
 
 Silent provenance loss is a correctness defect.
 
-The first implementation should prefer references to a shared provenance structure
+P0 provides context-scoped identity, source-origin, trust, and directed-lineage
+primitives. It does not yet attach them to AST, validated, semantic, or Cognitive IR
+nodes. Future integration should prefer references to shared provenance structures
 over copying large source strings into semantic nodes.
 
 ## 7. Source provenance
@@ -309,17 +315,20 @@ Authoritative runtime events require the trusted Kernel/runtime boundary.
 
 ## 13. Proposed implementation sequence
 
-### P0 — Contract and types
+### P0 — Contract and types — implemented, pending local verification
 
-Introduce the smallest typed provenance primitives needed to represent:
+The initial primitive layer is present in `src/provenance.rs` and exported from the
+crate root. It currently provides:
 
-- provenance context;
-- provenance identity;
-- origin;
-- lineage edge;
-- trust classification.
+- `ProvenanceContextId` and context-scoped `ProvenanceId`;
+- `ProvenanceOrigin` anchored to the existing `Span` type;
+- directed `LineageEdge` and the initial `LineageRelation` vocabulary;
+- opaque `ProvenanceTrust` with public `Asserted` and `Unknown` construction and
+  non-public `Verified` / `Derived` classifications;
+- context mismatch rejection for node origins and lineage edges.
 
-No parser grammar changes.
+No parser grammar changes or production pipeline integration have been made. Local
+format, compile, and test verification is still required.
 
 ### P1 — AST/validated integration
 
