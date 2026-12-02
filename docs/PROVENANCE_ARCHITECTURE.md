@@ -720,3 +720,16 @@ The check is read-only and applies to transfer-start, transfer-return, transfer-
 **Local verification:** **VERIFIED LOCALLY** on feature-branch checkpoint `43d338385ec3befcd0915ec8a719246404784c21` (2026-12-02). The maintainer reported the focused R-A25 regression (1 passed), all 66 runtime unit tests, `cargo fmt --all -- --check`, `cargo check --all-targets`, Clippy with warnings denied, `cargo test --all-targets` (**281 passed, 0 failed**: 158 library and 123 integration tests), and `git diff --check` passing. The branch was synchronized with origin; only the intentionally preserved untracked local `Cargo.lock` remained.
 
 This is a bounded runtime audit-consistency invariant. It does not establish provenance authenticity, authorization, host authentication, cryptographic integrity, durable persistence, external-effect proof, CI success, independent security review, or production readiness.
+
+
+## R-A26 — Lifecycle consistency across the retained transfer ancestry
+
+R-A26 closes a lifecycle-state gap in the read-only coordinator audit check for `CapabilityTransferStarted`. The R-A25 ancestry walk already traversed every retained parent transfer and checked capability identity, invocation continuity, owner continuity, endpoint owner bindings, and invocation ancestry. It did not, however, require ancestor transfers above the directly referenced transfer's parent to remain active.
+
+The validator now receives the audit event kind. For a transfer-start event, each ancestor above the direct parent must be `CapabilityTransferState::Active`. A terminal ancestor is rejected with `InvalidTerminalParentState`. The direct parent continues to use its existing, more specific event-state validation. This added lifecycle requirement is deliberately scoped to transfer-start events; it does not change normal transfer creation or lifecycle behavior. The check is read-only.
+
+The regression creates a four-level invocation chain with three nested transfers, captures a start event for the deepest transfer, and changes the oldest ancestor transfer to `Returned` through a private test-only seam while leaving the direct parent and referenced transfer active. Validation rejects the event and preserves audit history, registry version, and capability-ledger version. The seam is excluded from non-test builds.
+
+**Local verification:** **VERIFIED LOCALLY** on feature-branch production checkpoint `9c1f050f86b2d5625b7c42394b3718fa82b57117` (2026-12-02). The maintainer reported the focused R-A26 regression (1 passed), all 67 runtime unit tests, `cargo fmt --all -- --check`, `cargo check --all-targets`, Clippy with warnings denied, and `git diff --check` passing. The full suite passed **282 tests, 0 failed** (159 library tests, 123 integration tests, 0 binary tests). The branch was synchronized with origin. A local rustfmt-only adjustment to the regression test and the intentionally preserved untracked `Cargo.lock` remained in the working tree.
+
+R-A26 is a bounded audit-consistency invariant. It does not establish provenance authenticity, authorization, host authentication, cryptographic integrity, durable persistence, proof of external effects, CI success, independent security review, or production readiness.
