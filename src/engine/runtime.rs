@@ -13,7 +13,7 @@ use super::audit::{
 use super::capability_runtime::{
     CapabilityAbandonmentPlan, CapabilityInstanceId, CapabilityInstanceState, CapabilityLedger,
     CapabilityRuntimeError, CapabilityTerminationPlan, CapabilityTransferRecord,
-    CapabilityTransferRequest,
+    CapabilityTransferRequest, CapabilityTransferState,
 };
 use super::identity::{CapabilityOwnerId, LedgerId};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -427,6 +427,134 @@ impl RuntimeCoordinator {
     /// Return the immutable runtime lifecycle audit observations emitted by this coordinator.
     pub fn audit_events(&self) -> &[RuntimeAuditEvent] {
         self.audit_log.events()
+    }
+
+    /// Validate an audit event against this coordinator's retained runtime records.
+    ///
+    /// This is a read-only, state-backed consistency check. It verifies that
+    /// referenced objects exist and that event-specific transfer relationships
+    /// agree with the retained records. It does not authenticate provenance,
+    /// reconstruct overwritten historical ownership, or prove external effects.
+    pub fn validate_audit_event_state(
+        &self,
+        event: RuntimeAuditEvent,
+    ) -> Result<(), RuntimeAuditError> {
+        event.validate_against(super::audit::RuntimeAuditBinding::new(
+            self.registry_id(),
+            self.capability_ledger_id(),
+            self.program_binding
+                .map(|binding| binding.provenance_root().context()),
+        ))?;
+
+        let invocation = self
+            .registry
+            .records
+            .get(&event.invocation())
+            .ok_or(RuntimeAuditError::UnknownInvocation(event.invocation()))?;
+
+        let Some(capability_id) = event.capability() else {
+            return Ok(());
+        };
+        let capability = self
+            .capability_ledger
+            .instance(capability_id)
+            .ok_or(RuntimeAuditError::UnknownCapability(capability_id))?;
+
+        match event.kind() {
+            RuntimeAuditEventKind::CapabilityGranted => Ok(()),
+            RuntimeAuditEventKind::CapabilityConsumed => {
+                if capability.state() != CapabilityInstanceState::Consumed {
+                    return Err(RuntimeAuditError::CapabilityNotConsumed(capability_id));
+                }
+                if capability.owner() != invocation.owner() {
+                    return Err(RuntimeAuditError::CapabilityOwnerMismatch {
+                        invocation: event.invocation(),
+                        capability: capability_id,
+                    });
+                }
+                if let Some(transfer_id) = event.transfer() {
+                    let transfer = self
+                        .capability_ledger
+                        .transfer(transfer_id)
+                        .ok_or(RuntimeAuditError::UnknownTransfer(transfer_id))?;
+                    if transfer.capability() != capability_id {
+                        return Err(RuntimeAuditError::CapabilityTransferMismatch {
+                            expected: capability_id,
+                            actual: transfer.capability(),
+                        });
+                    }
+                    if transfer.destination_invocation() != event.invocation() {
+                        return Err(RuntimeAuditError::TransferInvocationMismatch {
+                            expected: event.invocation(),
+                            actual: transfer.destination_invocation(),
+                        });
+                    }
+                    if transfer.state() != CapabilityTransferState::Consumed {
+                        return Err(RuntimeAuditError::TransferStateMismatch {
+                            transfer: transfer_id,
+                            expected: CapabilityTransferState::Consumed,
+                            actual: transfer.state(),
+                        });
+                    }
+                }
+                Ok(())
+            }
+            RuntimeAuditEventKind::CapabilityTransferStarted
+            | RuntimeAuditEventKind::CapabilityTransferReturned
+            | RuntimeAuditEventKind::CapabilityTransferAbandoned => {
+                let transfer_id = event
+                    .transfer()
+                    .expect("event shape requires transfer reference");
+                let transfer = self
+                    .capability_ledger
+                    .transfer(transfer_id)
+                    .ok_or(RuntimeAuditError::UnknownTransfer(transfer_id))?;
+                if transfer.capability() != capability_id {
+                    return Err(RuntimeAuditError::CapabilityTransferMismatch {
+                        expected: capability_id,
+                        actual: transfer.capability(),
+                    });
+                }
+
+                let (expected_invocation, expected_state) = match event.kind() {
+                    RuntimeAuditEventKind::CapabilityTransferStarted => {
+                        (transfer.source_invocation(), None)
+                    }
+                    RuntimeAuditEventKind::CapabilityTransferReturned => (
+                        transfer.destination_invocation(),
+                        Some(CapabilityTransferState::Returned),
+                    ),
+                    RuntimeAuditEventKind::CapabilityTransferAbandoned => (
+                        transfer.destination_invocation(),
+                        Some(CapabilityTransferState::Abandoned),
+                    ),
+                    _ => unreachable!("transfer event kind was matched above"),
+                };
+                if expected_invocation != event.invocation() {
+                    return Err(RuntimeAuditError::TransferInvocationMismatch {
+                        expected: event.invocation(),
+                        actual: expected_invocation,
+                    });
+                }
+                if let Some(expected) = expected_state
+                    && transfer.state() != expected
+                {
+                    return Err(RuntimeAuditError::TransferStateMismatch {
+                        transfer: transfer_id,
+                        expected,
+                        actual: transfer.state(),
+                    });
+                }
+                Ok(())
+            }
+            RuntimeAuditEventKind::InvocationPrepared
+            | RuntimeAuditEventKind::InvocationCommitted
+            | RuntimeAuditEventKind::InvocationStarted
+            | RuntimeAuditEventKind::InvocationReturned
+            | RuntimeAuditEventKind::InvocationAbandoned => {
+                Err(RuntimeAuditError::InvalidEventShape { kind: event.kind() })
+            }
+        }
     }
 
     fn record_audit_event(&mut self, invocation: InvocationId, kind: RuntimeAuditEventKind) {
