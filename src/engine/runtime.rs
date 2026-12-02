@@ -2025,4 +2025,70 @@ mod tests {
             super::super::capability_runtime::CapabilityTransferState::Active
         );
     }
+
+    #[test]
+    fn lifecycle_emits_only_successful_invocation_audit_events() {
+        let mut coordinator = RuntimeCoordinator::new().unwrap();
+        assert!(coordinator.audit_events().is_empty());
+
+        let root = coordinator.prepare_root().unwrap();
+        assert_eq!(
+            coordinator.audit_events(),
+            &[RuntimeAuditEvent::new(
+                root,
+                RuntimeAuditEventKind::InvocationPrepared,
+                None,
+                None,
+                None,
+            )]
+        );
+
+        coordinator.commit(root).unwrap();
+        coordinator.begin_execution(root).unwrap();
+        assert_eq!(
+            coordinator
+                .audit_events()
+                .iter()
+                .map(|event| event.kind())
+                .collect::<Vec<_>>(),
+            vec![
+                RuntimeAuditEventKind::InvocationPrepared,
+                RuntimeAuditEventKind::InvocationCommitted,
+                RuntimeAuditEventKind::InvocationStarted,
+            ]
+        );
+
+        let audit_len = coordinator.audit_events().len();
+        assert!(coordinator.commit(root).is_err());
+        assert_eq!(coordinator.audit_events().len(), audit_len);
+
+        coordinator.return_invocation(root).unwrap();
+        assert_eq!(
+            coordinator.audit_events().last().map(|event| event.kind()),
+            Some(RuntimeAuditEventKind::InvocationReturned)
+        );
+        assert_eq!(coordinator.audit_events().len(), audit_len + 1);
+    }
+
+    #[test]
+    fn abandoned_invocation_emits_abandonment_without_return_event() {
+        let mut coordinator = RuntimeCoordinator::new().unwrap();
+        let root = executing_root(&mut coordinator);
+
+        let before = coordinator.audit_events().len();
+        coordinator.abandon_invocation(root).unwrap();
+
+        assert_eq!(
+            coordinator.audit_events().last().map(|event| event.kind()),
+            Some(RuntimeAuditEventKind::InvocationAbandoned)
+        );
+        assert_eq!(coordinator.audit_events().len(), before + 1);
+        assert!(
+            coordinator
+                .audit_events()
+                .iter()
+                .all(|event| event.kind() != RuntimeAuditEventKind::InvocationReturned)
+        );
+    }
+
 }
