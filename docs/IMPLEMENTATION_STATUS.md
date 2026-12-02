@@ -25,7 +25,7 @@ Historical baseline: the general implementation matrix below was last reconciled
 | Provider-neutral Cognitive IR | Implemented contract | Capabilities, execution mechanisms, resource budgets, network/cost/audit constraints; no inference engine |
 | Invocation lifecycle coordinator | Implemented foundation | Registry-qualified IDs, parent-child lifecycle, terminal-state constraints |
 | Runtime capability ledger | Implemented foundation | Separate from verifier ledger; unique instances, ownership, affine transfer/consume, staged termination/abandonment, and host-manager-gated provisioning |
-| Runtime audit boundary | Implemented foundation (R-A1–R-A6 VERIFIED LOCALLY; R-A7 IN PROGRESS) | Observational event vocabulary, typed cross-domain references, coordinator-bound program provenance, kind-specific event-shape validation, lifecycle and capability observations; no authority, effect proof, persistence, or host authentication |
+| Runtime audit boundary | Implemented foundation (R-A1–R-A7 VERIFIED LOCALLY) | Observational event vocabulary, typed cross-domain references, coordinator-bound program provenance, kind-specific event-shape validation, lifecycle and capability observations; no authority, effect proof, persistence, or host authentication |
 | Foundation-model/provider adapters | Not implemented here | Syntra Kernel / SMAL responsibility |
 | Local inference engines | Not implemented here | Kernel/provider integration responsibility |
 | Persistent semantic/episodic memory | Not implemented here | Kernel responsibility |
@@ -93,7 +93,7 @@ Local verification on the maintainer rig: `cargo fmt --all -- --check` PASS; `ca
 
 ## R-A7 bound and structurally validated audit events
 
-**Status:** **IMPLEMENTED / UNVERIFIED LOCALLY** on the current feature branch.
+**Status:** **VERIFIED LOCALLY** on published checkpoint `13605ed` (full implementation at `dc4972b`; formatting-only follow-up commits `975f853` and `13605ed`).
 
 R-A7 completes the first coordinator-side connection between Cognitive IR provenance and the emitted audit stream:
 
@@ -107,7 +107,7 @@ R-A7 completes the first coordinator-side connection between Cognitive IR proven
 
 The binding is a program-root association, not a claim that each event originated at that exact source construct. Durable audit storage, cryptographic attestation, and host authentication remain out of scope.
 
-**Local verification:** pending. Run the focused audit/runtime tests and all repository gates on the published R-A7 checkpoint before marking this stage verified.
+**Local verification:** **VERIFIED** by the maintainer on the implementation checkpoint `dc4972b` and formatting-only follow-up `13605ed`. Reported results: `cargo fmt --all -- --check` PASS on `13605ed`; `cargo test engine::audit::tests --lib` 12 passed; `cargo test engine::runtime::tests --lib` 37 passed; `cargo check --all-targets` PASS; `cargo test --all-targets` 127 library + 126 integration tests (**253 passed, 0 failed**); `cargo clippy --all-targets --all-features -- -D warnings` PASS; `git diff --check` PASS on `13605ed`. The branch was synchronized with origin and the only untracked file was the pre-existing local `Cargo.lock`. The full test/check/clippy gates ran before the two formatting-only commits; the final formatting and whitespace gates ran after them.
 
 
 ## Provenance P1.1 checkpoint
