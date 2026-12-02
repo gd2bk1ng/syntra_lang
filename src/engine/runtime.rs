@@ -3281,10 +3281,7 @@ mod tests {
         assert_eq!(coordinator.validate_audit_event_state(fabricated), Ok(()));
         assert_eq!(
             coordinator.validate_audit_event_recorded(fabricated),
-            Err(RuntimeAuditError::CapabilityGrantOwnerMismatch {
-                invocation: child,
-                capability,
-            })
+            Err(RuntimeAuditError::UnrecordedAuditEvent)
         );
         assert_eq!(coordinator.audit_events(), before_events.as_slice());
         assert_eq!(coordinator.registry.version, before_registry_version);
@@ -3320,7 +3317,10 @@ mod tests {
 
         assert_eq!(
             coordinator.validate_audit_event_recorded(fabricated),
-            Err(RuntimeAuditError::UnrecordedAuditEvent)
+            Err(RuntimeAuditError::CapabilityGrantOwnerMismatch {
+                invocation: child,
+                capability,
+            })
         );
         assert_eq!(coordinator.audit_events(), before_events.as_slice());
         assert_eq!(coordinator.registry.version, before_registry_version);
