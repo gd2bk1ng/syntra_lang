@@ -168,7 +168,10 @@ mod tests {
 
         assert_eq!(ir.semantic.intents.len(), 1);
         assert_eq!(ir.provenance, ir.semantic.provenance);
-        assert_eq!(ir.provenance.context(), ir.semantic.provenance.context());
+        assert_eq!(
+            ir.provenance.node().origin().context(),
+            ir.semantic.provenance.node().origin().context()
+        );
         assert!(ir.execution.constraints.local_only);
         assert!(!ir.execution.constraints.allow_paid_services);
         assert!(
