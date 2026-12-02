@@ -17,8 +17,8 @@ Historical baseline: the general implementation matrix below was last reconciled
 | Recursive-descent parser and borrowed AST | Partial foundation | Functions, rules, intents, goals, effects, uncertainty, governance, blocks, bounded expressions/statements |
 | Parser recovery and diagnostics | Implemented foundation | Fail-fast/recovering modes and source-aware diagnostics; recovery is conservative |
 | AST invariant validation | Implemented foundation | Structural/source-provenance checks before semantic verification |
-| Provenance primitives | Implemented foundation (P0; local verification pending) | Context-scoped identities, source origins, directed lineage edges, and opaque trust classifications; no AST/semantic/Cognitive IR propagation yet |
-| ValidatedProgram proof-state | Implemented foundation | Created through structural validation |
+| Provenance primitives and validated AST sidecar | Partial foundation (P0 locally verified; P1.1 local verification pending) | Context-scoped identities, source origins, trust classifications, and immutable program-root/top-level-declaration index on `ValidatedProgram`; nested AST and semantic/Cognitive IR propagation remain incomplete |
+| ValidatedProgram proof-state | Implemented foundation | Created through structural validation; owns immutable P1.1 AST provenance sidecar |
 | Semantic verifier and VerifiedProgram | Partial foundation | Bounded callable/type/return-flow, epistemic, effect/capability, and governance checks |
 | Canonical source pipeline | Implemented foundation | validate_source, compile_source, compile_cognitive_ir |
 | Normalized semantic model | Implemented foundation | Derived from verified programs; intents, goals, effects, uncertainty, governance, callables |
@@ -32,6 +32,22 @@ Historical baseline: the general implementation matrix below was last reconciled
 | Hardware/thermal/energy telemetry | Not implemented here | Kernel responsibility |
 | Complete compiler backend/interpreter | Not implemented | Future stage |
 | CLI, formatter, LSP, package manager | Not implemented | Future developer tooling |
+
+
+## Provenance P1.1 checkpoint
+
+**Published branch:** `r79-adversarial-ledger-identity`.
+
+P1.1 adds an immutable `AstProvenanceIndex` owned by `ValidatedProgram`. It indexes
+the program root and top-level function, intent, and rule declarations. IDs are
+assigned in declaration order within a fresh process-unique compiler context, and
+origins reuse existing AST spans. The sidecar is created only after structural
+validation succeeds. Records remain `Asserted`; semantic verification does not
+silently upgrade provenance trust.
+
+**Local verification:** pending maintainer execution on the published checkpoint.
+Recursive nested-AST indexing, semantic propagation, and Cognitive IR propagation
+are not implemented by this checkpoint.
 
 ## Canonical pipeline
 
