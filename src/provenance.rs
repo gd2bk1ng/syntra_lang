@@ -46,7 +46,7 @@ impl ProvenanceId {
 }
 
 /// The source origin of an artifact, anchored to a source context and span.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ProvenanceOrigin {
     context: ProvenanceContextId,
     span: Span,
@@ -156,7 +156,7 @@ impl LineageEdge {
 }
 
 /// A provenance identity paired with its source origin and trust classification.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ProvenanceNode {
     id: ProvenanceId,
     origin: ProvenanceOrigin,
