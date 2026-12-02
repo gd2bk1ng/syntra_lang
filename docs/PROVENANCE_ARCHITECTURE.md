@@ -476,7 +476,7 @@ This architecture does not yet define:
 - model-generated evidence verification;
 - truth scoring;
 - general uncertainty propagation;
-- runtime audit storage;
+- durable runtime audit storage;
 - host-effect authorization;
 - capability issuance;
 - autonomous adaptation.
