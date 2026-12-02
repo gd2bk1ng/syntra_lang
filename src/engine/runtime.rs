@@ -815,21 +815,27 @@ mod tests {
         root
     }
 
-
     #[test]
     fn capability_instance_ids_are_bound_to_their_ledger() {
         let mut first = RuntimeCoordinator::new().unwrap();
         let first_root = executing_root(&mut first);
-        let first_cap = first.grant_capability_internal(first_root, super::super::identity::CapabilityId::ReadFile).unwrap();
+        let first_cap = first
+            .grant_capability_internal(first_root, super::super::identity::CapabilityId::ReadFile)
+            .unwrap();
         let mut second = RuntimeCoordinator::new().unwrap();
         let second_root = executing_root(&mut second);
-        let second_cap = second.grant_capability_internal(second_root, super::super::identity::CapabilityId::ReadFile).unwrap();
+        let second_cap = second
+            .grant_capability_internal(second_root, super::super::identity::CapabilityId::ReadFile)
+            .unwrap();
         assert_ne!(first.capability_ledger_id(), second.capability_ledger_id());
         assert_ne!(first_cap, second_cap);
         assert_eq!(first_cap.value(), second_cap.value());
         assert_eq!(first_cap.ledger_id(), first.capability_ledger_id());
         assert!(second.capability_instance(first_cap).is_none());
-        assert_eq!(second.consume_capability(second_root, first_cap), Err(CapabilityRuntimeError::UnknownCapability(first_cap)));
+        assert_eq!(
+            second.consume_capability(second_root, first_cap),
+            Err(CapabilityRuntimeError::UnknownCapability(first_cap))
+        );
     }
 
     #[test]
@@ -839,15 +845,29 @@ mod tests {
         let first_child = first.prepare_child(first_root).unwrap();
         first.commit(first_child).unwrap();
         first.begin_execution(first_child).unwrap();
-        let first_cap = first.grant_capability_internal(first_root, super::super::identity::CapabilityId::ReadFile).unwrap();
-        let first_transfer = first.transfer_batch(first_root, &[CapabilityTransferRequest::new(first_cap, first_child)]).unwrap()[0];
+        let first_cap = first
+            .grant_capability_internal(first_root, super::super::identity::CapabilityId::ReadFile)
+            .unwrap();
+        let first_transfer = first
+            .transfer_batch(
+                first_root,
+                &[CapabilityTransferRequest::new(first_cap, first_child)],
+            )
+            .unwrap()[0];
         let mut second = RuntimeCoordinator::new().unwrap();
         let second_root = executing_root(&mut second);
         let second_child = second.prepare_child(second_root).unwrap();
         second.commit(second_child).unwrap();
         second.begin_execution(second_child).unwrap();
-        let second_cap = second.grant_capability_internal(second_root, super::super::identity::CapabilityId::ReadFile).unwrap();
-        let second_transfer = second.transfer_batch(second_root, &[CapabilityTransferRequest::new(second_cap, second_child)]).unwrap()[0];
+        let second_cap = second
+            .grant_capability_internal(second_root, super::super::identity::CapabilityId::ReadFile)
+            .unwrap();
+        let second_transfer = second
+            .transfer_batch(
+                second_root,
+                &[CapabilityTransferRequest::new(second_cap, second_child)],
+            )
+            .unwrap()[0];
         assert_ne!(first_transfer, second_transfer);
         assert_eq!(first_transfer.value(), second_transfer.value());
         assert_eq!(first_transfer.ledger_id(), first.capability_ledger_id());
@@ -884,23 +904,41 @@ mod tests {
         assert_eq!(
             second.transfer_batch(
                 second_root,
-                &[CapabilityTransferRequest::new(first_capability, second_child)],
+                &[CapabilityTransferRequest::new(
+                    first_capability,
+                    second_child
+                )],
             ),
             Err(CapabilityRuntimeError::UnknownCapability(first_capability))
         );
 
         assert_eq!(first.capability_ledger_version(), first_version);
         assert_eq!(second.capability_ledger_version(), second_version);
-        assert_eq!(first.capability_ledger.instances().count(), first_instance_count);
-        assert_eq!(first.capability_ledger.transfers().count(), first_transfer_count);
-        assert_eq!(second.capability_ledger.instances().count(), second_instance_count);
-        assert_eq!(second.capability_ledger.transfers().count(), second_transfer_count);
+        assert_eq!(
+            first.capability_ledger.instances().count(),
+            first_instance_count
+        );
+        assert_eq!(
+            first.capability_ledger.transfers().count(),
+            first_transfer_count
+        );
+        assert_eq!(
+            second.capability_ledger.instances().count(),
+            second_instance_count
+        );
+        assert_eq!(
+            second.capability_ledger.transfers().count(),
+            second_transfer_count
+        );
         assert_eq!(
             first.capability_instance(first_capability).unwrap().state(),
             super::super::capability_runtime::CapabilityInstanceState::Available
         );
         assert_eq!(
-            second.capability_instance(second_capability).unwrap().state(),
+            second
+                .capability_instance(second_capability)
+                .unwrap()
+                .state(),
             super::super::capability_runtime::CapabilityInstanceState::Available
         );
     }
@@ -930,8 +968,7 @@ mod tests {
 
     #[test]
     fn foreign_host_provision_manager_is_rejected_without_mutation() {
-        let (first, first_manager) =
-            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let (first, first_manager) = RuntimeCoordinator::new_with_host_provision_manager().unwrap();
         let (mut second, second_manager) =
             RuntimeCoordinator::new_with_host_provision_manager().unwrap();
         let second_root = executing_root(&mut second);
@@ -956,8 +993,14 @@ mod tests {
         assert_eq!(second.capability_ledger_version(), second_version);
         assert_eq!(first.capability_ledger.instances().count(), first_instances);
         assert_eq!(first.capability_ledger.transfers().count(), first_transfers);
-        assert_eq!(second.capability_ledger.instances().count(), second_instances);
-        assert_eq!(second.capability_ledger.transfers().count(), second_transfers);
+        assert_eq!(
+            second.capability_ledger.instances().count(),
+            second_instances
+        );
+        assert_eq!(
+            second.capability_ledger.transfers().count(),
+            second_transfers
+        );
 
         let capability = second
             .grant_capability(
@@ -1680,10 +1723,8 @@ mod tests {
         let registry_version = coordinator.registry.version;
         let ledger_version = coordinator.capability_ledger_version();
 
-        let reverse = coordinator.transfer_batch(
-            child,
-            &[CapabilityTransferRequest::new(capability, root)],
-        );
+        let reverse =
+            coordinator.transfer_batch(child, &[CapabilityTransferRequest::new(capability, root)]);
 
         assert!(
             reverse.is_err(),
@@ -1750,5 +1791,4 @@ mod tests {
             super::super::capability_runtime::CapabilityTransferState::Active
         );
     }
-
 }

@@ -17,13 +17,20 @@ impl LedgerId {
         let mut next = NEXT_LEDGER_ID.load(std::sync::atomic::Ordering::Relaxed);
         loop {
             let following = next.checked_add(1)?;
-            match NEXT_LEDGER_ID.compare_exchange_weak(next, following, std::sync::atomic::Ordering::Relaxed, std::sync::atomic::Ordering::Relaxed) {
+            match NEXT_LEDGER_ID.compare_exchange_weak(
+                next,
+                following,
+                std::sync::atomic::Ordering::Relaxed,
+                std::sync::atomic::Ordering::Relaxed,
+            ) {
                 Ok(_) => return Some(Self(next)),
                 Err(actual) => next = actual,
             }
         }
     }
-    pub const fn value(self) -> u64 { self.0 }
+    pub const fn value(self) -> u64 {
+        self.0
+    }
 }
 
 /// Semantic kind of authority carried by a runtime capability instance.
