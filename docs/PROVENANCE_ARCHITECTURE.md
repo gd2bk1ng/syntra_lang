@@ -707,3 +707,16 @@ The normal transfer-creation path already enforces this ancestry relationship. R
 **Local verification:** **VERIFIED LOCALLY** on implementation checkpoint `c2c9ae491b968b89712ab7a4677df6963c6be92e`; formatting-only checkpoint `86a196356d179a733ce527d6227601e46b8b72bd` was subsequently pulled and verified. The maintainer reported the focused regression test and 65 runtime unit tests passing, `cargo check --all-targets`, Clippy with warnings denied, and the full suite (**280 passed, 0 failed**: 157 library, 123 integration, 0 binary). The final formatting and diff checks passed on `86a1963`; the branch was synchronized with origin and only the intentionally preserved untracked `Cargo.lock` remained.
 
 This check is an invocation/transfer consistency invariant only. It does not establish provenance authenticity, authorization, host authentication, cryptographic integrity, durable persistence, external-effect proof, CI success, independent security review, or production readiness.
+
+
+## R-A25 — Complete retained transfer ancestry
+
+R-A25 extends the runtime audit boundary's invocation-ancestry check from the event's directly referenced transfer to its entire retained parent-transfer chain. For each transfer in the chain, validation checks source/destination invocation ancestry and endpoint owner bindings. Each parent link must preserve capability identity, parent-destination/child-source invocation continuity, and parent-destination/child-source owner continuity. A visited-ID set rejects cyclic retained transfer ancestry; missing parent references fail closed.
+
+This closes a specific retained-state consistency gap left by checking only the descendant transfer's direct invocation relationship. A descendant transfer can be locally ancestry-valid while an earlier ancestor transfer is not. The regression constructs that condition by reparenting the intermediate invocation beneath an unrelated executing root through a private test-only seam. The descendant event is rejected with `InvocationAncestryMismatch`, and audit history plus registry/ledger versions remain unchanged.
+
+The check is read-only and applies to transfer-start, transfer-return, transfer-abandonment, and consumed-transfer audit events that carry a transfer reference. It does not alter normal transfer creation or lifecycle behavior, and it does not imply that public callers can rewrite retained invocation ancestry.
+
+**Local verification:** **VERIFIED LOCALLY** on feature-branch checkpoint `43d338385ec3befcd0915ec8a719246404784c21` (2026-12-02). The maintainer reported the focused R-A25 regression (1 passed), all 66 runtime unit tests, `cargo fmt --all -- --check`, `cargo check --all-targets`, Clippy with warnings denied, `cargo test --all-targets` (**281 passed, 0 failed**: 158 library and 123 integration tests), and `git diff --check` passing. The branch was synchronized with origin; only the intentionally preserved untracked local `Cargo.lock` remained.
+
+This is a bounded runtime audit-consistency invariant. It does not establish provenance authenticity, authorization, host authentication, cryptographic integrity, durable persistence, external-effect proof, CI success, independent security review, or production readiness.
