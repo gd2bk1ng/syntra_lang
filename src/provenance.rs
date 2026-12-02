@@ -114,6 +114,10 @@ pub enum LineageRelation {
 }
 
 /// A directed relationship between two artifacts in the same context.
+///
+/// `source` is the subject of the relation and `target` is the artifact it
+/// refers to. For example, `DerivedFrom` means the source artifact was derived
+/// from the target artifact.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct LineageEdge {
     source: ProvenanceId,
@@ -252,14 +256,14 @@ mod tests {
     #[test]
     fn same_context_lineage_preserves_direction_and_relation() {
         let context = ProvenanceContextId::new(9);
-        let source = ProvenanceId::new(context, 1);
-        let target = ProvenanceId::new(context, 2);
-        let edge = LineageEdge::new(source, LineageRelation::DerivedFrom, target)
+        let derived = ProvenanceId::new(context, 1);
+        let origin = ProvenanceId::new(context, 2);
+        let edge = LineageEdge::new(derived, LineageRelation::DerivedFrom, origin)
             .expect("same-context lineage should be valid");
 
-        assert_eq!(edge.source(), source);
+        assert_eq!(edge.source(), derived);
         assert_eq!(edge.relation(), LineageRelation::DerivedFrom);
-        assert_eq!(edge.target(), target);
+        assert_eq!(edge.target(), origin);
     }
 
     #[test]
