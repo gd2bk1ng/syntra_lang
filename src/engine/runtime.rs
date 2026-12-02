@@ -1235,6 +1235,177 @@ mod tests {
         );
     }
 
+    #[test]
+    fn transfer_batch_audit_events_preserve_request_order() {
+        let (mut coordinator, manager) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let root = executing_root(&mut coordinator);
+        let child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(child).unwrap();
+        coordinator.begin_execution(child).unwrap();
+        let first_capability = coordinator
+            .grant_capability(&manager, root, CapabilityId::ReadFile)
+            .unwrap();
+        let second_capability = coordinator
+            .grant_capability(&manager, root, CapabilityId::WriteFile)
+            .unwrap();
+        let before = coordinator.audit_events().len();
+
+        let transfers = coordinator
+            .transfer_batch(
+                root,
+                &[
+                    CapabilityTransferRequest::new(first_capability, child),
+                    CapabilityTransferRequest::new(second_capability, child),
+                ],
+            )
+            .unwrap();
+
+        let events = &coordinator.audit_events()[before..];
+        assert_eq!(transfers.len(), 2);
+        assert_eq!(events.len(), 2);
+        assert_eq!(
+            events.iter().map(|event| event.kind()).collect::<Vec<_>>(),
+            vec![
+                RuntimeAuditEventKind::CapabilityTransferStarted,
+                RuntimeAuditEventKind::CapabilityTransferStarted,
+            ]
+        );
+        assert_eq!(
+            events.iter().map(|event| event.capability()).collect::<Vec<_>>(),
+            vec![Some(first_capability), Some(second_capability)]
+        );
+        assert_eq!(
+            events.iter().map(|event| event.transfer()).collect::<Vec<_>>(),
+            vec![Some(transfers[0]), Some(transfers[1])]
+        );
+        assert!(events.iter().all(|event| event.invocation() == root));
+    }
+
+    #[test]
+    fn nested_return_audit_events_are_descendant_first_and_terminal_last() {
+        let (mut coordinator, manager) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let root = executing_root(&mut coordinator);
+        let child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(child).unwrap();
+        coordinator.begin_execution(child).unwrap();
+        let grandchild = coordinator.prepare_child(child).unwrap();
+        coordinator.commit(grandchild).unwrap();
+        coordinator.begin_execution(grandchild).unwrap();
+        let capability = coordinator
+            .grant_capability(&manager, root, CapabilityId::ReadFile)
+            .unwrap();
+        let root_to_child = coordinator
+            .transfer_batch(
+                root,
+                &[CapabilityTransferRequest::new(capability, child)],
+            )
+            .unwrap()[0];
+        let child_to_grandchild = coordinator
+            .transfer_batch(
+                child,
+                &[CapabilityTransferRequest::new(capability, grandchild)],
+            )
+            .unwrap()[0];
+
+        let before_grandchild = coordinator.audit_events().len();
+        coordinator.return_invocation(grandchild).unwrap();
+        let grandchild_events = &coordinator.audit_events()[before_grandchild..];
+        assert_eq!(grandchild_events.len(), 2);
+        assert_eq!(
+            grandchild_events[0].kind(),
+            RuntimeAuditEventKind::CapabilityTransferReturned
+        );
+        assert_eq!(grandchild_events[0].invocation(), grandchild);
+        assert_eq!(grandchild_events[0].capability(), Some(capability));
+        assert_eq!(grandchild_events[0].transfer(), Some(child_to_grandchild));
+        assert_eq!(
+            grandchild_events[1].kind(),
+            RuntimeAuditEventKind::InvocationReturned
+        );
+        assert_eq!(grandchild_events[1].invocation(), grandchild);
+
+        let before_child = coordinator.audit_events().len();
+        coordinator.return_invocation(child).unwrap();
+        let child_events = &coordinator.audit_events()[before_child..];
+        assert_eq!(child_events.len(), 2);
+        assert_eq!(
+            child_events[0].kind(),
+            RuntimeAuditEventKind::CapabilityTransferReturned
+        );
+        assert_eq!(child_events[0].invocation(), child);
+        assert_eq!(child_events[0].capability(), Some(capability));
+        assert_eq!(child_events[0].transfer(), Some(root_to_child));
+        assert_eq!(
+            child_events[1].kind(),
+            RuntimeAuditEventKind::InvocationReturned
+        );
+        assert_eq!(child_events[1].invocation(), child);
+    }
+
+    #[test]
+    fn nested_abandonment_audit_events_are_descendant_first_and_terminal_last() {
+        let (mut coordinator, manager) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let root = executing_root(&mut coordinator);
+        let child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(child).unwrap();
+        coordinator.begin_execution(child).unwrap();
+        let grandchild = coordinator.prepare_child(child).unwrap();
+        coordinator.commit(grandchild).unwrap();
+        coordinator.begin_execution(grandchild).unwrap();
+        let capability = coordinator
+            .grant_capability(&manager, root, CapabilityId::ReadFile)
+            .unwrap();
+        let root_to_child = coordinator
+            .transfer_batch(
+                root,
+                &[CapabilityTransferRequest::new(capability, child)],
+            )
+            .unwrap()[0];
+        let child_to_grandchild = coordinator
+            .transfer_batch(
+                child,
+                &[CapabilityTransferRequest::new(capability, grandchild)],
+            )
+            .unwrap()[0];
+
+        let before_grandchild = coordinator.audit_events().len();
+        coordinator.abandon_invocation(grandchild).unwrap();
+        let grandchild_events = &coordinator.audit_events()[before_grandchild..];
+        assert_eq!(grandchild_events.len(), 2);
+        assert_eq!(
+            grandchild_events[0].kind(),
+            RuntimeAuditEventKind::CapabilityTransferAbandoned
+        );
+        assert_eq!(grandchild_events[0].invocation(), grandchild);
+        assert_eq!(grandchild_events[0].capability(), Some(capability));
+        assert_eq!(grandchild_events[0].transfer(), Some(child_to_grandchild));
+        assert_eq!(
+            grandchild_events[1].kind(),
+            RuntimeAuditEventKind::InvocationAbandoned
+        );
+        assert_eq!(grandchild_events[1].invocation(), grandchild);
+
+        let before_child = coordinator.audit_events().len();
+        coordinator.abandon_invocation(child).unwrap();
+        let child_events = &coordinator.audit_events()[before_child..];
+        assert_eq!(child_events.len(), 2);
+        assert_eq!(
+            child_events[0].kind(),
+            RuntimeAuditEventKind::CapabilityTransferAbandoned
+        );
+        assert_eq!(child_events[0].invocation(), child);
+        assert_eq!(child_events[0].capability(), Some(capability));
+        assert_eq!(child_events[0].transfer(), Some(root_to_child));
+        assert_eq!(
+            child_events[1].kind(),
+            RuntimeAuditEventKind::InvocationAbandoned
+        );
+        assert_eq!(child_events[1].invocation(), child);
+    }
+
     fn assert_audit_matches_model(
         coordinator: &RuntimeCoordinator,
         expected: &[RuntimeAuditEvent],
