@@ -459,12 +459,12 @@ empty string. It explicitly fails on violation of the validated-source-span inva
 This is a defensive invariant assertion, not a recoverable user-input path: malformed
 spans should already have been rejected before semantic lowering.
 
-P4.5 local verification is pending the maintainer's execution of the repository
-gates. Do not treat the published implementation as locally verified until that
-checkpoint is tested.
+P4.5 is locally verified; the exact checkpoint-specific test and repository-gate
+report is recorded in `docs/IMPLEMENTATION_STATUS.md`.
 
 Do not add transformation lineage edges until transformation ownership and relation
-semantics are explicit. Runtime audit integration remains a separate stage.
+semantics are explicit. Runtime audit integration is tracked in the separate R-A
+stages and does not change provenance's non-authoritative trust boundary.
 
 ## 14. Explicit non-goals
 
