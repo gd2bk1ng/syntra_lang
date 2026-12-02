@@ -1207,6 +1207,39 @@ mod tests {
     }
 
     #[test]
+    fn state_backed_audit_validation_accepts_abandoned_transfer_terminal_event() {
+        let (mut coordinator, manager) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let root = executing_root(&mut coordinator);
+        let child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(child).unwrap();
+        coordinator.begin_execution(child).unwrap();
+        let capability = coordinator
+            .grant_capability(&manager, root, CapabilityId::ReadFile)
+            .unwrap();
+        let transfer = coordinator
+            .transfer_batch(
+                root,
+                &[CapabilityTransferRequest::new(capability, child)],
+            )
+            .unwrap()[0];
+        coordinator.abandon_invocation(child).unwrap();
+
+        let abandoned = coordinator
+            .audit_events()
+            .iter()
+            .copied()
+            .find(|event| {
+                event.kind() == RuntimeAuditEventKind::CapabilityTransferAbandoned
+            })
+            .unwrap();
+        assert_eq!(abandoned.invocation(), child);
+        assert_eq!(abandoned.capability(), Some(capability));
+        assert_eq!(abandoned.transfer(), Some(transfer));
+        assert_eq!(coordinator.validate_audit_event_state(abandoned), Ok(()));
+    }
+
+    #[test]
     fn state_backed_audit_validation_checks_consumed_transfer_terminal_state() {
         let (mut coordinator, manager) =
             RuntimeCoordinator::new_with_host_provision_manager().unwrap();
