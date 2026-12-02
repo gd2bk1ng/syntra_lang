@@ -483,6 +483,9 @@ impl RuntimeCoordinator {
                     .transfers()
                     .filter(|transfer| transfer.capability() == capability_id)
                     .min_by_key(|transfer| transfer.id());
+                if let Some(transfer) = first_transfer {
+                    self.validate_transfer_owner_bindings(*transfer)?;
+                }
                 let grant_owner = first_transfer
                     .map(|transfer| transfer.source_owner())
                     .unwrap_or_else(|| capability.owner());
@@ -519,6 +522,7 @@ impl RuntimeCoordinator {
                             actual: transfer.capability(),
                         });
                     }
+                    self.validate_transfer_owner_bindings(*transfer)?;
                     if transfer.destination_invocation() != event.invocation() {
                         return Err(RuntimeAuditError::TransferInvocationMismatch {
                             expected: event.invocation(),
@@ -551,6 +555,7 @@ impl RuntimeCoordinator {
                         actual: transfer.capability(),
                     });
                 }
+                self.validate_transfer_owner_bindings(*transfer)?;
 
                 let (expected_invocation, expected_state) = match event.kind() {
                     RuntimeAuditEventKind::CapabilityTransferStarted => {
@@ -591,6 +596,42 @@ impl RuntimeCoordinator {
                 Err(RuntimeAuditError::InvalidEventShape { kind: event.kind() })
             }
         }
+    }
+
+    /// Check both retained transfer endpoints against the registry's immutable owner identities.
+    fn validate_transfer_owner_bindings(
+        &self,
+        transfer: CapabilityTransferRecord,
+    ) -> Result<(), RuntimeAuditError> {
+        let source = self
+            .registry
+            .records
+            .get(&transfer.source_invocation())
+            .ok_or(RuntimeAuditError::UnknownInvocation(
+                transfer.source_invocation(),
+            ))?;
+        if source.owner() != transfer.source_owner() {
+            return Err(RuntimeAuditError::TransferOwnerMismatch {
+                transfer: transfer.id(),
+                invocation: transfer.source_invocation(),
+            });
+        }
+
+        let destination = self
+            .registry
+            .records
+            .get(&transfer.destination_invocation())
+            .ok_or(RuntimeAuditError::UnknownInvocation(
+                transfer.destination_invocation(),
+            ))?;
+        if destination.owner() != transfer.destination_owner() {
+            return Err(RuntimeAuditError::TransferOwnerMismatch {
+                transfer: transfer.id(),
+                invocation: transfer.destination_invocation(),
+            });
+        }
+
+        Ok(())
     }
 
     /// Validate that an event is state-consistent and present in this coordinator's audit log.
@@ -1278,6 +1319,83 @@ mod tests {
             before_ledger_version
         );
     }
+    #[test]
+    fn state_backed_audit_validation_rejects_transfer_source_owner_mismatch_without_mutation() {
+        let (mut coordinator, manager) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let root = executing_root(&mut coordinator);
+        let child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(child).unwrap();
+        coordinator.begin_execution(child).unwrap();
+        let capability = coordinator
+            .grant_capability(&manager, root, CapabilityId::ReadFile)
+            .unwrap();
+        coordinator
+            .transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)])
+            .unwrap();
+        let started = *coordinator
+            .audit_events()
+            .iter()
+            .find(|event| event.kind() == RuntimeAuditEventKind::CapabilityTransferStarted)
+            .unwrap();
+
+        coordinator.registry.records.get_mut(&root).unwrap().owner =
+            CapabilityOwnerId::mint().unwrap();
+        let before_events = coordinator.audit_events().to_vec();
+        let before_registry_version = coordinator.registry.version;
+        let before_ledger_version = coordinator.capability_ledger.version();
+
+        assert_eq!(
+            coordinator.validate_audit_event_state(started),
+            Err(RuntimeAuditError::TransferOwnerMismatch {
+                transfer: started.transfer().unwrap(),
+                invocation: root,
+            })
+        );
+        assert_eq!(coordinator.audit_events(), before_events.as_slice());
+        assert_eq!(coordinator.registry.version, before_registry_version);
+        assert_eq!(coordinator.capability_ledger.version(), before_ledger_version);
+    }
+
+    #[test]
+    fn state_backed_audit_validation_rejects_transfer_destination_owner_mismatch_without_mutation() {
+        let (mut coordinator, manager) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let root = executing_root(&mut coordinator);
+        let child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(child).unwrap();
+        coordinator.begin_execution(child).unwrap();
+        let capability = coordinator
+            .grant_capability(&manager, root, CapabilityId::ReadFile)
+            .unwrap();
+        coordinator
+            .transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)])
+            .unwrap();
+        coordinator.return_invocation(child).unwrap();
+        let returned = *coordinator
+            .audit_events()
+            .iter()
+            .find(|event| event.kind() == RuntimeAuditEventKind::CapabilityTransferReturned)
+            .unwrap();
+
+        coordinator.registry.records.get_mut(&child).unwrap().owner =
+            CapabilityOwnerId::mint().unwrap();
+        let before_events = coordinator.audit_events().to_vec();
+        let before_registry_version = coordinator.registry.version;
+        let before_ledger_version = coordinator.capability_ledger.version();
+
+        assert_eq!(
+            coordinator.validate_audit_event_state(returned),
+            Err(RuntimeAuditError::TransferOwnerMismatch {
+                transfer: returned.transfer().unwrap(),
+                invocation: child,
+            })
+        );
+        assert_eq!(coordinator.audit_events(), before_events.as_slice());
+        assert_eq!(coordinator.registry.version, before_registry_version);
+        assert_eq!(coordinator.capability_ledger.version(), before_ledger_version);
+    }
+
     #[test]
     fn state_validation_binds_capability_grant_to_original_owner() {
         let (mut coordinator, manager) =
