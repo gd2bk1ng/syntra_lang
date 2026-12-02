@@ -430,6 +430,22 @@ impl RuntimeCoordinator {
             .record(RuntimeAuditEvent::new(invocation, kind, None, None, None));
     }
 
+    fn record_capability_audit_event(
+        &mut self,
+        invocation: InvocationId,
+        kind: RuntimeAuditEventKind,
+        capability: Option<CapabilityInstanceId>,
+        transfer: Option<super::capability_runtime::TransferId>,
+    ) {
+        self.audit_log.record(RuntimeAuditEvent::new(
+            invocation,
+            kind,
+            None,
+            capability,
+            transfer,
+        ));
+    }
+
     /// Bind one Cognitive IR program's existing provenance root to this
     /// coordinator's runtime identity domains.
     ///
@@ -607,11 +623,27 @@ impl RuntimeCoordinator {
             .iter()
             .map(|(&invocation, record)| (invocation, record.state))
             .collect::<BTreeMap<_, _>>();
+        let planned_transfers = plan.capability.transfers().to_vec();
         self.capability_ledger
             .commit_termination(&plan.capability, |invocation| {
                 snapshot.get(&invocation).copied()
             })
             .map_err(RuntimeError::Capability)?;
+
+        for transfer in planned_transfers {
+            let record = self
+                .capability_ledger
+                .transfer(transfer)
+                .expect("committed termination transfer remains indexed");
+            if record.state() == super::capability_runtime::CapabilityTransferState::Returned {
+                self.record_capability_audit_event(
+                    record.destination_invocation(),
+                    RuntimeAuditEventKind::CapabilityTransferReturned,
+                    Some(record.capability()),
+                    Some(transfer),
+                );
+            }
+        }
 
         let record = self
             .registry
@@ -713,9 +745,26 @@ impl RuntimeCoordinator {
             .checked_add(1)
             .ok_or(RuntimeError::RegistryVersionExhausted)?;
 
+        let planned_transfers = plan.capability.transfers().to_vec();
         self.capability_ledger
             .commit_abandonment(&plan.capability)
             .map_err(RuntimeError::Capability)?;
+
+        for transfer in planned_transfers {
+            let record = self
+                .capability_ledger
+                .transfer(transfer)
+                .expect("committed abandonment transfer remains indexed");
+            if record.state() == super::capability_runtime::CapabilityTransferState::Abandoned {
+                self.record_capability_audit_event(
+                    record.destination_invocation(),
+                    RuntimeAuditEventKind::CapabilityTransferAbandoned,
+                    Some(record.capability()),
+                    Some(transfer),
+                );
+            }
+        }
+
         let record = self
             .registry
             .records
@@ -777,7 +826,14 @@ impl RuntimeCoordinator {
             return Err(CapabilityRuntimeError::InvalidProvisioningAuthority);
         }
 
-        self.grant_capability_internal(invocation, kind)
+        let capability = self.grant_capability_internal(invocation, kind)?;
+        self.record_capability_audit_event(
+            invocation,
+            RuntimeAuditEventKind::CapabilityGranted,
+            Some(capability),
+            None,
+        );
+        Ok(capability)
     }
 
     /// Internal grant path. It still validates invocation state, but bypasses
@@ -824,8 +880,24 @@ impl RuntimeCoordinator {
             .map(|(&id, record)| (id, (record.owner, record.state)))
             .collect::<BTreeMap<_, _>>();
 
-        self.capability_ledger
-            .transfer_batch(source, requests, |id| snapshot.get(&id).copied())
+        let transfers = self
+            .capability_ledger
+            .transfer_batch(source, requests, |id| snapshot.get(&id).copied())?;
+
+        for transfer in &transfers {
+            let record = self
+                .capability_ledger
+                .transfer(*transfer)
+                .expect("successful transfer remains indexed");
+            self.record_capability_audit_event(
+                source,
+                RuntimeAuditEventKind::CapabilityTransferStarted,
+                Some(record.capability()),
+                Some(*transfer),
+            );
+        }
+
+        Ok(transfers)
     }
 
     pub fn consume_capability(
@@ -841,7 +913,14 @@ impl RuntimeCoordinator {
             .collect::<BTreeMap<_, _>>();
 
         self.capability_ledger
-            .consume(invocation, capability, |id| snapshot.get(&id).copied())
+            .consume(invocation, capability, |id| snapshot.get(&id).copied())?;
+        self.record_capability_audit_event(
+            invocation,
+            RuntimeAuditEventKind::CapabilityConsumed,
+            Some(capability),
+            None,
+        );
+        Ok(())
     }
 
     pub fn invocations(&self) -> impl Iterator<Item = &RuntimeInvocationRecord> {
@@ -924,6 +1003,182 @@ mod tests {
         }
 
         assert_eq!(coordinator.registry.validate_structure(), Ok(()));
+    }
+
+    #[test]
+    fn capability_grant_emits_only_after_successful_provisioning() {
+        let (mut coordinator, manager) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let root = executing_root(&mut coordinator);
+        assert_eq!(coordinator.audit_events().len(), 3);
+
+        let capability = coordinator
+            .grant_capability(&manager, root, CapabilityId::ReadFile)
+            .unwrap();
+
+        let events = coordinator.audit_events();
+        assert_eq!(events.len(), 4);
+        let event = events.last().copied().unwrap();
+        assert_eq!(event.kind(), RuntimeAuditEventKind::CapabilityGranted);
+        assert_eq!(event.invocation(), root);
+        assert_eq!(event.capability(), Some(capability));
+        assert_eq!(event.transfer(), None);
+        assert_eq!(event.provenance(), None);
+    }
+
+    #[test]
+    fn capability_transfer_emits_start_only_after_successful_transfer() {
+        let (mut coordinator, manager) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let root = executing_root(&mut coordinator);
+        let child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(child).unwrap();
+        coordinator.begin_execution(child).unwrap();
+        let capability = coordinator
+            .grant_capability(&manager, root, CapabilityId::ReadFile)
+            .unwrap();
+        let before = coordinator.audit_events().len();
+
+        let transfer = coordinator
+            .transfer_batch(
+                root,
+                &[CapabilityTransferRequest::new(capability, child)],
+            )
+            .unwrap()[0];
+
+        let events = coordinator.audit_events();
+        assert_eq!(events.len(), before + 1);
+        let event = events.last().copied().unwrap();
+        assert_eq!(event.kind(), RuntimeAuditEventKind::CapabilityTransferStarted);
+        assert_eq!(event.invocation(), root);
+        assert_eq!(event.capability(), Some(capability));
+        assert_eq!(event.transfer(), Some(transfer));
+    }
+
+    #[test]
+    fn capability_consumption_emits_after_successful_consumption() {
+        let (mut coordinator, manager) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let root = executing_root(&mut coordinator);
+        let capability = coordinator
+            .grant_capability(&manager, root, CapabilityId::ReadFile)
+            .unwrap();
+        let before = coordinator.audit_events().len();
+
+        coordinator.consume_capability(root, capability).unwrap();
+
+        let events = coordinator.audit_events();
+        assert_eq!(events.len(), before + 1);
+        let event = events.last().copied().unwrap();
+        assert_eq!(event.kind(), RuntimeAuditEventKind::CapabilityConsumed);
+        assert_eq!(event.invocation(), root);
+        assert_eq!(event.capability(), Some(capability));
+        assert_eq!(event.transfer(), None);
+    }
+
+    #[test]
+    fn capability_return_and_abandonment_emit_distinct_transfer_events() {
+        let (mut coordinator, manager) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let root = executing_root(&mut coordinator);
+        let child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(child).unwrap();
+        coordinator.begin_execution(child).unwrap();
+        let capability = coordinator
+            .grant_capability(&manager, root, CapabilityId::ReadFile)
+            .unwrap();
+
+        let transfer = coordinator
+            .transfer_batch(
+                root,
+                &[CapabilityTransferRequest::new(capability, child)],
+            )
+            .unwrap()[0];
+        let before_return = coordinator.audit_events().len();
+
+        coordinator.return_invocation(child).unwrap();
+
+        let events = coordinator.audit_events();
+        assert_eq!(events.len(), before_return + 2);
+        let return_event = events[events.len() - 2];
+        assert_eq!(
+            return_event.kind(),
+            RuntimeAuditEventKind::CapabilityTransferReturned
+        );
+        assert_eq!(return_event.invocation(), child);
+        assert_eq!(return_event.capability(), Some(capability));
+        assert_eq!(return_event.transfer(), Some(transfer));
+        assert_eq!(
+            events.last().unwrap().kind(),
+            RuntimeAuditEventKind::InvocationReturned
+        );
+
+        let child_two = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(child_two).unwrap();
+        coordinator.begin_execution(child_two).unwrap();
+        let transfer_two = coordinator
+            .transfer_batch(
+                root,
+                &[CapabilityTransferRequest::new(capability, child_two)],
+            )
+            .unwrap()[0];
+        let before_abandon = coordinator.audit_events().len();
+
+        coordinator.abandon_invocation(child_two).unwrap();
+
+        let events = coordinator.audit_events();
+        assert_eq!(events.len(), before_abandon + 2);
+        let abandon_event = events[events.len() - 2];
+        assert_eq!(
+            abandon_event.kind(),
+            RuntimeAuditEventKind::CapabilityTransferAbandoned
+        );
+        assert_eq!(abandon_event.invocation(), child_two);
+        assert_eq!(abandon_event.capability(), Some(capability));
+        assert_eq!(abandon_event.transfer(), Some(transfer_two));
+        assert_eq!(
+            events.last().unwrap().kind(),
+            RuntimeAuditEventKind::InvocationAbandoned
+        );
+    }
+
+    #[test]
+    fn rejected_capability_operations_do_not_append_audit_events() {
+        let (mut first, first_manager) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let (mut second, second_manager) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let first_root = executing_root(&mut first);
+        let second_root = executing_root(&mut second);
+        let capability = first
+            .grant_capability(&first_manager, first_root, CapabilityId::ReadFile)
+            .unwrap();
+
+        let first_before = first.audit_events().len();
+        assert!(matches!(
+            first.transfer_batch(
+                first_root,
+                &[CapabilityTransferRequest::new(capability, second_root)],
+            ),
+            Err(CapabilityRuntimeError::InvalidTransferRelationship { .. })
+        ));
+        assert_eq!(first.audit_events().len(), first_before);
+
+        let second_before = second.audit_events().len();
+        assert!(matches!(
+            second.grant_capability(&first_manager, second_root, CapabilityId::ReadFile),
+            Err(CapabilityRuntimeError::InvalidProvisioningAuthority)
+        ));
+        assert_eq!(second.audit_events().len(), second_before);
+
+        let local_capability = second
+            .grant_capability(&second_manager, second_root, CapabilityId::ReadFile)
+            .unwrap();
+        assert_eq!(second.audit_events().len(), second_before + 1);
+        assert_eq!(
+            second.audit_events().last().unwrap().capability(),
+            Some(local_capability)
+        );
     }
 
     #[test]
