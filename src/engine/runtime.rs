@@ -3563,10 +3563,7 @@ mod tests {
             .grant_capability_internal(root, CapabilityId::ReadFile)
             .unwrap();
         let parent_transfer = coordinator
-            .transfer_batch(
-                root,
-                &[CapabilityTransferRequest::new(capability, child)],
-            )
+            .transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)])
             .unwrap()[0];
         let child_transfer = coordinator
             .transfer_batch(
@@ -3577,16 +3574,8 @@ mod tests {
 
         coordinator
             .capability_ledger
-            .transfers
-            .get_mut(&parent_transfer)
-            .unwrap()
-            .state = CapabilityTransferState::Returned;
-        coordinator
-            .capability_ledger
-            .transfers
-            .get_mut(&parent_transfer)
-            .unwrap()
-            .returned_at = Some(1);
+            .set_transfer_state_for_test(parent_transfer, CapabilityTransferState::Returned, Some(1))
+            .unwrap();
 
         let fabricated = RuntimeAuditEvent::new(
             child,
