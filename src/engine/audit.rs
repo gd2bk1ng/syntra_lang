@@ -458,4 +458,84 @@ mod tests {
             local_capability
         );
     }
+
+    #[test]
+    fn audit_validation_is_observational_under_foreign_runtime_references() {
+        let (mut first, first_manager) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let (mut second, _) = RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+
+        let first_root = first.prepare_root().unwrap();
+        first.commit(first_root).unwrap();
+        first.begin_execution(first_root).unwrap();
+        let foreign_capability = first
+            .grant_capability(&first_manager, first_root, CapabilityId::ReadFile)
+            .unwrap();
+
+        let second_root = second.prepare_root().unwrap();
+        second.commit(second_root).unwrap();
+        second.begin_execution(second_root).unwrap();
+
+        let binding =
+            RuntimeAuditBinding::new(second.registry_id(), second.capability_ledger_id(), None);
+        let event = RuntimeAuditEvent::new(
+            second_root,
+            RuntimeAuditEventKind::CapabilityGranted,
+            None,
+            Some(foreign_capability),
+            None,
+        );
+        let before = second.audit_events().to_vec();
+
+        assert!(matches!(
+            event.validate_against(binding),
+            Err(RuntimeAuditError::ForeignCapability { .. })
+        ));
+        assert_eq!(second.audit_events(), before.as_slice());
+        assert_eq!(
+            second.capability_ledger_version(),
+            0,
+            "audit validation must not mutate the capability ledger"
+        );
+    }
+
+    #[test]
+    fn failed_invocation_transitions_do_not_append_audit_events() {
+        let (mut coordinator, _) = RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+
+        let root = coordinator.prepare_root().unwrap();
+        assert_eq!(coordinator.audit_events().len(), 1);
+
+        assert!(matches!(
+            coordinator.begin_execution(root),
+            Err(crate::engine::RuntimeError::InvalidTransition { .. })
+        ));
+        assert_eq!(coordinator.audit_events().len(), 1);
+
+        coordinator.commit(root).unwrap();
+        coordinator.begin_execution(root).unwrap();
+        let child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(child).unwrap();
+        coordinator.begin_execution(child).unwrap();
+        let before_failed_termination = coordinator.audit_events().len();
+
+        assert!(matches!(
+            coordinator.return_invocation(root),
+            Err(crate::engine::RuntimeError::NonTerminalDescendant(_))
+        ));
+        assert_eq!(
+            coordinator.audit_events().len(),
+            before_failed_termination
+        );
+
+        assert!(matches!(
+            coordinator.abandon_invocation(root),
+            Err(crate::engine::RuntimeError::NonTerminalDescendant(_))
+        ));
+        assert_eq!(
+            coordinator.audit_events().len(),
+            before_failed_termination
+        );
+    }
+
 }
