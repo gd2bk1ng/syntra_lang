@@ -1245,6 +1245,10 @@ impl RuntimeCoordinator {
         invocation: InvocationId,
         kind: super::identity::CapabilityId,
     ) -> Result<CapabilityInstanceId, CapabilityRuntimeError> {
+        self.registry
+            .validate_structure()
+            .map_err(|_| CapabilityRuntimeError::RegistryInvariantViolation)?;
+
         if manager.registry_id != self.registry.id
             || manager.ledger_id != self.capability_ledger.ledger_id()
         {
@@ -1334,6 +1338,10 @@ impl RuntimeCoordinator {
         invocation: InvocationId,
         capability: CapabilityInstanceId,
     ) -> Result<(), CapabilityRuntimeError> {
+        self.registry
+            .validate_structure()
+            .map_err(|_| CapabilityRuntimeError::RegistryInvariantViolation)?;
+
         let snapshot = self
             .registry
             .records
