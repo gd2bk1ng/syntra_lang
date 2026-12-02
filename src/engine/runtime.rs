@@ -511,10 +511,8 @@ impl RuntimeCoordinator {
                         capability: capability_id,
                     });
                 }
-                let has_consumed_transfer_for_invocation = self
-                    .capability_ledger
-                    .transfers()
-                    .any(|transfer| {
+                let has_consumed_transfer_for_invocation =
+                    self.capability_ledger.transfers().any(|transfer| {
                         transfer.capability() == capability_id
                             && transfer.destination_invocation() == event.invocation()
                             && transfer.state() == CapabilityTransferState::Consumed
