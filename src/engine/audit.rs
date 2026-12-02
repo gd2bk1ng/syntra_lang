@@ -155,6 +155,8 @@ pub enum RuntimeAuditError {
         invocation: InvocationId,
         capability: CapabilityInstanceId,
     },
+    /// The event is state-consistent but absent from this coordinator's retained log.
+    UnrecordedAuditEvent,
 }
 
 /// A typed, observational reference from one runtime event to existing
