@@ -1,6 +1,6 @@
 # Provenance Architecture
 
-**Status:** Design contract; P0 provenance primitives implemented, pipeline integration not yet claimed
+**Status:** P0 locally verified; P1.1 root/top-level AST provenance sidecar implemented, local verification pending; recursive AST and later pipeline propagation remain incomplete
 **Scope:** Source provenance, lineage, transformation boundaries, trust classification, and preservation through the compiler pipeline
 
 ## 1. Purpose
@@ -184,9 +184,10 @@ Each lowering step must either:
 Silent provenance loss is a correctness defect.
 
 P0 provides context-scoped identity, source-origin, trust, and directed-lineage
-primitives. It does not yet attach them to AST, validated, semantic, or Cognitive IR
-nodes. Future integration should prefer references to shared provenance structures
-over copying large source strings into semantic nodes.
+primitives. P1.1 now attaches an immutable sidecar to `ValidatedProgram`, indexing
+the program root and top-level declarations. It does not yet index every nested AST
+node or propagate lineage into semantic and Cognitive IR nodes. Later integration
+should prefer references to shared provenance structures over copying source text.
 
 ## 7. Source provenance
 
@@ -315,7 +316,7 @@ Authoritative runtime events require the trusted Kernel/runtime boundary.
 
 ## 13. Proposed implementation sequence
 
-### P0 — Contract and types — implemented, pending local verification
+### P0 — Contract and types — implemented and locally verified
 
 The initial primitive layer is present in `src/provenance.rs` and exported from the
 crate root. It currently provides:
@@ -327,15 +328,25 @@ crate root. It currently provides:
   non-public `Verified` / `Derived` classifications;
 - context mismatch rejection for node origins and lineage edges.
 
-No parser grammar changes or production pipeline integration have been made. Local
-format, compile, and test verification is still required.
+No parser grammar changes were made. The local maintainer verification at the P0
+checkpoint passed formatting, compilation, all 221 tests, and Clippy with warnings
+denied.
 
-### P1 — AST/validated integration
+### P1 — AST/validated integration — partial (P1.1)
 
-Attach provenance references to existing source-bearing compiler structures without
-replacing `Span` or duplicating source text.
+`ValidatedProgram` now owns an immutable `AstProvenanceIndex` sidecar. P1.1 indexes
+the program root and top-level function, intent, and rule declarations. IDs are
+assigned in declaration order within a fresh process-unique compiler context; each
+origin reuses the existing AST span. The index is constructed only after the existing
+structural and source-provenance checks succeed. Compiler-minted trust remains
+`Asserted`, not `Verified`.
 
-Add structural validation for provenance context and origin consistency.
+The context allocator uses a monotonic atomic counter solely to mint distinct
+in-process identity labels; it carries no authority and is not a security credential.
+The public numeric context constructor remains an explicit caller-assigned label.
+
+Still required for P1: recursive nested-node coverage, broader index integrity tests,
+and complete local verification. No semantic or Cognitive IR propagation is claimed.
 
 ### P2 — Semantic preservation
 
