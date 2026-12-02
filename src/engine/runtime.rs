@@ -538,7 +538,7 @@ impl RuntimeCoordinator {
                         });
                     }
                     self.validate_transfer_owner_bindings(*transfer)?;
-                    self.validate_transfer_invocation_ancestry(*transfer)?;
+                    self.validate_transfer_invocation_ancestry(*transfer, event.kind())?;
                     if transfer.destination_invocation() != event.invocation() {
                         return Err(RuntimeAuditError::TransferInvocationMismatch {
                             expected: event.invocation(),
@@ -599,7 +599,7 @@ impl RuntimeCoordinator {
                     });
                 }
                 self.validate_transfer_owner_bindings(*transfer)?;
-                self.validate_transfer_invocation_ancestry(*transfer)?;
+                self.validate_transfer_invocation_ancestry(*transfer, event.kind())?;
 
                 if let Some(parent_transfer) = transfer.parent_transfer() {
                     let parent = self
@@ -718,8 +718,10 @@ impl RuntimeCoordinator {
     fn validate_transfer_invocation_ancestry(
         &self,
         transfer: CapabilityTransferRecord,
+        event: RuntimeAuditEventKind,
     ) -> Result<(), RuntimeAuditError> {
         let mut current = transfer;
+        let mut is_direct_parent = true;
         let mut visited = std::collections::BTreeSet::new();
 
         loop {
@@ -756,6 +758,24 @@ impl RuntimeCoordinator {
                     parent: parent_id,
                 });
             }
+
+            // A start event requires the complete retained parent chain to
+            // remain active. The direct parent keeps its existing, more
+            // specific state validation below; this closes the gap for
+            // terminal ancestors above it.
+            if !is_direct_parent
+                && event == RuntimeAuditEventKind::CapabilityTransferStarted
+                && parent.state() != CapabilityTransferState::Active
+            {
+                return Err(RuntimeAuditError::InvalidTerminalParentState {
+                    child: transfer.id(),
+                    parent: parent_id,
+                    event,
+                    actual: parent.state(),
+                });
+            }
+
+            is_direct_parent = false;
             current = *parent;
         }
     }
