@@ -1213,7 +1213,7 @@ mod tests {
 
     #[test]
     fn state_backed_audit_validation_rejects_capability_event_for_pre_execution_invocation_without_mutation()
-    {
+     {
         let (mut coordinator, manager) =
             RuntimeCoordinator::new_with_host_provision_manager().unwrap();
         let root = executing_root(&mut coordinator);
