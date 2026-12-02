@@ -155,3 +155,28 @@ The test-only seam is `#[cfg(test)] pub(super)` and is absent from non-test buil
 - branch synchronized at `ffc898d7b6e3c5430d3975f733560808d6b7c1fc`; only the intentionally preserved untracked local `Cargo.lock` remains
 
 The full test/check gates passed before the final behavior-preserving Clippy correction; the final formatting, diff, and Clippy gates passed afterward. R-A18 is local verification only and does not establish CI success, independent security review, cryptographic integrity, host authentication, persistence, external-effect proof, or production readiness.
+
+
+## R-A19 — Parent transfer return chronology binding
+
+**Status: VERIFIED LOCALLY** — checkpoint `b215442d6ebe3fc0c77a7e47b9896491394cc661` (2026-12-02).
+
+R-A19 closes a state-backed audit-validation relationship gap for `CapabilityTransferReturned`. The validator already required the referenced transfer to be `Returned`; it now additionally validates the retained parent transfer relationship when a parent exists. If the parent is also `Returned`, the child transfer must have a strictly earlier `returned_at` sequence. Missing chronology fails closed with `TransferStateMismatch`; incompatible ordering returns `ChildReturnedAfterParent`.
+
+### Adversarial coverage
+
+`state_backed_audit_validation_rejects_child_return_after_parent` creates root, child, and grandchild invocation relationships with nested capability transfers. It performs legitimate descendant-first returns, then uses the private test-only ledger seam to set the retained child transfer's return sequence after its returned parent. A fabricated child `CapabilityTransferReturned` event is rejected with `ChildReturnedAfterParent { child, child_returned_at: 3, parent, parent_returned_at: 2 }`. The test also verifies that the audit log, registry version, and capability-ledger version remain unchanged.
+
+This is an audit-consistency check, not a replacement for the capability ledger's structural validation and not an authorization, provenance-authentication, host-trust, persistence, cryptographic-integrity, or external-effect-proof mechanism.
+
+### Local verification
+
+- `cargo test engine::runtime::tests --lib` — **60 passed, 0 failed**
+- `cargo fmt --all -- --check` — the reported rustfmt layout difference was corrected in the final formatting-only checkpoint
+- `git diff --check` — **PASS**
+- `cargo check --all-targets` — **PASS**
+- `cargo test --all-targets` — **276 passed, 0 failed** (151 library, 125 integration, 0 binary)
+- `cargo clippy --all-targets --all-features -- -D warnings` — **PASS**
+- final formatting-only checkpoint: `b215442d6ebe3fc0c77a7e47b9896491394cc661`
+
+The full behavior/test/check gates ran before the final formatting-only commit; no behavior changed in that final checkpoint. No CI success, independent security review, cryptographic integrity, host authentication, persistence, external-effect proof, or production-readiness certification is claimed.
