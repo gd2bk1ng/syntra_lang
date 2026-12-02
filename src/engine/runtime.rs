@@ -4426,4 +4426,90 @@ mod tests {
             CapabilityTransferState::Active
         );
     }
+
+
+    #[test]
+    fn state_backed_audit_validation_rejects_transfer_when_source_ancestry_is_malformed() {
+        let (mut coordinator, manager) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let root = executing_root(&mut coordinator);
+        let child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(child).unwrap();
+        coordinator.begin_execution(child).unwrap();
+        let capability = coordinator
+            .grant_capability(&manager, root, CapabilityId::ReadFile)
+            .unwrap();
+        coordinator
+            .transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)])
+            .unwrap();
+        let started = *coordinator
+            .audit_events()
+            .iter()
+            .find(|event| event.kind() == RuntimeAuditEventKind::CapabilityTransferStarted)
+            .unwrap();
+
+        let missing_parent = InvocationId {
+            registry: coordinator.registry_id(),
+            sequence: u64::MAX,
+        };
+        coordinator.registry.records.get_mut(&root).unwrap().parent = Some(missing_parent);
+
+        assert_eq!(
+            coordinator.registry.validate_structure(),
+            Err(RuntimeError::RegistryInvariantViolation)
+        );
+        let before_events = coordinator.audit_events().to_vec();
+        let before_registry_version = coordinator.registry.version;
+        let before_ledger_version = coordinator.capability_ledger.version();
+
+        assert!(
+            coordinator.validate_audit_event_state(started).is_err(),
+            "audit validation must reject a transfer whose source ancestry is malformed"
+        );
+        assert_eq!(coordinator.audit_events(), before_events.as_slice());
+        assert_eq!(coordinator.registry.version, before_registry_version);
+        assert_eq!(coordinator.capability_ledger.version(), before_ledger_version);
+    }
+
+    #[test]
+    fn transfer_batch_rejects_malformed_registry_ancestry_without_mutation() {
+        let (mut coordinator, manager) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let root = executing_root(&mut coordinator);
+        let child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(child).unwrap();
+        coordinator.begin_execution(child).unwrap();
+        let capability = coordinator
+            .grant_capability(&manager, root, CapabilityId::ReadFile)
+            .unwrap();
+
+        let missing_parent = InvocationId {
+            registry: coordinator.registry_id(),
+            sequence: u64::MAX,
+        };
+        coordinator.registry.records.get_mut(&root).unwrap().parent = Some(missing_parent);
+
+        assert_eq!(
+            coordinator.registry.validate_structure(),
+            Err(RuntimeError::RegistryInvariantViolation)
+        );
+        let before_events = coordinator.audit_events().to_vec();
+        let before_registry_version = coordinator.registry.version;
+        let before_ledger_version = coordinator.capability_ledger.version();
+
+        assert_eq!(
+            coordinator.transfer_batch(
+                root,
+                &[CapabilityTransferRequest::new(capability, child)],
+            ),
+            Err(CapabilityRuntimeError::RegistryInvariantViolation)
+        );
+        assert_eq!(coordinator.audit_events(), before_events.as_slice());
+        assert_eq!(coordinator.registry.version, before_registry_version);
+        assert_eq!(coordinator.capability_ledger.version(), before_ledger_version);
+        assert_eq!(
+            coordinator.capability_instance(capability).unwrap().state(),
+            CapabilityInstanceState::Available
+        );
+    }
 }
