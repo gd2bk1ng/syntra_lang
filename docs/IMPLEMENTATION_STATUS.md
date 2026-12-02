@@ -25,7 +25,7 @@ Historical baseline: the general implementation matrix below was last reconciled
 | Provider-neutral Cognitive IR | Implemented contract | Capabilities, execution mechanisms, resource budgets, network/cost/audit constraints; no inference engine |
 | Invocation lifecycle coordinator | Implemented foundation | Registry-qualified IDs, parent-child lifecycle, terminal-state constraints |
 | Runtime capability ledger | Implemented foundation | Separate from verifier ledger; unique instances, ownership, affine transfer/consume, staged termination/abandonment, and host-manager-gated provisioning |
-| Runtime audit boundary | Implemented foundation (R-A1–R-A7 VERIFIED LOCALLY) | Observational event vocabulary, typed cross-domain references, coordinator-bound program provenance, kind-specific event-shape validation, lifecycle and capability observations; no authority, effect proof, persistence, or host authentication |
+| Runtime audit boundary | Implemented foundation (R-A1–R-A7 VERIFIED LOCALLY; R-A8 IN PROGRESS) | Observational event vocabulary, typed cross-domain references, coordinator-bound program provenance, lifecycle and capability observations; R-A8 hardens transfer-consumption attribution and audit/reference-model consistency; no authority, effect proof, persistence, or host authentication |
 | Foundation-model/provider adapters | Not implemented here | Syntra Kernel / SMAL responsibility |
 | Local inference engines | Not implemented here | Kernel/provider integration responsibility |
 | Persistent semantic/episodic memory | Not implemented here | Kernel responsibility |
@@ -101,13 +101,24 @@ R-A7 completes the first coordinator-side connection between Cognitive IR proven
 - the coordinator retains that immutable program binding and includes its existing provenance root on subsequent lifecycle and capability audit events;
 - an unbound coordinator continues to emit events with `None` provenance;
 - rebinding and late binding are rejected without changing coordinator state;
-- event-shape validation requires capability references for grant/consume events, both capability and transfer references for transfer events, and forbids capability/transfer references on invocation lifecycle events;
+- event-shape validation requires capability references for grant/consume events, both capability and transfer references for transfer events, and forbids capability/transfer references on invocation lifecycle events; a consumed capability may also carry the active transfer ID when consumption terminates an in-transit transfer;
 - provenance references are rejected when the supplied audit binding has no provenance context;
 - validation remains observational and does not prove object existence, source-level attribution, host authenticity, authorization, or external effects.
 
 The binding is a program-root association, not a claim that each event originated at that exact source construct. Durable audit storage, cryptographic attestation, and host authentication remain out of scope.
 
 **Local verification:** **VERIFIED** by the maintainer on the implementation checkpoint `dc4972b` and formatting-only follow-up `13605ed`. Reported results: `cargo fmt --all -- --check` PASS on `13605ed`; `cargo test engine::audit::tests --lib` 12 passed; `cargo test engine::runtime::tests --lib` 37 passed; `cargo check --all-targets` PASS; `cargo test --all-targets` 127 library + 126 integration tests (**253 passed, 0 failed**); `cargo clippy --all-targets --all-features -- -D warnings` PASS; `git diff --check` PASS on `13605ed`. The branch was synchronized with origin and the only untracked file was the pre-existing local `Cargo.lock`. The full test/check/clippy gates ran before the two formatting-only commits; the final formatting and whitespace gates ran after them.
+
+
+## R-A8 audit completeness and ordering hardening
+
+**Status:** **IN PROGRESS / UNVERIFIED LOCALLY** on the current feature branch.
+
+The read-only R-A8 audit identified a concrete attribution gap: consuming a capability while it is in transit changes the active transfer record to `Consumed`, but the emitted `CapabilityConsumed` event previously omitted the `TransferId`. That made the terminal transfer transition impossible to correlate from the audit stream alone.
+
+The first corrective slice now captures the active transfer before consumption and includes that transfer ID in the successful `CapabilityConsumed` event. Available-capability consumption continues to emit the same event with no transfer reference. Event-shape validation permits the optional transfer reference for consumption while preserving the required capability reference. A focused regression test checks that an in-transit consumption event identifies the exact transfer that becomes `Consumed`.
+
+This source change is **UNVERIFIED LOCALLY** pending maintainer execution of the focused tests and repository gates. The remaining R-A8 work is to add independent audit/reference-model coverage for generated lifecycle sequences and explicit ordering checks for multi-transfer and nested termination cases. No persistence, stable event IDs, cryptographic integrity, host authentication, or external-effect proof is introduced.
 
 
 ## Provenance P1.1 checkpoint
