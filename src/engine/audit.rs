@@ -126,6 +126,14 @@ pub enum RuntimeAuditError {
         expected: ProvenanceContextId,
         actual: ProvenanceContextId,
     },
+    UnexpectedProvenance {
+        actual: ProvenanceContextId,
+    },
+    InvalidEventShape {
+        kind: RuntimeAuditEventKind,
+    },
+    ProgramBindingAlreadyConfigured,
+    ProgramBindingAfterRuntimeStart,
 }
 
 /// A typed, observational reference from one runtime event to existing
@@ -179,12 +187,45 @@ impl RuntimeAuditEvent {
         self.transfer
     }
 
+    /// Validate the event's required and forbidden reference combinations.
+    ///
+    /// This checks structural consistency only; it does not establish that any
+    /// referenced runtime object exists.
+    pub fn validate_shape(self) -> Result<(), RuntimeAuditError> {
+        let valid = match self.kind {
+            RuntimeAuditEventKind::InvocationPrepared
+            | RuntimeAuditEventKind::InvocationCommitted
+            | RuntimeAuditEventKind::InvocationStarted
+            | RuntimeAuditEventKind::InvocationReturned
+            | RuntimeAuditEventKind::InvocationAbandoned => {
+                self.capability.is_none() && self.transfer.is_none()
+            }
+            RuntimeAuditEventKind::CapabilityGranted
+            | RuntimeAuditEventKind::CapabilityConsumed => {
+                self.capability.is_some() && self.transfer.is_none()
+            }
+            RuntimeAuditEventKind::CapabilityTransferStarted
+            | RuntimeAuditEventKind::CapabilityTransferReturned
+            | RuntimeAuditEventKind::CapabilityTransferAbandoned => {
+                self.capability.is_some() && self.transfer.is_some()
+            }
+        };
+
+        if valid {
+            Ok(())
+        } else {
+            Err(RuntimeAuditError::InvalidEventShape { kind: self.kind })
+        }
+    }
+
     /// Validate identity ownership without changing runtime state.
     ///
     /// This proves only that the referenced IDs belong to the supplied runtime
     /// domains and, when present, the supplied provenance context. It does not
     /// prove that an effect happened or that provenance is true/authenticated.
     pub fn validate_against(self, binding: RuntimeAuditBinding) -> Result<(), RuntimeAuditError> {
+        self.validate_shape()?;
+
         if self.invocation.registry_id() != binding.registry_id {
             return Err(RuntimeAuditError::ForeignInvocation {
                 expected: binding.registry_id,
@@ -210,13 +251,14 @@ impl RuntimeAuditEvent {
             });
         }
 
-        if let (Some(provenance), Some(expected)) = (self.provenance, binding.provenance_context)
-            && provenance.context() != expected
-        {
-            return Err(RuntimeAuditError::ForeignProvenance {
-                expected,
-                actual: provenance.context(),
-            });
+        if let Some(provenance) = self.provenance {
+            let actual = provenance.context();
+            let Some(expected) = binding.provenance_context else {
+                return Err(RuntimeAuditError::UnexpectedProvenance { actual });
+            };
+            if actual != expected {
+                return Err(RuntimeAuditError::ForeignProvenance { expected, actual });
+            }
         }
 
         Ok(())
@@ -442,7 +484,7 @@ mod tests {
             invocation,
             RuntimeAuditEventKind::CapabilityTransferStarted,
             None,
-            None,
+            Some(foreign_capability),
             Some(foreign_transfer),
         );
         assert!(matches!(
@@ -457,6 +499,74 @@ mod tests {
             second.capability_instance(local_capability).unwrap().id(),
             local_capability
         );
+    }
+
+    #[test]
+    fn provenance_is_rejected_when_binding_has_no_provenance_context() {
+        let (mut coordinator, _) = RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let invocation = coordinator.prepare_root().unwrap();
+        let provenance = ProvenanceId::new(ProvenanceContextId::new(17), 1);
+        let event = RuntimeAuditEvent::new(
+            invocation,
+            RuntimeAuditEventKind::InvocationPrepared,
+            Some(provenance),
+            None,
+            None,
+        );
+        let binding = RuntimeAuditBinding::new(
+            coordinator.registry_id(),
+            coordinator.capability_ledger_id(),
+            None,
+        );
+
+        assert_eq!(
+            event.validate_against(binding),
+            Err(RuntimeAuditError::UnexpectedProvenance {
+                actual: provenance.context(),
+            })
+        );
+    }
+
+    #[test]
+    fn audit_event_shape_requires_kind_specific_references() {
+        let (mut coordinator, manager) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let invocation = coordinator.prepare_root().unwrap();
+        let root = RuntimeAuditEvent::new(
+            invocation,
+            RuntimeAuditEventKind::InvocationPrepared,
+            None,
+            Some(crate::engine::CapabilityInstanceId::new_for_test(
+                coordinator.capability_ledger_id(),
+                1,
+            )),
+            None,
+        );
+        assert!(matches!(
+            root.validate_shape(),
+            Err(RuntimeAuditError::InvalidEventShape {
+                kind: RuntimeAuditEventKind::InvocationPrepared,
+            })
+        ));
+
+        coordinator.commit(invocation).unwrap();
+        coordinator.begin_execution(invocation).unwrap();
+        let capability = coordinator
+            .grant_capability(&manager, invocation, CapabilityId::ReadFile)
+            .unwrap();
+        let missing_transfer = RuntimeAuditEvent::new(
+            invocation,
+            RuntimeAuditEventKind::CapabilityTransferStarted,
+            None,
+            Some(capability),
+            None,
+        );
+        assert!(matches!(
+            missing_transfer.validate_shape(),
+            Err(RuntimeAuditError::InvalidEventShape {
+                kind: RuntimeAuditEventKind::CapabilityTransferStarted,
+            })
+        ));
     }
 
     #[test]
