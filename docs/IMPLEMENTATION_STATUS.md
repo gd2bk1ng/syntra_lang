@@ -17,7 +17,7 @@ Historical baseline: the general implementation matrix below was last reconciled
 | Recursive-descent parser and borrowed AST | Partial foundation | Functions, rules, intents, goals, effects, uncertainty, governance, blocks, bounded expressions/statements |
 | Parser recovery and diagnostics | Implemented foundation | Fail-fast/recovering modes and source-aware diagnostics; recovery is conservative |
 | AST invariant validation | Implemented foundation | Structural/source-provenance checks before semantic verification |
-| Provenance primitives and compiler preservation | Partial foundation (P0 and P1.1/P1.2 verified locally; P2 implemented, local verification pending) | Context-scoped identities, source origins, trust classifications, immutable recursive AST index on `ValidatedProgram`, and source lineage preserved into the normalized `SemanticProgram`; Cognitive IR propagation remains incomplete |
+| Provenance primitives and compiler preservation | Partial foundation (P0, P1.1, P1.2, and P2 verified locally) | Context-scoped identities, source origins, trust classifications, immutable recursive AST index on `ValidatedProgram`, and source lineage preserved into the normalized `SemanticProgram`; Cognitive IR propagation remains incomplete |
 | ValidatedProgram proof-state | Implemented foundation | Created through structural validation; owns immutable P1.1/P1.2 AST provenance sidecar |
 | Semantic verifier and VerifiedProgram | Partial foundation | Bounded callable/type/return-flow, epistemic, effect/capability, and governance checks |
 | Canonical source pipeline | Implemented foundation | validate_source, compile_source, compile_cognitive_ir |
@@ -93,7 +93,8 @@ A focused semantic regression test covers representative callable and cognitive 
 checks provenance kinds, and verifies that semantic records remain in the same provenance
 context as the validated source program.
 
-**Local verification:** **PENDING** maintainer execution on the P2 implementation checkpoint.
+**Local verification:** **VERIFIED** on published checkpoint `f6aaf32`.
+The maintainer reported the focused semantic provenance tests and repository gates passing on the implementation checkpoint, including formatting, `cargo check --all-targets`, `cargo test --all-targets`, Clippy with warnings denied, and `git diff --check`. The full suite reported **224 tests passed and 0 failed**. The working tree retained only the untracked local `Cargo.lock`.
 
 ## Canonical pipeline
 
