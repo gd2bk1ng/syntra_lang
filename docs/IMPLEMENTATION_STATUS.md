@@ -25,7 +25,7 @@ Historical baseline: the general implementation matrix below was last reconciled
 | Provider-neutral Cognitive IR | Implemented contract | Capabilities, execution mechanisms, resource budgets, network/cost/audit constraints; no inference engine |
 | Invocation lifecycle coordinator | Implemented foundation | Registry-qualified IDs, parent-child lifecycle, terminal-state constraints |
 | Runtime capability ledger | Implemented foundation | Separate from verifier ledger; unique instances, ownership, affine transfer/consume, staged termination/abandonment, and host-manager-gated provisioning |
-| Runtime audit boundary | Implemented foundation (R-A1–R-A21 VERIFIED LOCALLY) | Observational event vocabulary, typed cross-domain references, coordinator-bound program provenance, lifecycle and capability observations; generated audit/reference-model comparison and deterministic batch/nested termination ordering coverage; no authority, effect proof, persistence, or host authentication |
+| Runtime audit boundary | Implemented foundation (R-A1–R-A22 VERIFIED LOCALLY) | Observational event vocabulary, typed cross-domain references, coordinator-bound program provenance, lifecycle and capability observations; generated audit/reference-model comparison and deterministic batch/nested termination ordering coverage; no authority, effect proof, persistence, or host authentication |
 | Foundation-model/provider adapters | Not implemented here | Syntra Kernel / SMAL responsibility |
 | Local inference engines | Not implemented here | Kernel/provider integration responsibility |
 | Persistent semantic/episodic memory | Not implemented here | Kernel responsibility |
@@ -705,3 +705,26 @@ The maintainer verified on the source checkpoint above:
 The branch was synchronized with origin. The only remaining local item reported was the intentionally preserved untracked `Cargo.lock`. This is local verification only, not CI success or independent security review.
 
 R-A22 is an audit-consistency invariant, not an authorization rule, provenance-authentication mechanism, host-trust guarantee, cryptographic integrity mechanism, persistence guarantee, proof of external effects, or production-readiness certification.
+
+
+## R-A23 — Consumed child transfer parent-state validation
+
+**Status: VERIFIED LOCALLY — feature-branch source checkpoint `6db66d7dc5a644ffb56b4bf4b3cdaba1cb5504a5` (2026-12-02).**
+
+R-A23 strengthens `CapabilityLedger::validate_structure()` for retained transfers in the `Consumed` state. When a consumed child transfer has a parent transfer, the parent must not be `Returned` or `Abandoned`. Those terminal parent states are incompatible with descendant-first consumption: a nested child cannot remain consumed beneath a parent transfer that has already terminated by return or abandonment. An absent parent continues to fail closed as `InvalidTerminationAncestry`; `Active` and `Consumed` parent states remain permitted.
+
+The regression test `consumed_child_transfer_rejects_terminal_parent_state` exercises both invalid parent states. It constructs nested transfers, consumes the child transfer, then uses the private test-only state seam to set the parent to `Returned` (with return chronology) or `Abandoned`. Structural validation rejects each case with `InvalidTerminationAncestry(child_transfer)` and verifies the ledger version and relevant transfer states remain unchanged. The seam is absent from non-test builds.
+
+### Local verification — 2026-12-02
+
+The maintainer verified the behavior implementation before the final formatting-only commit:
+- focused regression test — **1 passed, 0 failed**;
+- `cargo test engine::capability_runtime::tests --lib` — **30 passed, 0 failed**;
+- `cargo check --all-targets` — **PASS**;
+- `cargo clippy --all-targets --all-features -- -D warnings` — **PASS**;
+- `cargo test --all-targets` — **278 passed, 0 failed** (156 library, 123 integration, 0 binary tests);
+- `git diff --check` — **PASS**.
+
+The initial format check identified one rustfmt-only layout difference. The correction was committed as `6db66d7`; the maintainer then confirmed `cargo fmt --all -- --check` and `git diff --check` passed on that final checkpoint. The branch was synchronized with origin, and only the intentionally preserved untracked local `Cargo.lock` remained.
+
+R-A23 is local verification only. It does not establish CI success, independent security review, authorization, provenance authenticity, host authentication, cryptographic integrity, durable persistence, external-effect proof, or production readiness.
