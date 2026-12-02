@@ -2574,7 +2574,7 @@ mod tests {
                 )
                 .unwrap();
             let sibling_a = ledger.grant(root_owner, CapabilityId::WriteFile).unwrap();
-            let sibling_b = ledger.grant(root_owner, CapabilityId::Network).unwrap();
+            let sibling_b = ledger.grant(root_owner, CapabilityId::DispatchNetworkCommand).unwrap();
             ledger
                 .transfer_batch(
                     root,
@@ -2594,38 +2594,48 @@ mod tests {
 
                 let before = capability_ledger_snapshot(&ledger);
                 let result = match random % 6 {
-                    0 => ledger.transfer_batch(
-                        root,
-                        &[CapabilityTransferRequest::new(nested, grandchild)],
-                        resolve,
-                    ).map(|_| ()),
-                    1 => ledger.transfer_batch(
-                        child,
-                        &[
-                            CapabilityTransferRequest::new(sibling_a, grandchild),
-                            CapabilityTransferRequest::new(sibling_a, grandchild),
-                        ],
-                        resolve,
-                    ).map(|_| ()),
+                    0 => ledger
+                        .transfer_batch(
+                            root,
+                            &[CapabilityTransferRequest::new(nested, grandchild)],
+                            resolve,
+                        )
+                        .map(|_| ()),
+                    1 => ledger
+                        .transfer_batch(
+                            child,
+                            &[
+                                CapabilityTransferRequest::new(sibling_a, grandchild),
+                                CapabilityTransferRequest::new(sibling_a, grandchild),
+                            ],
+                            resolve,
+                        )
+                        .map(|_| ()),
                     2 => ledger.consume(root, nested, resolve),
-                    3 => ledger.transfer_batch(
-                        child,
-                        &[
-                            CapabilityTransferRequest::new(sibling_a, grandchild),
-                            CapabilityTransferRequest::new(sibling_b, missing_invocation),
-                        ],
-                        resolve,
-                    ).map(|_| ()),
-                    4 => ledger.transfer_batch(
-                        child,
-                        &[CapabilityTransferRequest::new(sibling_a, child)],
-                        resolve,
-                    ).map(|_| ()),
-                    _ => ledger.transfer_batch(
-                        missing_invocation,
-                        &[CapabilityTransferRequest::new(sibling_a, grandchild)],
-                        resolve,
-                    ).map(|_| ()),
+                    3 => ledger
+                        .transfer_batch(
+                            child,
+                            &[
+                                CapabilityTransferRequest::new(sibling_a, grandchild),
+                                CapabilityTransferRequest::new(sibling_b, missing_invocation),
+                            ],
+                            resolve,
+                        )
+                        .map(|_| ()),
+                    4 => ledger
+                        .transfer_batch(
+                            child,
+                            &[CapabilityTransferRequest::new(sibling_a, child)],
+                            resolve,
+                        )
+                        .map(|_| ()),
+                    _ => ledger
+                        .transfer_batch(
+                            missing_invocation,
+                            &[CapabilityTransferRequest::new(sibling_a, grandchild)],
+                            resolve,
+                        )
+                        .map(|_| ()),
                 };
 
                 assert!(result.is_err(), "seed {seed}, step produced success");
