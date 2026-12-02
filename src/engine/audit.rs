@@ -9,7 +9,7 @@
 
 use super::capability_runtime::{CapabilityInstanceId, CapabilityTransferState, TransferId};
 use super::identity::LedgerId;
-use super::runtime::{InvocationId, RegistryId};
+use super::runtime::{InvocationId, InvocationState, RegistryId};
 use crate::provenance::{ProvenanceContextId, ProvenanceId};
 
 /// The runtime event vocabulary exposed by the first audit boundary.
@@ -135,6 +135,11 @@ pub enum RuntimeAuditError {
     ProgramBindingAlreadyConfigured,
     ProgramBindingAfterRuntimeStart,
     UnknownInvocation(InvocationId),
+    InvocationStateMismatch {
+        invocation: InvocationId,
+        event: RuntimeAuditEventKind,
+        actual: InvocationState,
+    },
     UnknownCapability(CapabilityInstanceId),
     UnknownTransfer(TransferId),
     CapabilityTransferMismatch {
