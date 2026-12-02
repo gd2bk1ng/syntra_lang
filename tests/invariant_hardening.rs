@@ -38,7 +38,10 @@ fn validated_program_owns_context_scoped_ast_provenance() {
     assert_eq!(declaration_record.node().id(), ProvenanceId::new(index.context(), 1));
     assert_eq!(
         declaration_record.node().origin().span(),
-        first.program().declarations[0].span()
+        match &first.program().declarations[0] {
+            syntra_lang::Declaration::Function(function) => function.span,
+            _ => panic!("expected function declaration"),
+        }
     );
     assert!(index.get(declaration_record.node().id()).is_some());
 
