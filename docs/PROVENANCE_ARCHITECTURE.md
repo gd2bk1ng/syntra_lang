@@ -621,3 +621,16 @@ Local verification on 2026-12-02:
 - Branch synchronized with origin; only the preserved untracked local `Cargo.lock` remains.
 
 No CI success, independent security review, cryptographic integrity, host authentication, persistence, external-effect proof, or production-readiness certification is claimed.
+
+
+## R-A17 — Transfer-start lifecycle-state binding
+
+R-A17 closes a state-backed audit validation gap for `CapabilityTransferStarted`. A transfer-start event is now required to reference a retained capability transfer whose lifecycle state is `Active`. The validator already checked the transfer's capability, source invocation, and cross-domain endpoint ownership; R-A17 adds the missing lifecycle-state constraint.
+
+A fabricated start event that points at an existing transfer already in `Returned`, `Abandoned`, or `Consumed` state is rejected with `RuntimeAuditError::TransferStateMismatch`. The validation remains observational and read-only: rejected events do not mutate the audit log, invocation registry version, or capability-ledger version.
+
+The regression coverage uses a real transfer that is returned before constructing the fabricated start event, thereby exercising the distinction between a valid historical transfer-start event and an impossible current-state pairing.
+
+**Local verification:** **VERIFIED LOCALLY** on `6ed228f8b7e9b1e557e8a88cdf6a8fbe646721df` (2026-12-02). The maintainer reported 58 runtime tests passed, 149 library + 123 integration tests for the full suite (275 passed, 0 failed), `cargo check --all-targets` PASS, Clippy with warnings denied PASS, `cargo fmt --all -- --check` PASS after a rustfmt-only correction, and `git diff --check` PASS. The branch was synchronized with origin and only the intentionally preserved local `Cargo.lock` remained untracked.
+
+R-A17 does not establish provenance authenticity, host authentication, cryptographic integrity, durable persistence, external-effect proof, or production readiness.
