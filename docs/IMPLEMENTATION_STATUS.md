@@ -489,10 +489,19 @@ Local verification passed as recorded above: formatting, focused tests, the full
 
 ## R-A13 — Capability grant origin binding
 
-**Status: IN PROGRESS — implementation published; local verification pending.**
+**Status: VERIFIED LOCALLY — feature-branch checkpoint `1cd7f6507ef4098548431f5fa0c860655006d90f` (2026-12-02).**
 
-The state-backed audit validator now checks that a `CapabilityGranted` event names the capability's original owner. With no transfer history, the current capability owner is the grant owner. When transfers exist, the earliest transfer ID preserves the original source invocation and owner, including when a transfer is returned and the capability is later transferred again. Fabricated grant attribution to another invocation is rejected with `CapabilityGrantOwnerMismatch`.
+The state-backed audit validator checks that a `CapabilityGranted` event names the capability's original owner. With no transfer history, the current capability owner is the grant owner. When transfers exist, the earliest transfer record preserves the original source invocation and owner, including when a transfer is returned and the capability is later transferred again. Fabricated grant attribution to another invocation is rejected with `CapabilityGrantOwnerMismatch`.
 
 Regression coverage exercises both a capability with no transfer history and a capability transferred twice from the original owner, with a return between transfers. It verifies that original grant events remain state-consistent and that fabricated grant events attributed to the later recipient are rejected without mutating the audit log or registry/ledger versions.
 
-Local verification has not yet been reported. Do not treat implementation publication as passing tests, formatting, check, Clippy, CI, or independent security review.
+### Local verification — 2026-12-02
+
+The maintainer reported:
+- `cargo fmt --all -- --check` — PASS.
+- `cargo test engine::runtime::tests --lib` — **53 passed, 0 failed**.
+- `cargo test --all-targets` — **265 passed, 0 failed** (143 library tests and 122 integration tests).
+- `git diff --check` — PASS.
+- Working tree synchronized with origin; only the untracked local `Cargo.lock` remained and was preserved.
+
+The full suite includes the audit unit tests (12 passed). The earlier R-A13 implementation run also passed `cargo check --all-targets` and Clippy with warnings denied; the final changes after that run corrected test assertion placement and formatting only. No CI success or independent security review is claimed. This remains local verification, not proof of cryptographic integrity, host authentication, persistence, or external effects.
