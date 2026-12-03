@@ -2005,12 +2005,12 @@ mod tests {
         let root_to_child = coordinator
             .transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)])
             .unwrap()[0];
-        coordinator
+        let child_to_grandchild = coordinator
             .transfer_batch(
                 child,
                 &[CapabilityTransferRequest::new(capability, grandchild)],
             )
-            .unwrap();
+            .unwrap()[0];
 
         coordinator.consume_capability(grandchild, capability).unwrap();
 
@@ -2069,12 +2069,12 @@ mod tests {
         let root_to_child = coordinator
             .transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)])
             .unwrap()[0];
-        let child_to_grandchild = coordinator
+        coordinator
             .transfer_batch(
                 child,
                 &[CapabilityTransferRequest::new(capability, grandchild)],
             )
-            .unwrap()[0];
+            .unwrap();
         let grandchild_to_great_grandchild = coordinator
             .transfer_batch(
                 grandchild,
