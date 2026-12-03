@@ -564,10 +564,7 @@ impl RuntimeCoordinator {
                             });
                         }
                         self.validate_transfer_owner_bindings(*parent)?;
-                        if matches!(
-                            parent.state(),
-                            CapabilityTransferState::Returned | CapabilityTransferState::Abandoned
-                        ) {
+                        if parent.state() != CapabilityTransferState::Active {
                             return Err(RuntimeAuditError::InvalidTerminalParentState {
                                 child: transfer_id,
                                 parent: parent_transfer,
@@ -763,12 +760,15 @@ impl RuntimeCoordinator {
                 });
             }
 
-            // A start event requires the complete retained parent chain to
-            // remain active. The direct parent keeps its existing, more
-            // specific state validation below; this closes the gap for
-            // terminal ancestors above it.
+            // Start and consume events require the complete retained parent
+            // chain to remain active. The direct parent keeps its own state
+            // validation above; this closes the gap for terminal ancestors.
             if !is_direct_parent
-                && event == RuntimeAuditEventKind::CapabilityTransferStarted
+                && matches!(
+                    event,
+                    RuntimeAuditEventKind::CapabilityTransferStarted
+                        | RuntimeAuditEventKind::CapabilityConsumed
+                )
                 && parent.state() != CapabilityTransferState::Active
             {
                 return Err(RuntimeAuditError::InvalidTerminalParentState {
