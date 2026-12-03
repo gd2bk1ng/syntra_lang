@@ -2012,6 +2012,12 @@ mod tests {
             )
             .unwrap()[0];
 
+        coordinator.consume_capability(grandchild, capability).unwrap();
+
+        let consumed = coordinator.audit_events().last().copied().unwrap();
+        assert_eq!(consumed.kind(), RuntimeAuditEventKind::CapabilityConsumed);
+        assert_eq!(consumed.transfer(), Some(child_to_grandchild));
+
         coordinator
             .capability_ledger
             .set_transfer_state_for_test(
@@ -2020,28 +2026,13 @@ mod tests {
                 None,
             )
             .unwrap();
-        coordinator
-            .capability_ledger
-            .set_transfer_state_for_test(
-                child_to_grandchild,
-                CapabilityTransferState::Consumed,
-                None,
-            )
-            .unwrap();
 
-        let fabricated = RuntimeAuditEvent::new(
-            grandchild,
-            RuntimeAuditEventKind::CapabilityConsumed,
-            None,
-            Some(capability),
-            Some(child_to_grandchild),
-        );
         let before_events = coordinator.audit_events().to_vec();
         let before_registry_version = coordinator.registry.version;
         let before_ledger_version = coordinator.capability_ledger.version();
 
         assert_eq!(
-            coordinator.validate_audit_event_state(fabricated),
+            coordinator.validate_audit_event_state(consumed),
             Err(RuntimeAuditError::InvalidTerminalParentState {
                 child: child_to_grandchild,
                 parent: root_to_child,
@@ -2092,6 +2083,20 @@ mod tests {
             .unwrap()[0];
 
         coordinator
+            .consume_capability(great_grandchild, capability)
+            .unwrap();
+
+        let consumed = coordinator.audit_events().last().copied().unwrap();
+        assert_eq!(
+            consumed.kind(),
+            RuntimeAuditEventKind::CapabilityConsumed
+        );
+        assert_eq!(
+            consumed.transfer(),
+            Some(grandchild_to_great_grandchild)
+        );
+
+        coordinator
             .capability_ledger
             .set_transfer_state_for_test(
                 root_to_child,
@@ -2099,36 +2104,13 @@ mod tests {
                 Some(1),
             )
             .unwrap();
-        coordinator
-            .capability_ledger
-            .set_transfer_state_for_test(
-                child_to_grandchild,
-                CapabilityTransferState::Consumed,
-                None,
-            )
-            .unwrap();
-        coordinator
-            .capability_ledger
-            .set_transfer_state_for_test(
-                grandchild_to_great_grandchild,
-                CapabilityTransferState::Consumed,
-                None,
-            )
-            .unwrap();
 
-        let fabricated = RuntimeAuditEvent::new(
-            great_grandchild,
-            RuntimeAuditEventKind::CapabilityConsumed,
-            None,
-            Some(capability),
-            Some(grandchild_to_great_grandchild),
-        );
         let before_events = coordinator.audit_events().to_vec();
         let before_registry_version = coordinator.registry.version;
         let before_ledger_version = coordinator.capability_ledger.version();
 
         assert_eq!(
-            coordinator.validate_audit_event_state(fabricated),
+            coordinator.validate_audit_event_state(consumed),
             Err(RuntimeAuditError::InvalidTerminalParentState {
                 child: grandchild_to_great_grandchild,
                 parent: root_to_child,
