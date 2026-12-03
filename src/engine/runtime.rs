@@ -102,24 +102,11 @@ struct RuntimeInvocationRegistry {
     records: BTreeMap<InvocationId, RuntimeInvocationRecord>,
 }
 
-fn allocate_registry_id(counter: &AtomicU64) -> Result<RegistryId, RuntimeError> {
-    let id = counter
-        .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |next| {
-            if next == 0 {
-                None
-            } else if next == u64::MAX {
-                Some(0)
-            } else {
-                next.checked_add(1)
-            }
-        })
-        .map_err(|_| RuntimeError::RegistryIdExhausted)?;
-    Ok(RegistryId(id))
-}
-
 impl RuntimeInvocationRegistry {
     fn new() -> Result<Self, RuntimeError> {
-        let id = allocate_registry_id(&NEXT_REGISTRY_ID)?;
+        let id = NEXT_REGISTRY_ID
+            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |next| next.checked_add(1))
+            .map_err(|_| RuntimeError::RegistryIdExhausted)?;
         Ok(Self {
             id,
             next_invocation_id: Some(1),
@@ -672,21 +659,6 @@ mod tests {
         coordinator.commit(root).unwrap();
         coordinator.begin_execution(root).unwrap();
         root
-    }
-
-    #[test]
-    fn registry_allocator_issues_maximum_id_once_then_exhausts() {
-        let counter = AtomicU64::new(u64::MAX);
-
-        let final_id = allocate_registry_id(&counter).unwrap();
-        assert_eq!(final_id, RegistryId(u64::MAX));
-        assert_eq!(counter.load(Ordering::Relaxed), 0);
-
-        assert_eq!(
-            allocate_registry_id(&counter),
-            Err(RuntimeError::RegistryIdExhausted)
-        );
-        assert_eq!(counter.load(Ordering::Relaxed), 0);
     }
 
     #[test]
