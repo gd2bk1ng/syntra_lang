@@ -102,21 +102,26 @@ struct RuntimeInvocationRegistry {
     records: BTreeMap<InvocationId, RuntimeInvocationRecord>,
 }
 
+fn allocate_registry_id(counter: &AtomicU64) -> Result<RegistryId, RuntimeError> {
+    let id = counter
+        .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |next| {
+            if next == 0 {
+                None
+            } else if next == u64::MAX {
+                Some(0)
+            } else {
+                next.checked_add(1)
+            }
+        })
+        .map_err(|_| RuntimeError::RegistryIdExhausted)?;
+    Ok(RegistryId(id))
+}
+
 impl RuntimeInvocationRegistry {
     fn new() -> Result<Self, RuntimeError> {
-        let id = NEXT_REGISTRY_ID
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |next| {
-                if next == 0 {
-                    None
-                } else if next == u64::MAX {
-                    Some(0)
-                } else {
-                    next.checked_add(1)
-                }
-            })
-            .map_err(|_| RuntimeError::RegistryIdExhausted)?;
+        let id = allocate_registry_id(&NEXT_REGISTRY_ID)?;
         Ok(Self {
-            id: RegistryId(id),
+            id,
             next_invocation_id: Some(1),
             version: 0,
             records: BTreeMap::new(),
@@ -671,23 +676,17 @@ mod tests {
 
     #[test]
     fn registry_allocator_issues_maximum_id_once_then_exhausts() {
-        let mut registry = RuntimeInvocationRegistry {
-            id: RegistryId(u64::MAX),
-            next_invocation_id: Some(1),
-            version: 0,
-            records: BTreeMap::new(),
-        };
+        let counter = AtomicU64::new(u64::MAX);
 
-        let id = registry.allocate_id().unwrap();
-        assert_eq!(id.registry_id().value(), u64::MAX);
-        assert_eq!(registry.next_invocation_id, Some(2));
+        let final_id = allocate_registry_id(&counter).unwrap();
+        assert_eq!(final_id, RegistryId(u64::MAX));
+        assert_eq!(counter.load(Ordering::Relaxed), 0);
 
-        // This test exercises the per-registry allocator boundary directly;
-        // the global registry-id allocator uses the same maximum-once policy.
-        registry.next_invocation_id = Some(u64::MAX);
-        let invocation = registry.allocate_id().unwrap();
-        assert_eq!(invocation.registry_id(), RegistryId(u64::MAX));
-        assert_eq!(registry.next_invocation_id, None);
+        assert_eq!(
+            allocate_registry_id(&counter),
+            Err(RuntimeError::RegistryIdExhausted)
+        );
+        assert_eq!(counter.load(Ordering::Relaxed), 0);
     }
 
     #[test]
