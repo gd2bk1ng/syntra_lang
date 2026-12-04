@@ -9,8 +9,18 @@ This roadmap is directional, not a delivery-date promise. A stage is complete on
 - [x] Establish Rust crate metadata and CI workflow.
 - [x] Include MIT and Apache-2.0 license text files (`LICENSE-MIT.txt`, `LICENSE-APACHE.txt`).
 - [ ] Confirm contribution/release licensing policy.
-- [ ] Publish MSRV, dependency, and lockfile policy.
-- [ ] Protect main with required CI/review rules.
+- [x] Add a pre-alpha vulnerability disclosure policy in `SECURITY.md`; review and maintain supported reporting/contact paths as the project matures.
+- [ ] Add `.github/CODEOWNERS` for security-sensitive source, CI, and release-policy ownership.
+- [ ] Strengthen `.github/PULL_REQUEST_TEMPLATE.md` with mandatory security, privacy, invariant, provenance, failure-atomicity, and verification checklists.
+- [ ] Publish MSRV, dependency provenance/update, and lockfile policy; decide explicitly whether this library/application repository commits `Cargo.lock`.
+- [ ] Expand CI triggers to cover `main`, pull requests to `main`, and active `r79-*` feature branches.
+- [ ] Pin every third-party GitHub Action to a reviewed full commit SHA; document the upstream version/tag beside each pin.
+- [ ] Keep `GITHUB_TOKEN` permissions read-only by default and grant narrowly scoped job-level permissions only where required.
+- [ ] Add `cargo audit` and `cargo deny` policy checks; document vulnerability/license/advisory exceptions and their expiry/review owner.
+- [ ] Generate a machine-readable SBOM for verified build/release artifacts and retain it with the corresponding commit/release provenance.
+- [ ] Configure `.github/dependabot.yml` for Cargo dependencies and GitHub Actions; review updates through the same CI and invariant gates.
+- [ ] Protect `main` and designated release branches with required CI, review/code-owner approval, and restricted bypass rules.
+- [ ] Treat SOC 2 change-management and ISO/IEC 27001 control mappings as engineering evidence objectives, not a certification or compliance claim.
 
 ## Stage 1 — Lexical and source model
 
@@ -67,9 +77,11 @@ This roadmap is directional, not a delivery-date promise. A stage is complete on
 
 - [ ] Bound parser, AST validation, provenance indexing, and semantic-verifier nesting depth; return a normal diagnostic on limit exhaustion.
 - [ ] Reconcile numeric separator implementation with `docs/LEXICAL_CONTRACT_MATRIX.md` and reject numeric tokens in type positions.
-- [ ] Correct source line/column propagation and sanitize terminal diagnostics.
-- [ ] Seal the `SemanticProgram` / `CognitiveIrProgram` proof-state boundary and validate/version the Kernel-facing IR policy contract.
-- [ ] Define runtime invocation, capability, transfer, and audit-log quotas/retention semantics.
+- [ ] Correct source line/column propagation and sanitize terminal diagnostics. **SYS-005 / privacy boundary:** escape terminal control characters; redact or omit source payloads, secrets, PII, and PHI from diagnostics, telemetry, crash reports, and logs by default. Any explicitly enabled sensitive diagnostic mode must be opt-in, access-controlled, bounded, and clearly marked; preserve byte-accurate source spans internally without copying source text into routine logs.
+- [ ] Define observer-safe introspection for SL2. Introspection, tracing, and audit views must expose only approved metadata by default; apply field-level redaction and data minimization before data crosses process, model, plugin, telemetry, or support boundaries.
+- [ ] Seal the `SemanticProgram` / `CognitiveIrProgram` proof-state boundary. **SYS-006:** callers must not be able to forge a verified semantic/IR value through public fields or constructors; add external-crate API/compile-fail tests.
+- [ ] Validate and version the Kernel-facing IR policy contract. **SYS-007:** make `local-only`, `network-disabled`, `paid-services-disabled`, and `audit-required` constraints structurally valid, mutually consistent, and machine-verifiable. Define canonical serialization and version compatibility; reject unknown or contradictory policy states rather than silently weakening them. Syntra Kernel/SMAL must enforce the validated policy against actual provider, network, storage, and data-residency boundaries; declarations in SyntraLang are not themselves enforcement.
+- [ ] Define runtime invocation, capability, transfer, and audit-log quotas/retention semantics. **SYS-008:** include deterministic audit export and archival hooks, verifiable ordering/integrity metadata, bounded in-memory retention, and explicit capacity-exhaustion behavior. Retention/archival must not silently discard events or imply completeness when records are unavailable; define host-owned durable storage and export failure handling before production use.
 - [ ] Resolve R-A31: test and define sequential child-transfer reuse after return/abandonment under an active parent.
 - [ ] Resolve the source-level findings in `docs/SYSTEM_AUDIT.md` before any untrusted execution or broad interpreter work.
 
@@ -84,7 +96,7 @@ This roadmap is directional, not a delivery-date promise. A stage is complete on
 
 ## Stage 6 — Syntra ecosystem interoperability
 
-- [ ] Define versioned SyntraLang-to-Kernel Cognitive IR contract.
+- [ ] Define versioned SyntraLang-to-Kernel Cognitive IR contract, including machine-verifiable data-residency, local-only, network/paid-service disablement, audit-required, and privacy/redaction policy fields; Kernel/SMAL enforcement and conformance tests are mandatory.
 - [ ] Keep SyntraLang usable independently of Kernel.
 - [ ] Keep provider adapters in SMAL/Kernel, not the language crate.
 - [ ] Support multiple cloud and local model providers without application rewrites.
@@ -113,3 +125,14 @@ A checklist is not proof. Each milestone requires implementation evidence, tests
 - [ ] Implement no broad execution-engine work until R79 property/state-machine coverage and the relevant Kernel-owned prerequisites are reviewed.
 
 The six-pattern design is **DESIGN ONLY**. It does not mark any of the six capabilities as implemented and does not authorize untrusted execution, autonomous actions, or a general-purpose interpreter.
+
+## Security, privacy, and open-source assurance alignment
+
+These controls are intended to improve engineering evidence and prepare for independent assessment against relevant SOC 2, ISO/IEC 27001, HIPAA privacy/security obligations where legally applicable, and OpenSSF best practices. **A roadmap checklist is not certification, attestation, legal advice, or proof of HIPAA applicability/compliance.** A qualified compliance/privacy review is required before making any such claim.
+
+- **Change management / supply chain (Stage 0; SYS-009/SYS-010):** reviewed changes, code ownership, protected branches, reproducible verification records, pinned CI actions, least-privilege workflow tokens, dependency/advisory policy, Dependabot review, and SBOM provenance.
+- **Privacy / zero-egress (SYS-005/SYS-006/SYS-007):** data minimization, default redaction of source payloads and PII/PHI, observer-safe introspection, no implicit network/provider access, explicit machine-verifiable local-only/network-disabled/paid-services-disabled/audit-required policy, and downstream enforcement by Kernel/SMAL. SyntraLang itself must not collect, transmit, or persist sensitive payloads merely to produce diagnostics or telemetry.
+- **Audit integrity (SYS-008):** deterministic event ordering/export, verifiable archive metadata, bounded retention, explicit archival/export failures, and no silent loss of audit evidence.
+- **Scope boundary:** implement language-level declarations, validation, and conformance tests without provider SDKs, mandatory network access, paid services, or runtime bloat. Host enforcement, secure storage, data residency, and operational compliance controls belong to Syntra Kernel/SMAL and deployment infrastructure.
+
+The compliance alignment work must remain staged, measurable, and compatible with offline operation on constrained devices.
