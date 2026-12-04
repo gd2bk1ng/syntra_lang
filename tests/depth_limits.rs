@@ -104,8 +104,7 @@ fn parser_rejects_excessive_nested_self_modify_patches() {
 
 #[test]
 fn parser_rejects_deep_left_associative_binary_ast_after_iterative_preflight() {
-    let operands = std::iter::repeat("1")
-        .take(MAX_AST_NESTING_DEPTH + 4)
+    let operands = std::iter::repeat_n("1", MAX_AST_NESTING_DEPTH + 4)
         .collect::<Vec<_>>()
         .join(" + ");
     let source = format!("fn f() {{ return {operands}; }}");
