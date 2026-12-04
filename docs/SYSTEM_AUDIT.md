@@ -2,7 +2,7 @@
 
 **Status:** IN PROGRESS — SYS-001 through SYS-008 have closed their approved, bounded contracts; SYS-009 repository governance is being remediated.
 **Source snapshot reviewed:** SYS-008 runtime-retention implementation at `04de02588858edee5f78227615cd85273fc54d16` on `sys-008-runtime-retention`.
-**Documentation/governance snapshot:** SYS-008 docs checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288`; governance changes are staged on `sys-009-repository-governance`. Repository settings, final CI evidence, explicit MSRV, legacy formatting cleanup, and independent review remain open.
+**Documentation/governance snapshot:** SYS-008 docs checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288`; SYS-009 changes are on `sys-009-repository-governance` and under draft integration PR #9. CI run #367 passed on PR head `da4b3318a845115c8a0f7f56fe8f047f16b56795`; the latest documentation update will receive its own CI run. Owner-applied branch protection, explicit MSRV, legacy formatting cleanup, and independent review remain open.
 **Scope:** lexer, parser, AST, structural validation, semantic verification, provenance, semantic model, Cognitive IR, runtime/audit/capability boundaries, project documentation, CI, branches, pull requests, and repository settings.
 
 This is a source-level audit, not a security certification. Findings below are grounded in the reviewed source and repository metadata. Where no safe reproduction was run, that is stated explicitly. The initial system-audit inspection was read-only; finding-specific source changes were made only after explicit approval and are recorded under their respective findings.
@@ -218,13 +218,14 @@ See [R79 Adversarial Runtime Audit](R79_ADVERSARIAL_AUDIT.md), R-A31.
 - The workflow runs formatting checks for Rust files changed by each pushed commit, then `cargo check --all-targets`, `cargo test --all-targets`, and Clippy with warnings denied.
 - Cargo build concurrency is capped at two jobs.
 - `docs/REPOSITORY_GOVERNANCE.md` records branch lifecycle, required checks, formatting debt, MSRV, lockfile, dependency, and licensing policies.
-- A single current draft integration PR is intended to replace the four obsolete drafts. Old branch refs are to be preserved.
+- Draft integration PR #9 is open against `main`. GitHub reports it mergeable/clean and shows 68 changed files; the branch history is 650 commits ahead of `main`, so review must focus on the complete file diff and ancestry rather than treating commit count as a measure of scope.
+- Obsolete draft PRs #5–#8 were closed with supersession comments. Their source branch refs remain present; no branch was deleted or rewritten.
 
 **Owner-level blocker:** the connected GitHub operations available here can inspect but cannot write branch-protection/ruleset settings. `main` must be protected manually in GitHub Settings → Branches (or Rulesets): require PRs, require the `SyntraLang CI / Format, check, test, clippy` status check, require up-to-date branches, block force pushes/deletion, and apply to administrators. Do not require self-approval in this single-maintainer repository. Until those settings are applied and read back, `main` remains unprotected.
 
 **Formatting limitation:** full-repository `cargo fmt --all -- --check` has known inherited differences. CI therefore gates changed Rust files incrementally rather than formatting unrelated legacy modules. A dedicated formatting-only cleanup remains open; this incremental gate does not prove all historical files are formatted.
 
-**Verification:** governance branch CI and the replacement integration PR must complete before this finding can close. No merge into `main` is performed by this audit.
+**Verification:** GitHub Actions run #367 for PR #9 at `da4b3318a845115c8a0f7f56fe8f047f16b56795` completed successfully. The single `verify` job passed all steps: changed-file rustfmt, `cargo check --all-targets`, `cargo test --all-targets`, and Clippy with `-D warnings`. A subsequent documentation-only commit triggers another run. No merge into `main` is performed by this audit.
 
 ### SYS-010 — Build and release policy remains incomplete
 
