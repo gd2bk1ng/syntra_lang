@@ -911,7 +911,6 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
     fn parse_statement(&mut self) -> Result<Statement<'src>, ParseError<'src>> {
         if self.at_word("let") {
             let start_token = *self.expect_word("let")?;
-            let start = start_token.span.start;
             let name = self.expect_identifier()?;
             let value = if self.at(TokenKind::Equal) {
                 self.bump();
@@ -946,7 +945,6 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
             });
         }
         let start_token_span = self.current_span().unwrap_or(Span::new(0, 0));
-        let start = start_token_span.start;
         let expression = self.parse_expression()?;
         let semi = self.expect(TokenKind::Semicolon, ";")?;
         Ok(Statement::Expression {
@@ -1086,7 +1084,6 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
                 if name == "symbolic" && self.peek_kind(1) == Some(TokenKind::LParen) =>
             {
                 let origin = token.span;
-                let start = origin.start;
                 self.bump();
                 self.expect(TokenKind::LParen, "(")?;
                 let id = self.expect_identifier()?;
