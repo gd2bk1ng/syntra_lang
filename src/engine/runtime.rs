@@ -64,8 +64,81 @@ pub enum InvocationState {
     Abandoned,
 }
 
+/// Host-configured lifetime limits for records retained by one runtime coordinator.
+///
+/// Limits are deliberately finite. Reaching one rejects new work before the
+/// corresponding registry, ledger, or audit state is mutated. Historical
+/// records are never pruned automatically.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RuntimeResourceLimits {
+    max_invocations: usize,
+    max_capability_instances: usize,
+    max_capability_transfers: usize,
+    max_audit_events: usize,
+}
+
+impl RuntimeResourceLimits {
+    pub fn new(
+        max_invocations: usize,
+        max_capability_instances: usize,
+        max_capability_transfers: usize,
+        max_audit_events: usize,
+    ) -> Result<Self, RuntimeError> {
+        if max_invocations == 0
+            || max_capability_instances == 0
+            || max_capability_transfers == 0
+            || max_audit_events == 0
+        {
+            return Err(RuntimeError::InvalidResourceLimits);
+        }
+        Ok(Self {
+            max_invocations,
+            max_capability_instances,
+            max_capability_transfers,
+            max_audit_events,
+        })
+    }
+
+    pub const fn max_invocations(self) -> usize { self.max_invocations }
+    pub const fn max_capability_instances(self) -> usize { self.max_capability_instances }
+    pub const fn max_capability_transfers(self) -> usize { self.max_capability_transfers }
+    pub const fn max_audit_events(self) -> usize { self.max_audit_events }
+}
+
+impl Default for RuntimeResourceLimits {
+    fn default() -> Self {
+        Self {
+            max_invocations: 4_096,
+            max_capability_instances: 4_096,
+            max_capability_transfers: 16_384,
+            max_audit_events: 65_536,
+        }
+    }
+}
+
+/// Snapshot of retained and reserved runtime resources.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RuntimeResourceUsage {
+    invocation_records: usize,
+    capability_instances: usize,
+    capability_transfers: usize,
+    audit_events: usize,
+    reserved_audit_events: usize,
+}
+
+impl RuntimeResourceUsage {
+    pub const fn invocation_records(self) -> usize { self.invocation_records }
+    pub const fn capability_instances(self) -> usize { self.capability_instances }
+    pub const fn capability_transfers(self) -> usize { self.capability_transfers }
+    pub const fn audit_events(self) -> usize { self.audit_events }
+    pub const fn reserved_audit_events(self) -> usize { self.reserved_audit_events }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RuntimeError {
+    InvalidResourceLimits,
+    InvocationLimitReached { limit: usize },
+    AuditEventCapacityExhausted { limit: usize },
     RegistryIdExhausted,
     LedgerIdExhausted,
     InvocationIdExhausted,
@@ -133,11 +206,12 @@ struct RuntimeInvocationRegistry {
     id: RegistryId,
     next_invocation_id: Option<u64>,
     version: u64,
+    max_invocations: usize,
     records: BTreeMap<InvocationId, RuntimeInvocationRecord>,
 }
 
 impl RuntimeInvocationRegistry {
-    fn new() -> Result<Self, RuntimeError> {
+    fn new(max_invocations: usize) -> Result<Self, RuntimeError> {
         let mut next = NEXT_REGISTRY_ID.load(Ordering::Relaxed);
         let id = loop {
             let following = next
@@ -157,6 +231,7 @@ impl RuntimeInvocationRegistry {
             id: RegistryId(id),
             next_invocation_id: Some(1),
             version: 0,
+            max_invocations,
             records: BTreeMap::new(),
         })
     }
@@ -181,6 +256,11 @@ impl RuntimeInvocationRegistry {
         owner: CapabilityOwnerId,
     ) -> Result<InvocationId, RuntimeError> {
         self.validate_structure()?;
+        if self.records.len() >= self.max_invocations {
+            return Err(RuntimeError::InvocationLimitReached {
+                limit: self.max_invocations,
+            });
+        }
         let next_version = self
             .version
             .checked_add(1)
@@ -374,6 +454,7 @@ pub struct RuntimeCoordinator {
     authority: CoordinatorPrivilegeToken,
     capability_ledger: CapabilityLedger,
     audit_log: RuntimeAuditLog,
+    resource_limits: RuntimeResourceLimits,
     program_binding: Option<RuntimeProgramBinding>,
 }
 
@@ -390,30 +471,85 @@ pub struct HostProvisionManager {
 }
 
 impl RuntimeCoordinator {
+    /// Construct a coordinator with conservative finite default retention limits.
     pub fn new() -> Result<Self, RuntimeError> {
+        Self::new_with_limits(RuntimeResourceLimits::default())
+    }
+
+    /// Construct a coordinator with explicit host-owned lifetime limits.
+    pub fn new_with_limits(limits: RuntimeResourceLimits) -> Result<Self, RuntimeError> {
         let ledger_id = LedgerId::mint().ok_or(RuntimeError::LedgerIdExhausted)?;
         Ok(Self {
-            registry: RuntimeInvocationRegistry::new()?,
+            registry: RuntimeInvocationRegistry::new(limits.max_invocations)?,
             authority: CoordinatorPrivilegeToken::new(),
-            capability_ledger: CapabilityLedger::new(ledger_id),
+            capability_ledger: CapabilityLedger::new(
+                ledger_id,
+                limits.max_capability_instances,
+                limits.max_capability_transfers,
+            ),
             audit_log: RuntimeAuditLog::new(),
+            resource_limits: limits,
             program_binding: None,
         })
     }
 
     /// Create a coordinator together with the host-only authority required to
-    /// provision capability instances into it.
-    ///
-    /// The returned manager is bound to this coordinator's registry and ledger.
-    /// It is deliberately not stored on the coordinator or made globally
-    /// obtainable from an existing coordinator.
+    /// provision capability instances into it, using finite default limits.
     pub fn new_with_host_provision_manager() -> Result<(Self, HostProvisionManager), RuntimeError> {
-        let coordinator = Self::new()?;
+        Self::new_with_host_provision_manager_and_limits(RuntimeResourceLimits::default())
+    }
+
+    /// Create a coordinator and host provisioning authority with explicit limits.
+    pub fn new_with_host_provision_manager_and_limits(
+        limits: RuntimeResourceLimits,
+    ) -> Result<(Self, HostProvisionManager), RuntimeError> {
+        let coordinator = Self::new_with_limits(limits)?;
         let manager = HostProvisionManager {
             registry_id: coordinator.registry_id(),
             ledger_id: coordinator.capability_ledger_id(),
         };
         Ok((coordinator, manager))
+    }
+
+    pub const fn resource_limits(&self) -> RuntimeResourceLimits {
+        self.resource_limits
+    }
+
+    /// Return current retained-record counts and audit capacity reserved for
+    /// lifecycle completion and active capability transfers.
+    pub fn resource_usage(&self) -> RuntimeResourceUsage {
+        RuntimeResourceUsage {
+            invocation_records: self.registry.records.len(),
+            capability_instances: self.capability_ledger.instances().count(),
+            capability_transfers: self.capability_ledger.transfers().count(),
+            audit_events: self.audit_log.len(),
+            reserved_audit_events: self.reserved_audit_event_count(),
+        }
+    }
+
+    fn reserved_audit_event_count(&self) -> usize {
+        let lifecycle = self.registry.records.values().map(|record| match record.state {
+            InvocationState::Prepared => 3,
+            InvocationState::Committed => 2,
+            InvocationState::Executing => 1,
+            InvocationState::Returned | InvocationState::Abandoned => 0,
+        }).sum::<usize>();
+        let transfers = self.capability_ledger.transfers()
+            .filter(|record| record.state() == CapabilityTransferState::Active)
+            .count();
+        lifecycle + transfers
+    }
+
+    fn ensure_audit_capacity(&self, additional: usize) -> Result<(), RuntimeError> {
+        let limit = self.resource_limits.max_audit_events;
+        let occupied = self.audit_log.len()
+            .checked_add(self.reserved_audit_event_count())
+            .and_then(|count| count.checked_add(additional))
+            .ok_or(RuntimeError::AuditEventCapacityExhausted { limit })?;
+        if occupied > limit {
+            return Err(RuntimeError::AuditEventCapacityExhausted { limit });
+        }
+        Ok(())
     }
 
     pub const fn registry_id(&self) -> RegistryId {
@@ -897,6 +1033,7 @@ impl RuntimeCoordinator {
 
     pub fn prepare_root(&mut self) -> Result<InvocationId, RuntimeError> {
         self.registry.validate_structure()?;
+        self.ensure_audit_capacity(4)?;
         if self.registry.next_invocation_id.is_none() {
             return Err(RuntimeError::InvocationIdExhausted);
         }
@@ -926,6 +1063,7 @@ impl RuntimeCoordinator {
         if parent_record.state != InvocationState::Executing {
             return Err(RuntimeError::ParentNotExecuting(parent));
         }
+        self.ensure_audit_capacity(4)?;
         if self.registry.version.checked_add(1).is_none() {
             return Err(RuntimeError::RegistryVersionExhausted);
         }
@@ -1261,6 +1399,10 @@ impl RuntimeCoordinator {
         {
             return Err(CapabilityRuntimeError::InvalidProvisioningAuthority);
         }
+        self.ensure_audit_capacity(1)
+            .map_err(|_| CapabilityRuntimeError::AuditEventCapacityExhausted {
+                limit: self.resource_limits.max_audit_events,
+            })?;
 
         let capability = self.grant_capability_internal(invocation, kind)?;
         self.record_capability_audit_event(
@@ -1313,6 +1455,17 @@ impl RuntimeCoordinator {
             }
         }
 
+        let audit_reservation = requests
+            .len()
+            .checked_mul(2)
+            .ok_or(CapabilityRuntimeError::AuditEventCapacityExhausted {
+                limit: self.resource_limits.max_audit_events,
+            })?;
+        self.ensure_audit_capacity(audit_reservation)
+            .map_err(|_| CapabilityRuntimeError::AuditEventCapacityExhausted {
+                limit: self.resource_limits.max_audit_events,
+            })?;
+
         let snapshot = self
             .registry
             .records
@@ -1363,6 +1516,12 @@ impl RuntimeCoordinator {
                 CapabilityInstanceState::InTransit { transfer } => Some(transfer),
                 CapabilityInstanceState::Available | CapabilityInstanceState::Consumed => None,
             });
+        if active_transfer.is_none() {
+            self.ensure_audit_capacity(1)
+                .map_err(|_| CapabilityRuntimeError::AuditEventCapacityExhausted {
+                    limit: self.resource_limits.max_audit_events,
+                })?;
+        }
 
         self.capability_ledger
             .consume(invocation, capability, |id| snapshot.get(&id).copied())?;
