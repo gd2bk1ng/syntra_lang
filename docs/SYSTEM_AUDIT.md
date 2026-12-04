@@ -1,8 +1,8 @@
 # SyntraLang System Audit
 
-**Status:** IN PROGRESS — first-pass source, architecture, documentation, and repository-governance review
-**Source snapshot reviewed:** SYS-007 implementation at `d1b0657a0fead9d4e54b75a1a83017536d9ae3b1` on `sys-007-ir-policy-contract`.
-**Documentation/governance snapshot:** reconciled through SYS-007. SYS-001 through SYS-007 have implementation and local verification records for their explicitly bounded scopes; broader logging/telemetry privacy, SYS-008 runtime-retention risks, repository governance, and independent review remain open.
+**Status:** IN PROGRESS — SYS-001 through SYS-008 have closed their approved, bounded contracts; SYS-009 repository governance is being remediated.
+**Source snapshot reviewed:** SYS-008 runtime-retention implementation at `04de02588858edee5f78227615cd85273fc54d16` on `sys-008-runtime-retention`.
+**Documentation/governance snapshot:** SYS-008 docs checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288`; governance changes are staged on `sys-009-repository-governance`. Repository settings, final CI evidence, explicit MSRV, legacy formatting cleanup, and independent review remain open.
 **Scope:** lexer, parser, AST, structural validation, semantic verification, provenance, semantic model, Cognitive IR, runtime/audit/capability boundaries, project documentation, CI, branches, pull requests, and repository settings.
 
 This is a source-level audit, not a security certification. Findings below are grounded in the reviewed source and repository metadata. Where no safe reproduction was run, that is stated explicitly. The initial system-audit inspection was read-only; finding-specific source changes were made only after explicit approval and are recorded under their respective findings.
@@ -204,28 +204,40 @@ See [R79 Adversarial Runtime Audit](R79_ADVERSARIAL_AUDIT.md), R-A31.
 ### SYS-009 — Branch protection and CI coverage do not protect the active work branch
 
 **Severity:** High governance risk  
-**Status:** VERIFIED FROM LIVE GITHUB METADATA.
+**Status:** PARTIALLY REMEDIATED ON `sys-009-repository-governance`; owner-level branch protection remains BLOCKED (2026-12-04).
 
-- `main` is unprotected.
-- `r79-adversarial-ledger-identity` is unprotected.
-- The CI workflow triggers pushes to `main` and pull requests targeting `main`; the active R79 branch has no current PR and no check runs/status entries.
-- Four open pull requests (#5–#8) are drafts based on older branches; none targets the current R79 head.
-- The R79 branch is 444 commits ahead of `main`, so opening a broad PR without a consolidation/review plan would create a very large change set.
+**Live GitHub evidence:**
+- `main` reports `protected: false`.
+- No repository rulesets are configured.
+- Before this remediation, `.github/workflows/ci.yml` ran only for pushes to `main` and pull requests targeting `main`; active feature-branch pushes received no CI run.
+- Draft PRs #5–#8 all target `main` from older snapshots. PR #5 is unmergeable/dirty. PRs #7 and #8 are ancestors of the current SYS-008 line; PRs #5 and #6 are divergent older branches. None represents the current SYS-008 checkpoint.
+- The current SYS-008 head is `10cc7bef726e4d943012a5f339997dd835aa2288`. The current working tree on the maintainer's machine contains preserved formatting-only modifications and an untracked `Cargo.lock`; these are not part of the remote branch.
 
-**Recommended response:** do not merge or create a broad PR yet. Decide branch-protection requirements, ensure active feature branches receive CI, and plan a reviewed integration strategy. Do not delete old branches or close draft PRs without an explicit decision.
+**Remediation staged on `sys-009-repository-governance`:**
+- CI now triggers on pushes to every branch and pull requests targeting `main`.
+- The workflow runs formatting checks for Rust files changed by each pushed commit, then `cargo check --all-targets`, `cargo test --all-targets`, and Clippy with warnings denied.
+- Cargo build concurrency is capped at two jobs.
+- `docs/REPOSITORY_GOVERNANCE.md` records branch lifecycle, required checks, formatting debt, MSRV, lockfile, dependency, and licensing policies.
+- A single current draft integration PR is intended to replace the four obsolete drafts. Old branch refs are to be preserved.
+
+**Owner-level blocker:** the connected GitHub operations available here can inspect but cannot write branch-protection/ruleset settings. `main` must be protected manually in GitHub Settings → Branches (or Rulesets): require PRs, require the `SyntraLang CI / Format, check, test, clippy` status check, require up-to-date branches, block force pushes/deletion, and apply to administrators. Do not require self-approval in this single-maintainer repository. Until those settings are applied and read back, `main` remains unprotected.
+
+**Formatting limitation:** full-repository `cargo fmt --all -- --check` has known inherited differences. CI therefore gates changed Rust files incrementally rather than formatting unrelated legacy modules. A dedicated formatting-only cleanup remains open; this incremental gate does not prove all historical files are formatted.
+
+**Verification:** governance branch CI and the replacement integration PR must complete before this finding can close. No merge into `main` is performed by this audit.
 
 ### SYS-010 — Build and release policy remains incomplete
 
 **Severity:** Medium  
-**Status:** VERIFIED FROM REPOSITORY FILES.
+**Status:** PARTIALLY RESOLVED — policy documented; MSRV and owner decisions remain open (2026-12-04).
 
-- Both `LICENSE-MIT.txt` and `LICENSE-APACHE.txt` exist; the old claim that license texts were missing was stale and has been corrected.
-- Contribution/release licensing policy is still undecided.
-- `Cargo.toml` does not declare `rust-version`; README gives a lower bound but notes dependencies may require newer Rust.
-- No committed `Cargo.lock` or explicit lockfile policy was found on this branch; the maintainer's local untracked `Cargo.lock` remains outside the repository and must be preserved.
-- Dependency and MSRV policy remain open.
+- `Cargo.toml` declares `MIT OR Apache-2.0`; both `LICENSE-MIT.txt` and `LICENSE-APACHE.txt` exist. The earlier claim that license text files were missing was stale.
+- The crate uses Rust edition 2024, which requires at least Rust 1.85, but `rust-version` is not declared. Edition minimum is not a substitute for a tested MSRV. The exact supported MSRV remains UNVERIFIED until all targets and dependencies are tested on a clean checkout using that compiler.
+- The package currently has no application binary target and is a library crate. The documented policy is not to commit `Cargo.lock`; downstream applications own their lockfiles. The maintainer's local untracked `Cargo.lock` is preserved and must not be staged or deleted.
+- Dependency additions remain subject to need, maintenance/security, license compatibility, and local/offline suitability review.
+- The dual-license contribution model is documented; no CLA/DCO requirement is introduced.
 
-**Recommended response:** decide and document MSRV, lockfile policy for the crate/binary layout, dependency update policy, and release/contribution licensing policy.
+The policy is recorded in `docs/REPOSITORY_GOVERNANCE.md`. A later change must add a tested `rust-version` and matching CI lane before claiming a supported MSRV. Release readiness and external legal review are outside this source audit.
 
 ## Direction check
 
