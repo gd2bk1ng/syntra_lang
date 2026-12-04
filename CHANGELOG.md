@@ -18,7 +18,7 @@ All notable changes to SyntraLang are recorded here. The project is pre-1.0; ent
 - SYS-001 bounded recursive parser/AST processing with a shared depth limit, iterative AST preflight, and legacy raw-AST verifier protection.
 - SYS-002 corrected numeric separator validation and preserved the complete signed `i64` boundary by retaining checked `u64` token magnitudes. **Compatibility note:** public `TokenKind::IntLiteral` payload changed from `i64` to `u64`; AST/semantic integer values remain `i64`.
 - SYS-003 now requires identifier tokens for outer type names while preserving numeric generic arguments; the canonical `compile_source` pipeline rejects malformed numeric outer type names.
-- Latest maintainer-reported local verification at `75b183503a48027d1a98c352eb808e3cab0fd093`: parser hardening 19 passed; check and Clippy passed; all-target suite **311 passed, 0 failed**; `git diff --check` passed. The inherited R-A28-era formatting limitation remains separate. No CI success or independent security review is claimed for this checkpoint.
+- Latest maintainer-reported local verification at `75b183503a48027d1a98c352eb808e3cab0fd093`: parser hardening 19 passed; check and Clippy passed; all-target suite **316 passed, 0 failed**; `git diff --check` passed. The inherited R-A28-era formatting limitation remains separate. No CI success or independent security review is claimed for this checkpoint.
 
 ### Documentation and project presentation
 - Reconciled README and developer documentation with the integrated implementation.
