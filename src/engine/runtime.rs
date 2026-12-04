@@ -78,6 +78,12 @@ pub struct RuntimeResourceLimits {
 }
 
 impl RuntimeResourceLimits {
+    /// Create explicit lifetime limits.
+    ///
+    /// Invocation and audit limits must be nonzero because every accepted
+    /// invocation requires retained records and lifecycle audit events.
+    /// Zero capability-instance or transfer limits are valid and disable
+    /// grants or handoffs respectively.
     pub fn new(
         max_invocations: usize,
         max_capability_instances: usize,
@@ -524,13 +530,20 @@ impl RuntimeCoordinator {
     }
 
     fn reserved_audit_event_count(&self) -> usize {
-        let lifecycle = self.registry.records.values().map(|record| match record.state {
-            InvocationState::Prepared => 3,
-            InvocationState::Committed => 2,
-            InvocationState::Executing => 1,
-            InvocationState::Returned | InvocationState::Abandoned => 0,
-        }).sum::<usize>();
-        let transfers = self.capability_ledger.transfers()
+        let lifecycle = self
+            .registry
+            .records
+            .values()
+            .map(|record| match record.state {
+                InvocationState::Prepared => 3,
+                InvocationState::Committed => 2,
+                InvocationState::Executing => 1,
+                InvocationState::Returned | InvocationState::Abandoned => 0,
+            })
+            .sum::<usize>();
+        let transfers = self
+            .capability_ledger
+            .transfers()
             .filter(|record| record.state() == CapabilityTransferState::Active)
             .count();
         lifecycle + transfers
@@ -538,7 +551,9 @@ impl RuntimeCoordinator {
 
     fn ensure_audit_capacity(&self, additional: usize) -> Result<(), RuntimeError> {
         let limit = self.resource_limits.max_audit_events;
-        let occupied = self.audit_log.len()
+        let occupied = self
+            .audit_log
+            .len()
             .checked_add(self.reserved_audit_event_count())
             .and_then(|count| count.checked_add(additional))
             .ok_or(RuntimeError::AuditEventCapacityExhausted { limit })?;
