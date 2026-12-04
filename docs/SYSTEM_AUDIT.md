@@ -1,0 +1,196 @@
+# SyntraLang System Audit
+
+**Status:** IN PROGRESS — first-pass source, architecture, documentation, and repository-governance review  
+**Source snapshot reviewed:** `r79-adversarial-ledger-identity` at `9bd5ec438a08059146cdd5b75b0708de1cf73a19`  
+**Documentation/governance snapshot:** branch after documentation reconciliation through `6b8c2f4d32938f86340d4c20037d436b5b040141`  
+**Scope:** lexer, parser, AST, structural validation, semantic verification, provenance, semantic model, Cognitive IR, runtime/audit/capability boundaries, project documentation, CI, branches, pull requests, and repository settings.
+
+This is a source-level audit, not a security certification. Findings below are grounded in the reviewed source and repository metadata. Where no safe reproduction was run, that is stated explicitly. No production source code was changed as part of this audit.
+
+## Executive assessment
+
+SyntraLang remains directionally aligned with its intended role: a provider-neutral language and semantic-contract layer that cooperates with existing model providers and leaves inference, memory, adaptive planning, telemetry, and host effects to Syntra Kernel/SMAL. The crate has a small dependency set and does not embed provider SDKs or require paid inference services.
+
+The strongest engineering progress is in the canonical source pipeline, explicit proof-state wrappers, provenance indexing, separate verifier/runtime capability ledgers, host-gated provisioning, and adversarial runtime lifecycle/failure-atomicity tests.
+
+The most important remaining risks are not a reason to expand syntax or start an interpreter. They are front-end resource safety, lexical/diagnostic correctness, a forgeable semantic/IR type boundary, and missing runtime resource-retention limits. Repository governance also needs attention before any merge or release.
+
+## Findings
+
+### SYS-001 — Unbounded recursive processing of nested source
+
+<badge-placeholder/>
+
+**Severity:** High  
+**Status:** CONFIRMED BY SOURCE INSPECTION; crash reproduction intentionally not attempted.
+
+The parser has recursive paths for nested generic types, unary-expression chains, and nested blocks/expressions. The structural validator, provenance index builder, and semantic verifier recursively traverse the resulting structures. No explicit nesting-depth budget or graceful depth-exceeded diagnostic was found in these paths.
+
+Evidence:
+- `src/parser.rs`: `parse_type` recursively parses type arguments; `parse_unary` recursively parses unary operands; nested blocks recurse through statement/expression parsing.
+- `src/invariants.rs`: recursive block/expression validation and source-text traversal.
+- `src/provenance.rs`: recursive AST provenance indexing.
+- `src/verify.rs`: recursive expression inference and type analysis.
+
+Sufficiently deep untrusted input may exhaust the process stack during parsing, structural validation, provenance indexing, or semantic verification. Do not test this by deliberately crashing the maintainer's main development process.
+
+**Recommended response:** define one explicit front-end nesting budget and enforce it before recursive descent can exceed it; ensure validation/provenance/verification share compatible bounds. Add deterministic tests just below and above the limit and require a normal diagnostic rather than a process abort.
+
+### SYS-002 — Malformed numeric separator accepted despite the documented contract
+
+**Severity:** Medium  
+**Status:** CONFIRMED BY SOURCE INSPECTION; no executable reproduction run.
+
+The lexical contract explicitly lists `1._2` as invalid. The current numeric scanner rejects `_.`, repeated underscores, and trailing underscores, but does not reject an underscore immediately after a decimal point. `parse_decimal_float` ignores underscores, so the current path can interpret `1._2` as a valid float.
+
+Evidence:
+- `docs/LEXICAL_CONTRACT_MATRIX.md` lists `1._2` among representative invalid forms.
+- `src/lexer.rs`: `lex_number` validation and `parse_decimal_float`.
+- Existing malformed-number tests cover `1_.2`, `1__2`, and `1.2.3`, but omit `1._2`.
+
+**Recommended response:** add a focused regression for `1._2` and other separator-edge cases such as `._5`; correct the scanner so separators are accepted only between digits. Separately decide how the signed minimum `i64` value is represented, because the lexer parses the positive magnitude before unary minus and the positive magnitude exceeds `i64::MAX`.
+
+### SYS-003 — Numeric tokens accepted as type names
+
+**Severity:** Medium  
+**Status:** CONFIRMED PARSER/GRAMMAR MISMATCH; full-pipeline acceptance not independently executed.
+
+The implemented grammar defines `TypeRef ::= Identifier ...`, but `Parser::parse_type` also accepts `IntLiteral` and `FloatLiteral` tokens and uses their source lexemes as type names. The verifier maps unrecognized type names to `SemanticType::Unknown`; no dedicated unknown-type diagnostic was found in the reviewed path.
+
+Evidence:
+- `syntra_grammar.ebnf`, TypeRef production.
+- `src/parser.rs`, `parse_type`.
+- `src/verify.rs`, `semantic_type_from_name`.
+
+**Recommended response:** restrict type-name tokens to the grammar's identifier contract and add parser plus canonical-pipeline negative fixtures for numeric type names.
+
+### SYS-004 — Source coordinates are not consistently preserved
+
+**Severity:** Medium  
+**Status:** CONFIRMED BY SOURCE INSPECTION.
+
+Two coordinate problems remain:
+- Invalid escape spans use the opening string's line and column even though the byte range begins at the escape sequence. A multiline string or an escape later on the same line can therefore report the wrong location.
+- Several parser-created spans use hard-coded line/column values of `1, 1`, including type references, statements, symbolic expressions, and self-modification expressions.
+
+Structural validation checks byte bounds, UTF-8 boundaries, containment, and ordering, but does not recompute and verify line/column coordinates against the source.
+
+Evidence:
+- `src/lexer.rs`, `lex_string`.
+- `src/parser.rs`, `parse_type`, `parse_statement`, and relevant `parse_primary` branches.
+- `src/invariants.rs`, span validation.
+
+**Recommended response:** derive every span's line/column from the token/source position and add multiline exact-coordinate tests for invalid escapes and parser-created nodes.
+
+### SYS-005 — Diagnostic rendering emits raw source lines to terminals
+
+**Severity:** High for terminal-facing tools  
+**Status:** CONFIRMED BY SOURCE INSPECTION; no terminal payload executed.
+
+`Diagnostic::render` includes `source_line()` directly in terminal-oriented output. `source_line()` returns a slice of the original source without escaping control characters. A source file containing terminal control sequences can therefore affect the terminal displaying a diagnostic.
+
+The renderer also uses character counts for caret alignment; tabs, combining marks, and wide Unicode characters can misalign the caret.
+
+Evidence:
+- `src/diagnostics.rs`, `Diagnostic::render`, `source_line`, and caret-column calculation.
+
+**Recommended response:** escape or visibly encode control characters before terminal rendering and use a display-width-aware column calculation. Keep the original source and byte offsets unchanged for machine-readable diagnostics.
+
+### SYS-006 — SemanticProgram and CognitiveIrProgram do not enforce the claimed proof-state boundary
+
+**Severity:** High before downstream Kernel integration  
+**Status:** CONFIRMED API-SURFACE GAP; no runtime authorization bypass demonstrated.
+
+The semantic module describes `SemanticProgram` as constructed only from `VerifiedProgram`, but its fields are public. `CognitiveIrProgram` also exposes public fields and has a public `from_semantic` constructor. A caller can therefore construct semantic/IR values directly instead of obtaining them through `compile_source` / `compile_cognitive_ir`. A provenance record can be obtained from a structurally validated AST; it does not certify that caller-supplied semantic contents passed semantic verification.
+
+`RuntimeCoordinator::bind_cognitive_ir` accepts this IR type. Its documentation correctly says the binding is observational, not authorization; nevertheless, downstream consumers must not infer verified semantic contents merely from the type or its bound provenance root.
+
+Evidence:
+- `src/semantic.rs`, public `SemanticProgram` fields and `from_verified`.
+- `src/cognitive_ir.rs`, public `CognitiveIrProgram` fields and public `from_semantic`.
+- `src/pipeline.rs`, canonical compilation path.
+- `src/engine/runtime.rs`, `bind_cognitive_ir`.
+
+**Recommended response:** seal the semantic/IR construction boundary with private fields and controlled constructors/accessors or an explicit opaque verified-IR wrapper. Add external-crate compile-fail/API tests. Preserve the distinction between a verified program and provenance trust: provenance must not be silently upgraded.
+
+### SYS-007 — Cognitive IR policy values lack structural validation and versioning
+
+**Severity:** Medium; integration blocker  
+**Status:** CONFIRMED DESIGN GAP.
+
+Cognitive IR resource and execution-policy fields are public and currently have no validation method. Percentage fields use `u8` but are not constrained to 0–100; constraints can express contradictory combinations such as local-only with network allowed. The roadmap already leaves a versioned SyntraLang-to-Kernel contract open.
+
+Evidence:
+- `src/cognitive_ir.rs`, `ResourceBudget`, `ExecutionConstraints`, `ModelRequirements`, and `ExecutionPolicy`.
+- `docs/ROADMAP.md`, Stage 6 versioned IR contract.
+
+**Recommended response:** define and version the IR contract, specify canonical handling of contradictory policy fields, validate resource ranges, and require the Kernel to enforce policy against actual hardware and provider capabilities. Static declarations are not enforcement.
+
+### SYS-008 — Runtime retained state has no explicit quota or retention policy
+
+**Severity:** Medium for long-lived runtimes  
+**Status:** CONFIRMED BY SOURCE INSPECTION.
+
+Invocation records, capability instances, transfer records, and audit events are retained in maps/vectors with no configured maximum, pruning, archival, or backpressure contract. A long-lived coordinator can therefore grow monotonically with operations. This matters for the project's constrained-device goals.
+
+Evidence:
+- `src/engine/runtime.rs`, retained invocation registry and coordinator audit log.
+- `src/engine/capability_runtime.rs`, retained instance and transfer maps.
+- `src/engine/audit.rs`, `RuntimeAuditLog.events: Vec<RuntimeAuditEvent>` and unbounded append.
+
+**Recommended response:** define host/Kernel-owned quotas and lifecycle/retention semantics before production use. Audit retention must not silently discard evidence while claiming exact retained-log validation. Define what happens when capacity is exhausted and ensure rejection happens before authority state mutates.
+
+### SYS-009 — Branch protection and CI coverage do not protect the active work branch
+
+**Severity:** High governance risk  
+**Status:** VERIFIED FROM LIVE GITHUB METADATA.
+
+- `main` is unprotected.
+- `r79-adversarial-ledger-identity` is unprotected.
+- The CI workflow triggers pushes to `main` and pull requests targeting `main`; the active R79 branch has no current PR and no check runs/status entries.
+- Four open pull requests (#5–#8) are drafts based on older branches; none targets the current R79 head.
+- The R79 branch is 444 commits ahead of `main`, so opening a broad PR without a consolidation/review plan would create a very large change set.
+
+**Recommended response:** do not merge or create a broad PR yet. Decide branch-protection requirements, ensure active feature branches receive CI, and plan a reviewed integration strategy. Do not delete old branches or close draft PRs without an explicit decision.
+
+### SYS-010 — Build and release policy remains incomplete
+
+**Severity:** Medium  
+**Status:** VERIFIED FROM REPOSITORY FILES.
+
+- Both `LICENSE-MIT.txt` and `LICENSE-APACHE.txt` exist; the old claim that license texts were missing was stale and has been corrected.
+- Contribution/release licensing policy is still undecided.
+- `Cargo.toml` does not declare `rust-version`; README gives a lower bound but notes dependencies may require newer Rust.
+- No committed `Cargo.lock` or explicit lockfile policy was found on this branch; the maintainer's local untracked `Cargo.lock` remains outside the repository and must be preserved.
+- Dependency and MSRV policy remain open.
+
+**Recommended response:** decide and document MSRV, lockfile policy for the crate/binary layout, dependency update policy, and release/contribution licensing policy.
+
+## Direction check
+
+**Aligned:**
+- SyntraLang remains provider-neutral and does not depend on OpenAI, Anthropic, Gemini, or local-model SDKs.
+- The crate's direct dependencies are small and generic: `serde`, `serde_json`, and `unicode-ident`.
+- Static verification, semantic representation, Cognitive IR, and runtime capability authority are separate layers.
+- Syntra Kernel/SMAL own provider adapters, inference routing, memory, adaptive planning, telemetry, and host effects.
+- The default Cognitive IR policy is local-first, network-disabled, and paid-service-disabled; the code correctly documents that this is declarative, not enforced execution behavior.
+- The project remains pre-alpha and does not claim to be a sandbox or production execution environment.
+
+**Do not drift into yet:**
+- a general-purpose interpreter or autonomous execution engine;
+- provider SDKs or mandatory paid APIs in SyntraLang;
+- persistent memory or adaptive planner implementation inside the language crate;
+- untrusted program execution before the front-end, IR, host, and runtime boundaries are reviewed.
+
+## Recommended next stages
+
+1. **Front-end hardening:** depth limits, malformed numeric separators, type-token conformance, exact source coordinates, and safe terminal diagnostics.
+2. **IR trust and contract:** seal the semantic/IR proof-state boundary, validate policy values, and version the Kernel-facing contract.
+3. **Runtime resource policy:** define quotas, audit retention, and capacity-exhaustion semantics.
+4. **Repository governance:** CI coverage for active branches, branch protection, MSRV/dependency/lockfile policy, and an integration plan for the four draft PRs and the 444-commit R79 branch.
+
+## Verification still required
+
+This review did not execute the Rust test suite. The maintainer's latest R-A30 local evidence remains: 73 runtime unit tests passed, Clippy with warnings denied passed, and `git diff --check` passed. The full all-target suite has not been recorded after R-A30. The full formatting check still reports inherited R-A28-era differences in `src/engine/runtime.rs`. Independent external security review remains open.
+
+The next implementation step must begin with a minimal regression test or compile-fail test for the selected finding, be reviewed before production edits, and be verified on the exact resulting commit by the maintainer.
