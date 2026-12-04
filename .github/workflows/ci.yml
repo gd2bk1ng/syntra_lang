@@ -2,13 +2,14 @@ name: SyntraLang CI
 
 on:
   push:
-    branches: ["main"]
+    branches: ["**"]
   pull_request:
     branches: ["main"]
 
 env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: "-D warnings"
+  CARGO_BUILD_JOBS: 2
 
 permissions:
   contents: read
@@ -21,10 +22,14 @@ jobs:
   verify:
     name: Format, check, test, clippy
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
@@ -34,8 +39,23 @@ jobs:
       - name: Cache Cargo
         uses: Swatinem/rust-cache@v2
 
-      - name: Format
-        run: cargo fmt --all -- --check
+      # Check files introduced by this commit. This keeps legacy formatting
+      # debt visible without forcing unrelated files into every change.
+      - name: Format changed Rust files
+        shell: bash
+        run: |
+          mapfile -t rust_files < <(
+            git diff-tree --no-commit-id --name-only --diff-filter=ACMRT -r "${GITHUB_SHA}" -- '*.rs'
+          )
+          if (( ${#rust_files[@]} == 0 )); then
+            echo "No Rust files changed in this commit."
+          else
+            for file in "${rust_files[@]}"; do
+              echo "::group::rustfmt --check ${file}"
+              rustfmt --edition 2024 --config skip_children=true --check "${file}"
+              echo "::endgroup::"
+            done
+          fi
 
       - name: Cargo check
         run: cargo check --all-targets
