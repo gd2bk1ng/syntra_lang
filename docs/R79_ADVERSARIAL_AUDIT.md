@@ -1,8 +1,8 @@
 # R79 Adversarial Runtime Audit
 
-**Status:** Runtime authority regression hardening through R-A31, plus linked SYS-001/SYS-002/SYS-003 front-end findings; maintainer-reported local verification passed at the checkpoints recorded below. Independent external review remains open. The full formatting gate is still blocked by inherited R-A28-era formatting differences.  
+**Status:** Runtime authority regression hardening through R-A31, plus linked SYS-001–SYS-004 front-end findings; maintainer-reported local verification passed at the checkpoints recorded below. Independent external review remains open. The full formatting gate was not run in the latest verification cycle; inherited R-A28-era formatting differences remain a separate limitation.  
 **Branch:** `r79-adversarial-ledger-identity`  
-**Latest reviewed checkpoint:** `75b183503a48027d1a98c352eb808e3cab0fd093` (SYS-003 parser/grammar correction; R-A31 and earlier source checkpoints remain individually recorded below).  
+**Latest reviewed checkpoint:** `1e7795c09fbf0b71ed88605edf3ffb5d6e41e9c2` (SYS-004 source-coordinate correction; R-A31 and earlier source checkpoints remain individually recorded below).  
 **Audit scope:** runtime identity, capability ownership, lifecycle transitions, failure atomicity, and trusted-host provisioning.
 
 ## Scope
@@ -594,3 +594,22 @@ Three test-only regressions first reproduced numeric parameter/return type accep
 - `git diff --check`: **PASS**.
 
 The full rustfmt check was not run in this cycle; inherited R-A28-era formatting differences remain documented. No CI success or independent external security review is claimed.
+
+## SYS-004 — Source-coordinate integrity
+
+**Status: VERIFIED LOCALLY — CLOSED FOR THE REVIEWED LEXER/PARSER/AST-INVARIANT PATHS** — production checkpoint `1e7795c09fbf0b71ed88605edf3ffb5d6e41e9c2` (2026-12-04).
+
+The lexer now records the origin coordinates of an invalid escape before advancing, so multiline strings report the escape sequence's actual line and column. Parser-generated parameter, type-reference, statement, symbolic-expression, and self-modification spans use originating token coordinates rather than hard-coded `(1, 1)` values. AST invariant validation recomputes one-based line and Unicode-character column coordinates from source byte offsets and rejects inconsistent caller-built spans with `SourcePositionMismatch`. The public `Span` representation is unchanged.
+
+Three regressions reproduced the prior behavior and now pass: exact multiline invalid-escape position, parser-generated multiline/nested span coordinates (including a full `validate_program_invariants` pass), and rejection of a caller-mutated AST span whose line/column disagrees with its byte offsets.
+
+Maintainer-reported verification on the synchronized branch at `1e7795c`:
+- Focused SYS-004 regressions: **1 passed each**.
+- `cargo test --test parser_hardening`: **20 passed, 0 failed**.
+- `cargo test --test invariant_hardening`: **12 passed, 0 failed**.
+- `cargo check --all-targets`: **PASS**.
+- `cargo clippy --all-targets --all-features -- -D warnings`: **PASS**.
+- `cargo test --all-targets`: **319 passed, 0 failed** (169 library and 150 integration tests).
+- `git diff --check`: **PASS**.
+
+The full formatting check was not run; inherited R-A28-era formatting differences remain a separate limitation. No CI success or independent external security review is claimed. This closes only the reviewed source-coordinate paths; terminal control escaping and display-width-aware caret alignment remain open under SYS-005.
