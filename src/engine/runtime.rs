@@ -2022,7 +2022,7 @@ mod tests {
 
         coordinator
             .capability_ledger
-.set_transfer_state_for_test(root_to_child, CapabilityTransferState::Consumed, None)
+            .set_transfer_state_for_test(root_to_child, CapabilityTransferState::Consumed, None)
             .unwrap();
 
         let before_events = coordinator.audit_events().to_vec();
@@ -2090,7 +2090,7 @@ mod tests {
 
         coordinator
             .capability_ledger
-.set_transfer_state_for_test(root_to_child, CapabilityTransferState::Returned, Some(1))
+            .set_transfer_state_for_test(root_to_child, CapabilityTransferState::Returned, Some(1))
             .unwrap();
 
         let before_events = coordinator.audit_events().to_vec();
