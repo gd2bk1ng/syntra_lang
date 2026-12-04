@@ -1,9 +1,7 @@
-//! SYS-007 test-first contract for Cognitive IR execution-policy validation.
+//! SYS-007 contract tests for Cognitive IR execution-policy validation.
 //!
-//! This file intentionally targets the approved API contract before the
-//! production API exists. It is expected not to compile until the production
-//! implementation lands. Do not treat a compile failure here as a regression
-//! in the current baseline: this is the red phase of the test-first sequence.
+//! These tests exercise the implemented public validation API against the
+//! approved policy contract.
 //!
 //! Validation establishes internal consistency only. Authorization and actual
 //! enforcement belong to the trusted integrating host. Syntra Kernel is one
