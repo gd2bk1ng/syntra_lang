@@ -138,6 +138,7 @@ pub enum CapabilityRuntimeError {
     TransferIdExhausted,
     InstanceLimitReached { limit: usize },
     TransferLimitReached { limit: usize },
+    AuditEventCapacityExhausted { limit: usize },
     VersionExhausted,
     InvalidProvisioningAuthority,
     UnknownCapability(CapabilityInstanceId),
