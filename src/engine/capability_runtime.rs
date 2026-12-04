@@ -406,6 +406,18 @@ impl CapabilityLedger {
         F: Fn(InvocationId) -> Option<(CapabilityOwnerId, InvocationState)>,
     {
         self.validate_structure()?;
+        let resulting_transfer_count = self
+            .transfers
+            .len()
+            .checked_add(requests.len())
+            .ok_or(CapabilityRuntimeError::TransferLimitReached {
+                limit: self.max_transfers,
+            })?;
+        if resulting_transfer_count > self.max_transfers {
+            return Err(CapabilityRuntimeError::TransferLimitReached {
+                limit: self.max_transfers,
+            });
+        }
 
         let Some((source_owner, source_state)) = resolve_invocation(source_invocation) else {
             return Err(CapabilityRuntimeError::InvalidInvocationState(
@@ -509,19 +521,6 @@ impl CapabilityLedger {
         if requests.is_empty() {
             return Ok(Vec::new());
         }
-        let resulting_transfer_count = self
-            .transfers
-            .len()
-            .checked_add(requests.len())
-            .ok_or(CapabilityRuntimeError::TransferLimitReached {
-                limit: self.max_transfers,
-            })?;
-        if resulting_transfer_count > self.max_transfers {
-            return Err(CapabilityRuntimeError::TransferLimitReached {
-                limit: self.max_transfers,
-            });
-        }
-
         let next_version = self.next_version()?;
 
         // Every fallible lookup has completed in the preflight phase. The
