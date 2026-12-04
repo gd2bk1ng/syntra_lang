@@ -52,8 +52,21 @@ fn public_numeric_contract_accepts_decimal_floats() {
 }
 
 #[test]
+fn public_numeric_contract_accepts_separators_between_fraction_digits() {
+    let tokens = Lexer::new("1.2_3")
+        .tokenize()
+        .expect("underscores between fractional digits should lex");
+
+    let TokenKind::FloatLiteral(value) = tokens[0].kind else {
+        panic!("expected a float literal");
+    };
+    assert!((value - 1.23).abs() < f64::EPSILON);
+    assert_eq!(tokens[0].lexeme, "1.2_3");
+}
+
+#[test]
 fn public_numeric_contract_rejects_malformed_decimal_floats() {
-    for source in ["1.", "1_.2", "1__2", "1.2.3"] {
+    for source in ["1.", "1_.2", "1._2", "1__2", "1.2.3"] {
         assert!(
             matches!(
                 Lexer::new(source).tokenize(),
@@ -80,7 +93,7 @@ fn public_tokens_borrow_original_source() {
 
 #[test]
 fn public_string_tokens_preserve_raw_source_without_decoding() {
-    let source = String::from(r#"value "a\nb""#);
+    let source = String::from(r#"value "a\\nb""#);
     let tokens = Lexer::new(&source).tokenize().expect("source should lex");
 
     let string = tokens
@@ -88,6 +101,6 @@ fn public_string_tokens_preserve_raw_source_without_decoding() {
         .find(|token| matches!(token.kind, TokenKind::StringLiteral { .. }))
         .expect("string token");
 
-    assert_eq!(string.kind, TokenKind::StringLiteral { raw: r#"a\nb"# });
-    assert_eq!(string.lexeme, r#""a\nb""#);
+    assert_eq!(string.kind, TokenKind::StringLiteral { raw: r#"a\\nb"# });
+    assert_eq!(string.lexeme, r#""a\\nb""#);
 }
