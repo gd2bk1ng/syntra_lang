@@ -1,6 +1,6 @@
 # SyntraLang System Audit
 
-**Status:** IN PROGRESS — SYS-001 through SYS-008 have closed their approved, bounded contracts; SYS-009 repository governance is being remediated.
+**Status:** SYS-001 through SYS-008 are closed for their approved bounded contracts. SYS-009 repository governance controls are active and verified; final CI verification of the latest workflow correction is pending.
 **Source snapshot reviewed:** SYS-008 runtime-retention implementation at `04de02588858edee5f78227615cd85273fc54d16` on `sys-008-runtime-retention`.
 **Documentation/governance snapshot:** SYS-008 docs checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288`; SYS-009 changes are on `sys-009-repository-governance` and under draft integration PR #9. CI run #367 passed on PR head `da4b3318a845115c8a0f7f56fe8f047f16b56795`; the latest documentation update will receive its own CI run. Owner-applied branch protection, explicit MSRV, legacy formatting cleanup, and independent review remain open.
 **Scope:** lexer, parser, AST, structural validation, semantic verification, provenance, semantic model, Cognitive IR, runtime/audit/capability boundaries, project documentation, CI, branches, pull requests, and repository settings.
@@ -201,31 +201,46 @@ The fix is committed on R79 and locally verified. Both targeted sequential-retra
 
 See [R79 Adversarial Runtime Audit](R79_ADVERSARIAL_AUDIT.md), R-A31.
 
-### SYS-009 — Branch protection and CI coverage do not protect the active work branch
+### SYS-009 — Repository governance, branch protection, and CI coverage
 
 **Severity:** High governance risk  
-**Status:** PARTIALLY REMEDIATED ON `sys-009-repository-governance`; owner-level branch protection remains BLOCKED (2026-12-04).
+**Status:** GOVERNANCE CONFIGURATION VERIFIED; latest CI workflow correction pending fresh run (2026-12-04).
 
-**Live GitHub evidence:**
-- `main` reports `protected: false`.
-- No repository rulesets are configured.
-- Before this remediation, `.github/workflows/ci.yml` ran only for pushes to `main` and pull requests targeting `main`; active feature-branch pushes received no CI run.
-- Draft PRs #5–#8 all target `main` from older snapshots. PR #5 is unmergeable/dirty. PRs #7 and #8 are ancestors of the current SYS-008 line; PRs #5 and #6 are divergent older branches. None represents the current SYS-008 checkpoint.
-- The current SYS-008 baseline is `10cc7bef726e4d943012a5f339997dd835aa2288`. The current working tree on the maintainer's machine contains preserved formatting-only modifications and an untracked `Cargo.lock`; these are not part of the remote branch.
+**Initial findings:**
+- Before remediation, CI ran only on pushes to `main` and pull requests targeting `main`; feature-branch pushes did not receive CI.
+- `main` had no active protection ruleset.
+- The repository lacked a clear declared MSRV and synchronized lockfile/dependency/license policy.
+- Older draft PRs #5–#8 represented stale or divergent snapshots.
 
-**Remediation staged on `sys-009-repository-governance`:**
-- CI now triggers on pushes to every branch and pull requests targeting `main`.
-- The workflow runs formatting checks for Rust files changed by each pushed commit, then `cargo check --all-targets`, `cargo test --all-targets`, and Clippy with warnings denied.
-- Cargo build concurrency is capped at two jobs.
-- `docs/REPOSITORY_GOVERNANCE.md` records branch lifecycle, required checks, formatting debt, MSRV, lockfile, dependency, and licensing policies.
-- Draft integration PR #9 is open against `main`. GitHub reports it mergeable/clean and shows 68 changed files; the branch history is 650 commits ahead of `main`, so review must focus on the complete file diff and ancestry rather than treating commit count as a measure of scope.
-- Obsolete draft PRs #5–#8 were closed with supersession comments. Their source branch refs remain present; no branch was deleted or rewritten.
+**Remediation on `sys-009-repository-governance`:**
+- CI triggers on pushes to every branch and pull requests targeting `main`.
+- The Rust toolchain matrix is Rust 1.95.0 (declared MSRV) and stable.
+- The formatting gate checks all changed Rust files across the complete PR diff, or across the complete pushed commit range. It does not inspect only the last commit. This complete-range behavior is the latest workflow correction and awaits its own CI run.
+- CI runs `cargo check --all-targets`, `cargo test --all-targets`, and Clippy with `-D warnings`; Cargo build concurrency is capped at two.
+- `Cargo.toml` declares `rust-version = "1.95"`. A Rust 1.85.0 probe passed check/tests but Clippy identified APIs requiring Rust 1.95.
+- Added `docs/REPOSITORY_GOVERNANCE.md` and synchronized contributor instructions, README, changelog, implementation status, and this audit.
+- Documented the library lockfile policy, dependency review, dual licensing, PR lifecycle, and inherited formatting limitation.
+- PRs #5–#8 were closed as superseded; their branch refs remain preserved.
 
-**Owner-level blocker:** the connected GitHub operations available here can inspect but cannot write branch-protection/ruleset settings. `main` must be protected manually in GitHub Settings → Branches (or Rulesets): require PRs, require the `SyntraLang CI / Format, check, test, clippy` status check, require up-to-date branches, block force pushes/deletion, and apply to administrators. Do not require self-approval in this single-maintainer repository. Until those settings are applied and read back, `main` remains unprotected.
+**Live branch-protection readback (2026-12-04):**
+- Active ruleset: `Protect main`, ID `28747414`, targeting the default branch `main`.
+- Require pull requests before merging.
+- Require both exact status contexts: `SyntraLang CI / Format, check, test, clippy (1.95.0)` and `SyntraLang CI / Format, check, test, clippy (stable)`.
+- Strict up-to-date status-check policy enabled.
+- Force pushes and branch deletion blocked.
+- Conversation resolution required.
+- Required approving reviews: zero, appropriate for the current single-maintainer project.
+- No bypass actors configured; GitHub readback reported `current_user_can_bypass: never`.
 
-**Formatting limitation:** full-repository `cargo fmt --all -- --check` has known inherited differences. CI therefore gates changed Rust files incrementally rather than formatting unrelated legacy modules. A dedicated formatting-only cleanup remains open; this incremental gate does not prove all historical files are formatted.
+**Integration PR #9:**
+- PR #9 remains open and draft against `main`; it has not been merged.
+- GitHub reports 68 changed files and 665 commits of ancestry relative to `main`. The commit count reflects historical ancestry, not the scope of the governance delta.
+- Relative to SYS-008 documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288`, the governance delta is five files: CI workflow, CONTRIBUTING, Cargo.toml, repository governance documentation, and system audit.
+- Review must consider the full integration diff and history; do not merge solely because GitHub marks the PR mergeable.
 
-**Verification:** GitHub Actions run #367 for PR #9 at `da4b3318a845115c8a0f7f56fe8f047f16b56795` completed successfully. The single `verify` job passed all steps: changed-file rustfmt, `cargo check --all-targets`, `cargo test --all-targets`, and Clippy with `-D warnings`. A subsequent documentation-only commit triggers another run. No merge into `main` is performed by this audit.
+**Formatting limitation:** full-repository `cargo fmt --all -- --check` still has inherited differences. The scoped gate does not prove every historical Rust file is formatted. A formatting-only cleanup remains separate.
+
+**CI evidence and limitation:** governance head `592da82563c915b1a8231908c39e604084196e64` passed GitHub Actions push run #394 and PR run #395 on both Rust 1.95.0 and stable, including changed-file formatting, check, tests, and Clippy. Those runs predate the complete-range formatting correction. The latest workflow change requires fresh CI before it is considered verified. No independent external security review or production-readiness claim is made.
 
 ### SYS-010 — Build and release policy remains incomplete
 
@@ -260,11 +275,11 @@ The policy is recorded in `docs/REPOSITORY_GOVERNANCE.md`. The declared MSRV mus
 
 1. **Front-end and proof-state hardening:** SYS-001 through SYS-006 are locally verified and closed for their stated scopes.
 2. **IR trust and contract:** SYS-007 has implemented structural validation and schema-v1 envelopes; trusted-host authorization and actual enforcement remain downstream.
-3. **Runtime resource policy:** define quotas, audit retention, and capacity-exhaustion semantics.
-4. **Repository governance:** CI coverage for active branches, branch protection, MSRV/dependency/lockfile policy, and an integration plan for the four draft PRs and the 444-commit R79 branch.
+3. **Runtime resource policy:** SYS-008 lifetime quotas, audit reservations, and failure-atomic capacity exhaustion are closed for the approved contract; host-owned archival and byte-accurate memory accounting remain future work.
+4. **Repository integration:** finish the exact-head review and CI verification of PR #9 before any merge decision. Keep full-repository formatting cleanup separate.
 
 ## Verification still required
 
-The system audit is a source-level review. The latest SYS-007 maintainer-reported local verification at implementation checkpoint `d1b0657a0fead9d4e54b75a1a83017536d9ae3b1` reports characterization (5) and policy-validation (16) tests passing; all-target Clippy with `-D warnings`; `cargo test --all-targets` at **325 passed, 0 failed** (176 library and 149 integration); file-scoped rustfmt; and `git diff --check` passing. `cargo check --all-targets` passed before the final one-expression Clippy correction; Clippy subsequently compiled all targets successfully. The full `cargo fmt --all -- --check` gate was not run; inherited R-A28-era formatting differences in `src/engine/runtime.rs` remain a separate limitation. No CI success or independent external security review is claimed.
+This system audit is a bounded source-level review, not an independent external security assessment. SYS-008 maintainer-reported local verification at documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288` reports **362 passed, 0 failed** (176 library + 186 integration), plus all-target check, Clippy with warnings denied, scoped rustfmt, and `git diff --check`. SYS-009 ruleset configuration is read-back verified. GitHub Actions runs #394 and #395 passed the earlier governance head `592da82563c915b1a8231908c39e604084196e64` on Rust 1.95.0 and stable; the latest complete-range formatting workflow correction is awaiting a fresh run. Full-repository rustfmt, independent external security review, and production readiness are not claimed.
 
 The next implementation step must begin with a minimal regression test or compile-fail test for the selected finding, be reviewed before production edits, and be verified on the exact resulting commit by the maintainer.
