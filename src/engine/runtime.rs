@@ -2118,7 +2118,9 @@ mod tests {
             )
             .unwrap()[0];
 
-        coordinator.consume_capability(grandchild, capability).unwrap();
+        coordinator
+            .consume_capability(grandchild, capability)
+            .unwrap();
         let consumed = *coordinator.audit_events().last().unwrap();
         assert_eq!(consumed.kind(), RuntimeAuditEventKind::CapabilityConsumed);
         assert_eq!(consumed.transfer(), Some(child_to_grandchild));
@@ -2127,7 +2129,10 @@ mod tests {
         coordinator.return_invocation(child).unwrap();
 
         assert_eq!(
-            coordinator.capability_transfer(root_to_child).unwrap().state(),
+            coordinator
+                .capability_transfer(root_to_child)
+                .unwrap()
+                .state(),
             CapabilityTransferState::Consumed
         );
 
