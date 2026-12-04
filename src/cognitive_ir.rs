@@ -4,6 +4,8 @@
 //! selecting a foundation model, provider, network service, or runtime.
 //! Provider selection belongs downstream to the Syntra Kernel execution planner.
 
+use std::collections::BTreeSet;
+
 use crate::provenance::AstProvenanceRecord;
 use crate::semantic::SemanticProgram;
 
@@ -121,6 +123,210 @@ impl Default for ExecutionPolicy {
             resources: ResourceBudget::default(),
             constraints: ExecutionConstraints::default(),
         }
+    }
+}
+
+
+/// Current schema version for the versioned execution-policy envelope.
+pub const EXECUTION_POLICY_SCHEMA_VERSION: u32 = 1;
+
+/// A deterministic validation error for a declarative execution policy.
+///
+/// These errors describe internal policy consistency only. They do not
+/// establish authorization or prove that a trusted host enforces the policy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExecutionPolicyValidationError {
+    InvalidPercentage { field: &'static str, value: u8 },
+    LocalOnlyNetworkConflict,
+    RemoteMechanismRequiresNetwork,
+    RemoteMechanismIncompatibleWithLocalOnly,
+    PreferredMechanismNotPermitted { mechanism: ExecutionMechanism },
+    DuplicatePermittedMechanism { mechanism: ExecutionMechanism },
+    DuplicatePreferredMechanism { mechanism: ExecutionMechanism },
+    DuplicateCapability { capability: ModelCapability },
+    UnsupportedSchemaVersion { version: u32 },
+}
+
+/// An owned, internally consistent execution-policy snapshot.
+///
+/// Its fields are private and the only constructor is validation. The
+/// read-only policy reference cannot be mutated, and later changes to the
+/// original ExecutionPolicy cannot alter this snapshot.
+///
+/// This type is not an authorization token and does not prove real-world
+/// enforcement. A trusted integrating host must independently authorize and
+/// enforce resource, network, provider, storage, and residency constraints.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ValidatedExecutionPolicy {
+    policy: ExecutionPolicy,
+}
+
+impl ValidatedExecutionPolicy {
+    /// Read-only access to the validated policy snapshot.
+    pub fn policy(&self) -> &ExecutionPolicy {
+        &self.policy
+    }
+}
+
+impl ExecutionPolicy {
+    /// Validate internal consistency and create an immutable owned snapshot.
+    ///
+    /// Set-valued lists are canonicalized into enum order in the snapshot;
+    /// preferred mechanisms retain their caller-defined priority order.
+    /// None remains distinct from Some(0).
+    pub fn validate(
+        &self,
+    ) -> Result<ValidatedExecutionPolicy, Vec<ExecutionPolicyValidationError>> {
+        let mut errors = Vec::new();
+
+        for (field, value) in [
+            ("max_cpu_percent", self.resources.max_cpu_percent),
+            ("max_memory_percent", self.resources.max_memory_percent),
+            ("minimum_reliability_percent", self.model.minimum_reliability_percent),
+        ] {
+            if let Some(value) = value {
+                if value > 100 {
+                    errors.push(ExecutionPolicyValidationError::InvalidPercentage {
+                        field,
+                        value,
+                    });
+                }
+            }
+        }
+
+        if self.constraints.local_only && self.constraints.allow_network {
+            errors.push(ExecutionPolicyValidationError::LocalOnlyNetworkConflict);
+        }
+
+        if self.mechanisms.contains(&ExecutionMechanism::RemoteModel) {
+            if !self.constraints.allow_network {
+                errors.push(ExecutionPolicyValidationError::RemoteMechanismRequiresNetwork);
+            }
+            if self.constraints.local_only {
+                errors.push(
+                    ExecutionPolicyValidationError::RemoteMechanismIncompatibleWithLocalOnly,
+                );
+            }
+        }
+
+        let mut permitted = BTreeSet::new();
+        for mechanism in &self.mechanisms {
+            if !permitted.insert(*mechanism) {
+                let error = ExecutionPolicyValidationError::DuplicatePermittedMechanism {
+                    mechanism: *mechanism,
+                };
+                if !errors.contains(&error) {
+                    errors.push(error);
+                }
+            }
+        }
+
+        let mut preferred_seen = BTreeSet::new();
+        for mechanism in &self.model.preferred_mechanisms {
+            if !preferred_seen.insert(*mechanism) {
+                let error = ExecutionPolicyValidationError::DuplicatePreferredMechanism {
+                    mechanism: *mechanism,
+                };
+                if !errors.contains(&error) {
+                    errors.push(error);
+                }
+            }
+            if !permitted.contains(mechanism) {
+                let error = ExecutionPolicyValidationError::PreferredMechanismNotPermitted {
+                    mechanism: *mechanism,
+                };
+                if !errors.contains(&error) {
+                    errors.push(error);
+                }
+            }
+        }
+
+        let mut capabilities_seen = BTreeSet::new();
+        for capability in &self.model.capabilities {
+            if !capabilities_seen.insert(*capability) {
+                let error = ExecutionPolicyValidationError::DuplicateCapability {
+                    capability: *capability,
+                };
+                if !errors.contains(&error) {
+                    errors.push(error);
+                }
+            }
+        }
+
+        if !errors.is_empty() {
+            return Err(errors);
+        }
+
+        let mut policy = self.clone();
+        policy.mechanisms.sort_unstable();
+        policy.model.capabilities.sort_unstable();
+
+        Ok(ValidatedExecutionPolicy { policy })
+    }
+}
+
+/// A versioned execution-policy envelope.
+///
+/// Versioning is explicit so consumers can reject unknown contracts instead
+/// of guessing how to interpret them. This is not yet a permanent wire format.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VersionedExecutionPolicy {
+    schema_version: u32,
+    policy: ExecutionPolicy,
+}
+
+impl VersionedExecutionPolicy {
+    /// Wrap a policy in an explicit schema version.
+    pub fn new(schema_version: u32, policy: ExecutionPolicy) -> Self {
+        Self { schema_version, policy }
+    }
+
+    /// Schema version carried by this envelope.
+    pub fn schema_version(&self) -> u32 {
+        self.schema_version
+    }
+
+    /// Read-only access to the unvalidated declarative policy.
+    pub fn policy(&self) -> &ExecutionPolicy {
+        &self.policy
+    }
+
+    /// Reject unsupported versions, then validate and snapshot the policy.
+    pub fn validate(
+        &self,
+    ) -> Result<ValidatedVersionedExecutionPolicy, Vec<ExecutionPolicyValidationError>> {
+        if self.schema_version != EXECUTION_POLICY_SCHEMA_VERSION {
+            return Err(vec![
+                ExecutionPolicyValidationError::UnsupportedSchemaVersion {
+                    version: self.schema_version,
+                },
+            ]);
+        }
+
+        let policy = self.policy.validate()?;
+        Ok(ValidatedVersionedExecutionPolicy {
+            schema_version: self.schema_version,
+            policy,
+        })
+    }
+}
+
+/// A validated immutable policy snapshot with its accepted schema version.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ValidatedVersionedExecutionPolicy {
+    schema_version: u32,
+    policy: ValidatedExecutionPolicy,
+}
+
+impl ValidatedVersionedExecutionPolicy {
+    /// Accepted schema version.
+    pub fn schema_version(&self) -> u32 {
+        self.schema_version
+    }
+
+    /// Read-only validated policy snapshot.
+    pub fn policy(&self) -> &ValidatedExecutionPolicy {
+        &self.policy
     }
 }
 
