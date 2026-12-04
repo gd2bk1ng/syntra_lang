@@ -141,13 +141,15 @@ Evidence:
 ### SYS-011 — Historical terminal child transfers may block sequential capability reuse
 
 **Severity:** High for the runtime capability contract  
-**Status:** TEST-ONLY REGRESSIONS ADDED; local execution pending.
+**Status:** DEFECT REPRODUCED; PRODUCTION FIX COMMITTED; LOCAL VERIFICATION PENDING.
 
-The coordinator and ledger permit a still-executing invocation to transfer a capability to a descendant, receive it back after the child returns/abandons, and request another descendant transfer. But `CapabilityLedger::validate_structure()` checks each historical Returned/Abandoned child against the current capability instance state. While its parent transfer remains Active, it requires the instance to be exactly InTransit under that parent. A subsequent legitimate child transfer moves the instance to InTransit under a newer child, so the earlier terminal record can invalidate the ledger. The post-mutation debug assertion in `transfer_batch()` is expected to panic in debug builds; later ledger operations are expected to reject the state in release builds.
+Both sequential-retransfer regressions reproduced the failure: after a Returned or Abandoned child, a second child transfer under the still-Active parent mutated the ledger and then failed the post-mutation debug assertion in `CapabilityLedger::transfer_batch()`.
 
-No dedicated sequential-retransfer regression was found in the reviewed test names. This is not yet reproduced. The contract must be decided: support sequential child reuse and validate historical siblings correctly, or explicitly reject reuse before mutation. Never allow a mutation followed by a debug-assert failure.
+The approved contract permits sequential reuse after either Returned or Abandoned child termination. The production fix validates that the current in-transit or consumed capability path still descends from the Active parent, rather than requiring historical terminal siblings to match the current leaf transfer directly. This preserves historical records while validating current ownership ancestry.
 
-See [R79 Adversarial Runtime Audit](R79_ADVERSARIAL_AUDIT.md), R-A31. The maintainer must approve the test-only regression before source changes.
+The fix is committed on R79. Local verification is pending; untrusted execution remains disabled.
+
+See [R79 Adversarial Runtime Audit](R79_ADVERSARIAL_AUDIT.md), R-A31.
 
 ### SYS-009 — Branch protection and CI coverage do not protect the active work branch
 
