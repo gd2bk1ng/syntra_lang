@@ -1,8 +1,8 @@
 # R79 Adversarial Runtime Audit
 
-**Status:** Runtime authority regression hardening through R-A31, plus linked SYS-001–SYS-004 front-end findings; maintainer-reported local verification passed at the checkpoints recorded below. Independent external review remains open. The full formatting gate was not run in the latest verification cycle; inherited R-A28-era formatting differences remain a separate limitation.  
+**Status:** Runtime authority regression hardening through R-A31, plus linked SYS-001–SYS-005 front-end findings; maintainer-reported local verification passed at the checkpoints recorded below. Independent external review remains open. The full formatting gate was not run in the latest verification cycle; inherited R-A28-era formatting differences remain a separate limitation.  
 **Branch:** `r79-adversarial-ledger-identity`  
-**Latest reviewed checkpoint:** `1e7795c09fbf0b71ed88605edf3ffb5d6e41e9c2` (SYS-004 source-coordinate correction; R-A31 and earlier source checkpoints remain individually recorded below).  
+**Latest linked front-end checkpoint:** SYS-005 diagnostic implementation `c8028bdfbafd87a2c8d7c1d1fcf5fc2eb47b3a62`, formatting checkpoint `7c327ca3b94d9a338ac159b4e69aa04231c52207`. The runtime-ledger audit history remains on its separately identified R79 checkpoints.  
 **Audit scope:** runtime identity, capability ownership, lifecycle transitions, failure atomicity, and trusted-host provisioning.
 
 ## Scope
