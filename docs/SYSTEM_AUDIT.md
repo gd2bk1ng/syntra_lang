@@ -19,8 +19,6 @@ The most important remaining risks are not a reason to expand syntax or start an
 
 ### SYS-001 — Unbounded recursive processing of nested source
 
-<badge-placeholder/>
-
 **Severity:** High  
 **Status:** CONFIRMED BY SOURCE INSPECTION; crash reproduction intentionally not attempted.
 
