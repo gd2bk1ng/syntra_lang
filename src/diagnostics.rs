@@ -22,6 +22,7 @@ pub struct Diagnostic<'a> {
 }
 
 impl<'a> Diagnostic<'a> {
+    /// Return the original, unescaped source line. Prefer \`render\` for terminal output.
     pub fn source_line(&self) -> &'a str {
         let offset = safe_offset(self.source, self.span.start);
         let start = line_start(self.source, offset);
@@ -96,7 +97,7 @@ impl DiagnosticEngine {
             ),
             ParseError::UnexpectedToken {
                 expected, found, ..
-            } => ("SYN1002", format!("expected {expected}, found {found:?}")),
+            } => ("SYN1002", format!("expected {expected}, found {}", token_kind_label(found))),
             ParseError::NestingLimitExceeded { limit, .. } => (
                 "SYN1003",
                 format!("maximum syntax nesting depth of {limit} was exceeded"),
@@ -459,6 +460,18 @@ mod tests {
         assert!(diagnostic.message.contains("string literal"));
         assert!(!diagnostic.message.contains("private_literal"));
         assert!(!diagnostic.message.contains("private_identifier"));
+    }
+
+    #[test]
+    fn empty_highlight_uses_one_caret_after_tab_expansion() {
+        let source = "\tvalue";
+        let diagnostic = DiagnosticEngine::semantic_error(
+            source,
+            "SYNTEST",
+            "empty span",
+            Span::with_pos(1, 1, 1, 9),
+        );
+        assert!(diagnostic.render().ends_with("  |         ^"));
     }
 
 }
