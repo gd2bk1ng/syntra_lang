@@ -168,3 +168,25 @@ fn verified_program_has_read_only_boundary_accessors() {
     // The public API exposes only shared references to the AST. There is no
     // public constructor, mutable accessor, DerefMut, or AsMut implementation.
 }
+
+
+#[test]
+fn semantic_and_cognitive_ir_proof_state_is_read_only_through_public_accessors() {
+    let source = "intent release { goal deploy { description \"ship\" } }";
+    let verified = syntra_lang::compile_source(source).expect("source should verify");
+    let semantic = syntra_lang::SemanticProgram::from_verified(&verified);
+
+    assert_eq!(semantic.intents().len(), 1);
+    assert_eq!(semantic.intents()[0].name, "release");
+    assert_eq!(semantic.callables().len(), 0);
+    assert_eq!(
+        semantic.provenance().node().origin().span(),
+        verified.program().span
+    );
+
+    let ir = syntra_lang::compile_cognitive_ir(source).expect("source should lower into IR");
+    assert_eq!(ir.semantic().intents().len(), 1);
+    assert_eq!(ir.semantic().intents()[0].name, "release");
+    assert_eq!(ir.provenance(), ir.semantic().provenance());
+    assert!(ir.execution.constraints.local_only);
+}
