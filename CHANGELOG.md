@@ -4,6 +4,13 @@ All notable changes to SyntraLang are recorded here. The project is pre-1.0; ent
 
 ## Unreleased
 
+### Runtime retention and repository governance
+- SYS-008 added host-configurable lifetime quotas for invocation records, capability instances, capability transfers, and audit events; failure-atomic capacity checks; and reservations that preserve capacity for accepted invocation/transfer lifecycle events. Records are retained for the coordinator lifetime without automatic pruning. Hosts own archival and coordinator rotation.
+- SYS-009 added CI on every branch push and pull requests to `main`, checking the complete PR diff or pushed commit range for changed Rust-file formatting, then running all-target check, tests, and Clippy on Rust 1.95.0 and stable.
+- Declared Rust 1.95 as the MSRV after a Rust 1.85 probe exposed APIs requiring 1.95.
+- Added repository governance documentation for branch protection, PR lifecycle, incremental formatting, lockfile handling, dependency policy, and licensing. On 2026-12-04, the repository owner activated ruleset `Protect main` (ID `28747414`) with required PRs, both CI checks, strict up-to-date enforcement, force-push/deletion protection, and conversation resolution.
+
+
 ### Language and compiler foundation
 - Added explicit structural validation and ValidatedProgram proof-state.
 - Added canonical source-to-verified and source-to-Cognitive-IR pipelines.
@@ -36,6 +43,10 @@ All notable changes to SyntraLang are recorded here. The project is pre-1.0; ent
 ### Verification
 
 - SYS-007 maintainer-reported local verification on `sys-007-ir-policy-contract` (implementation `d1b0657a0fead9d4e54b75a1a83017536d9ae3b1`): SYS-007 characterization (5) and policy-validation (16) tests passed; `cargo check --all-targets`, Clippy with all targets/features and `-D warnings`, file-scoped rustfmt checks, and `git diff --check` passed; `cargo test --all-targets` **325 passed, 0 failed** (176 library and 149 integration). Full-repository rustfmt, CI success, and independent security review are not claimed.
+
+- SYS-008 maintainer-reported local verification on `sys-008-runtime-retention`, documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288`: **362 tests passed, 0 failed** (176 library + 186 integration); `cargo check --all-targets`, Clippy with `-D warnings`, scoped rustfmt, and `git diff --check` passed. This is local verification for that exact checkpoint.
+
+- SYS-009 CI verification on governance head `592da82563c915b1a8231908c39e604084196e64`: GitHub Actions push run #394 and pull-request run #395 both passed Rust 1.95.0 and stable lanes, including changed-file formatting, `cargo check --all-targets`, `cargo test --all-targets`, and Clippy with `-D warnings`. The later full-range formatting-gate correction is awaiting a fresh run.
 
 - SYS-006 maintainer-reported local verification: four compile-fail doctests passed; focused semantic (4), Cognitive IR (3), and validation-pipeline (9) tests passed; `cargo check --all-targets` and Clippy with all targets/features and `-D warnings` passed; `cargo test --all-targets` **327 passed, 0 failed** (176 library and 151 integration); file-scoped rustfmt and `git diff --check` passed. Implementation checkpoint `0600e8b271c4a8954bedd4fccc92b448feab9f3a`; formatting checkpoint `8210bc432b076ad104f3f7226ba62531c54be59c`. Full-repository rustfmt, CI success, and independent external security review are not claimed.
 
