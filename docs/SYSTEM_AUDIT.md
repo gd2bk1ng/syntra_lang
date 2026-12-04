@@ -20,13 +20,18 @@ The most important remaining risks are not a reason to expand syntax or start an
 ### SYS-001 — Unbounded recursive processing of nested source
 
 **Severity:** High  
-**Status:** CONFIRMED BY SOURCE INSPECTION; crash reproduction intentionally not attempted.
+**Status:** IMPLEMENTATION PUSHED; LOCAL VERIFICATION PENDING (2026-12-04).
 
-The parser has recursive paths for nested generic types, unary-expression chains, and nested blocks/expressions. The structural validator, provenance index builder, and semantic verifier recursively traverse the resulting structures. No explicit nesting-depth budget or graceful depth-exceeded diagnostic was found in these paths.
+The initial source audit confirmed unbounded recursive paths in parsing, structural validation, provenance indexing, and semantic verification. A test-only reproduction subsequently caused a stack-overflow abort, confirming the practical risk. The approved fix is now implemented on R79 at `07d13d524cc88ed5100015cbb265c1af6e5345d1` (followed by diagnostic/test refinements through `5fbcb424e0a70325ccb1b15f7515a6bb185c64b8`).
+
+The implementation defines `MAX_AST_NESTING_DEPTH = 64`, adds parser recursion guards and iterative unary parsing, and runs a shared non-recursive AST preflight before parser success, structural/source-provenance validation, provenance indexing, and the deprecated raw-AST semantic verifier. The limit is provisional pending local boundary/regression tests and full verification.
 
 Evidence:
-- `src/parser.rs`: `parse_type` recursively parses type arguments; `parse_unary` recursively parses unary operands; nested blocks recurse through statement/expression parsing.
-- `src/invariants.rs`: recursive block/expression validation and source-text traversal.
+- `src/parser.rs`: guarded recursive type, block, and expression parsing; unary prefixes are collected iteratively; both parser entry points report excess depth.
+- `src/nesting.rs`: iterative traversal over recursive type, block, and expression syntax.
+- `src/invariants.rs`: preflight occurs before recursive invariant/source-provenance validation and provenance indexing.
+- `src/verify.rs`: legacy `verify_program(&Program)` rejects over-depth caller-built ASTs before recursive verification.
+- `src/diagnostics.rs`: deterministic parser diagnostic code `SYN1003`.
 - `src/provenance.rs`: recursive AST provenance indexing.
 - `src/verify.rs`: recursive expression inference and type analysis.
 
