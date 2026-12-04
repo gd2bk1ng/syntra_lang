@@ -35,7 +35,7 @@ Live GitHub metadata was checked on 2026-12-04:
 
 Recommended `main` protection:
 - Require pull requests before merging.
-- Require both `SyntraLang CI / Format, check, test, clippy (1.85.0)` and `SyntraLang CI / Format, check, test, clippy (stable)` status checks.
+- Require both `SyntraLang CI / Format, check, test, clippy (1.95.0)` and `SyntraLang CI / Format, check, test, clippy (stable)` status checks.
 - Require the branch to be up to date before merging.
 - Block force pushes and branch deletion.
 - Apply rules to administrators as well.
@@ -71,9 +71,10 @@ Record exact commit SHA, toolchain, platform, command, and output. A successful 
 
 ## Rust version and dependency policy
 
-- `Cargo.toml` uses Rust edition 2024 and now declares `rust-version = "1.85"`.
-- The MSRV probe passed on the governance PR head with Rust 1.85.0: changed-file rustfmt, `cargo check --all-targets`, `cargo test --all-targets`, and Clippy with `-D warnings` all succeeded.
-- CI now tests both Rust 1.85.0 and stable on every branch push and pull request to `main`. Keep both matrix contexts required for `main` protection.
+- `Cargo.toml` uses Rust edition 2024 and now declares `rust-version = "1.95"`.
+- A Rust 1.85.0 probe passed formatting, check, and tests but Clippy correctly rejected APIs whose stabilization requires Rust 1.87 and Rust 1.95. The highest required stabilization is `AtomicU64::try_update` in `src/provenance.rs`, stabilized in Rust 1.95.
+- `Cargo.toml` therefore declares `rust-version = "1.95"`. The Rust 1.95.0 + stable matrix must pass all four gates before this MSRV is considered verified.
+- CI tests both Rust 1.95.0 and stable on every branch push and pull request to `main`. Keep both matrix contexts required for `main` protection.
 - Keep dependencies minimal and provider-neutral. New dependencies require a concrete need, maintenance/security review, license compatibility review, and offline/local suitability consideration.
 - Do not add provider SDKs, mandatory paid APIs, telemetry collection, or model-specific runtime dependencies to SyntraLang.
 
@@ -94,5 +95,5 @@ The maintainer's existing untracked `Cargo.lock` is preserved and must not be st
 
 1. Apply and verify the recommended `main` branch protection.
 2. Review the new CI run on the governance branch and its integration PR.
-3. Keep the Rust 1.85.0 MSRV matrix lane green and update it only through a deliberate compatibility decision.
+3. Keep the Rust 1.95.0 MSRV matrix lane green and update it only through a deliberate compatibility decision.
 4. Track the legacy full-repository formatting cleanup as a separate change.
