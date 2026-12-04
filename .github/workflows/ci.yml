@@ -57,16 +57,16 @@ jobs:
         run: |
           if [[ "$EVENT_NAME" == "pull_request" ]]; then
             git fetch --no-tags origin "$PR_BASE_REF"
-            range="$PR_BASE_SHA...$GITHUB_SHA"
+            diff_args=("$PR_BASE_SHA...$GITHUB_SHA")
           elif [[ "$PUSH_BEFORE" =~ ^0+$ ]]; then
             base="$(git merge-base origin/main "$GITHUB_SHA")"
-            range="$base...$GITHUB_SHA"
+            diff_args=("$base...$GITHUB_SHA")
           else
-            range="$PUSH_BEFORE $GITHUB_SHA"
+            diff_args=("$PUSH_BEFORE" "$GITHUB_SHA")
           fi
 
           mapfile -t rust_files < <(
-            git diff --name-only --diff-filter=ACMRT $range -- '*.rs' | sort -u
+            git diff --name-only --diff-filter=ACMRT "${diff_args[@]}" -- '*.rs' | sort -u
           )
           if (( ${#rust_files[@]} == 0 )); then
             echo "No changed Rust files in this event range."
