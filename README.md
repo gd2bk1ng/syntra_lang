@@ -27,13 +27,13 @@ The long-term design is model-agnostic. OpenAI, Anthropic, Gemini, local models,
 
 ## Current implementation
 
-The historical integrated baseline `de131804545a373378e0f8fab829bd0a65815efb` passed its complete local Rust gate and GitHub Actions run #350 on that exact commit. Since then, the `r79-adversarial-ledger-identity` branch has received runtime and front-end adversarial hardening. Latest maintainer-reported local verification is checkpoint `1e7795c09fbf0b71ed88605edf3ffb5d6e41e9c2` (2026-12-04): SYS-004 source-coordinate regressions pass; `cargo check --all-targets` passed; Clippy with all targets/features and warnings denied passed; `cargo test --all-targets` **319 passed, 0 failed** (169 library and 150 integration tests); and `git diff --check` passed. The full formatting check was not run in this cycle; inherited R-A28-era differences in `src/engine/runtime.rs` remain a separate known limitation. These are checkpoint-specific maintainer-reported results, not CI success, production-readiness, or independent security-assurance claims.
+The historical integrated baseline `de131804545a373378e0f8fab829bd0a65815efb` passed its complete local Rust gate and GitHub Actions run #350 on that exact commit. Since then, focused runtime and front-end hardening has continued on dedicated branches. Latest maintainer-reported local verification for SYS-005 is branch `sys-005-diagnostic-regressions` at formatting checkpoint `7c327ca3b94d9a338ac159b4e69aa04231c52207` (2026-12-04): 14 diagnostic tests passed; `cargo check --all-targets` passed; Clippy with all targets/features and warnings denied passed; `cargo test --all-targets` **306 passed, 0 failed** (176 library and 130 integration); `rustfmt --edition 2024 --check src/diagnostics.rs` passed; and `git diff --check` passed. The full-repository formatting gate was not run; inherited R-A28-era differences in `src/engine/runtime.rs` remain a separate limitation. These are maintainer-reported local results, not CI success, production-readiness, or independent security-assurance claims.
 
 | Area | Status | Meaning |
 |---|---|---|
 | Lexer and tokens | Implemented foundation | Unicode identifiers, literals, operators, comments, borrowed lexemes, spans, malformed-input diagnostics |
 | Parser and AST | Partial foundation | Functions, rules, intents, goals, effects, uncertainty, governance, blocks, bounded expressions/statements |
-| Parser recovery and diagnostics | Implemented foundation | Fail-fast/recovering parsing and source-aware diagnostics |
+| Parser recovery and diagnostics | Implemented foundation | Fail-fast/recovering parsing; terminal rendering escapes control characters, uses display-width-aware caret alignment, and avoids copying identifier/string token payloads into unexpected-token messages |
 | Structural validation | Implemented foundation | AST invariant validation and ValidatedProgram proof-state |
 | Semantic verification | Partial foundation | Callable/type/return-flow, epistemic, selected effect/capability, and governance checks |
 | Canonical source pipeline | Implemented foundation | validate_source, compile_source, compile_cognitive_ir |
