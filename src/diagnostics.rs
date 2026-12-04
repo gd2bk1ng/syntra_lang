@@ -347,7 +347,7 @@ mod tests {
         assert_eq!(diagnostic.source_line(), "é🙂x");
         assert_eq!(
             diagnostic.render(),
-            "error[SYNTEST]: valid unicode span\n --> 2:1 (bytes 7..13)\n  | é🙂x\n  | ^^"
+            "error[SYNTEST]: valid unicode span\n --> 2:1 (bytes 7..13)\n  | é🙂x\n  | ^^^"
         );
     }
 
