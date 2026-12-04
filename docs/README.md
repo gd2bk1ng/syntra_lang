@@ -26,6 +26,11 @@ This directory is the maintained technical documentation set. Source code and te
 - [Cognitive Syntax](COGNITIVE_SYNTAX_STAGING.md)
 - [Parser Architecture for Cognitive Primitives](PARSER_COGNITIVE_PRIMITIVES_SPEC.md)
 
+## Audit and engineering status
+
+- [System Audit](SYSTEM_AUDIT.md) — current source-level findings, repository governance, and recommended engineering order.
+- [R79 Adversarial Runtime Audit](R79_ADVERSARIAL_AUDIT.md) — runtime authority regression history through R-A30.
+
 ## Wiki source pages
 
 - [Wiki Home](../wiki/Home.md)
