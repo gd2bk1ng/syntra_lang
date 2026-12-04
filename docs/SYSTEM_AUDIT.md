@@ -2,10 +2,10 @@
 
 **Status:** IN PROGRESS — first-pass source, architecture, documentation, and repository-governance review  
 **Source snapshot reviewed:** `r79-adversarial-ledger-identity` at `86238a9e837f0114415c2e8e087bb6502c3fc26a`  
-**Documentation/governance snapshot:** audit documentation and reconciliation committed on this branch through the current audit-doc sequence (branch head is recorded in GitHub; source files remain unchanged from `9bd5ec4`).  
+**Documentation/governance snapshot:** audit documentation and reconciliation committed on this branch through the current audit-doc sequence. The reviewed source snapshot includes the approved SYS-001 front-end nesting changes; individual findings retain their own implementation and verification checkpoints.  
 **Scope:** lexer, parser, AST, structural validation, semantic verification, provenance, semantic model, Cognitive IR, runtime/audit/capability boundaries, project documentation, CI, branches, pull requests, and repository settings.
 
-This is a source-level audit, not a security certification. Findings below are grounded in the reviewed source and repository metadata. Where no safe reproduction was run, that is stated explicitly. No production source code was changed as part of this audit.
+This is a source-level audit, not a security certification. Findings below are grounded in the reviewed source and repository metadata. Where no safe reproduction was run, that is stated explicitly. The initial system-audit inspection was read-only; finding-specific source changes were made only after explicit approval and are recorded under their respective findings.
 
 ## Executive assessment
 
