@@ -162,7 +162,7 @@ pub enum RuntimeError {
     },
     AuditEventCapacityExhausted {
         limit: usize,
-    }
+    },
     RegistryIdExhausted,
     LedgerIdExhausted,
     InvocationIdExhausted,
