@@ -1,6 +1,6 @@
 use syntra_lang::{
-    compile_source, BinaryOp, Declaration, DiagnosticEngine, Expression, Lexer, Literal, Parser,
-    PipelineError, Statement,
+    compile_source, validate_program_invariants, BinaryOp, Declaration, DiagnosticEngine,
+    Expression, Lexer, Literal, Parser, PipelineError, Statement,
 };
 
 fn parse(source: &str) -> syntra_lang::Program<'_> {
@@ -417,4 +417,7 @@ fn parser_generated_parameter_type_statement_and_special_expression_spans_keep_c
         panic!("expected return statement");
     };
     assert_eq!((span.line, span.column), (10, 3));
+
+    validate_program_invariants(program, source)
+        .expect("all parser-generated span coordinates must agree with source offsets");
 }
