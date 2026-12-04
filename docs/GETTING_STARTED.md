@@ -22,7 +22,7 @@ The public canonical branch is main. For an experimental pull request, check out
 ## Build and verify
 
 ~~~bash
- # Formatting is file-scoped while inherited repository formatting debt is tracked separately; see CONTRIBUTING.md.
+# Formatting is file-scoped while inherited repository formatting debt is tracked separately; see CONTRIBUTING.md.
 cargo check --all-targets
 cargo test --all-targets
 cargo clippy --all-targets --all-features -- -D warnings
