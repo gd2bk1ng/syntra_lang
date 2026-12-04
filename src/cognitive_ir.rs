@@ -143,6 +143,23 @@ impl Default for ExecutionPolicy {
 /// let mut ir = CognitiveIrProgram::from_semantic(semantic);
 /// ir.semantic = replacement;
 /// ```
+///
+/// The root provenance must not be independently replaceable either:
+///
+/// ```compile_fail
+/// use syntra_lang::{CognitiveIrProgram, SemanticProgram, compile_source};
+///
+/// let first = compile_source(
+///     "intent first { goal deploy { description \"ship\" } }",
+/// ).unwrap();
+/// let second = compile_source(
+///     "intent second { goal deploy { description \"release\" } }",
+/// ).unwrap();
+/// let semantic = SemanticProgram::from_verified(&first);
+/// let other = SemanticProgram::from_verified(&second);
+/// let mut ir = CognitiveIrProgram::from_semantic(semantic);
+/// ir.provenance = other.provenance;
+/// ```
 #[derive(Debug, PartialEq)]
 pub struct CognitiveIrProgram<'src> {
     /// Provenance of the semantic program root carried into the IR boundary.
