@@ -409,6 +409,8 @@ impl<'a> Lexer<'a> {
                 }
                 Some('\\') => {
                     let escape_start = self.offset();
+                    let escape_line = self.line;
+                    let escape_column = self.column;
                     self.bump();
 
                     match self.peek() {
@@ -419,7 +421,7 @@ impl<'a> Lexer<'a> {
                             let end = self.offset() + other.len_utf8();
                             return Err(LexError::InvalidEscape {
                                 escape: &self.input[escape_start..end],
-                                span: self.make_span(escape_start, end, self.line, self.column),
+                                span: self.make_span(escape_start, end, escape_line, escape_column),
                             });
                         }
                         None => {
