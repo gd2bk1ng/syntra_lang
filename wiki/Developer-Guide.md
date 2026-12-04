@@ -5,7 +5,7 @@
 ~~~bash
 git clone https://github.com/gd2bk1ng/syntra_lang.git
 cd syntra_lang
-cargo fmt --all -- --check
+ # Formatting is file-scoped; see CONTRIBUTING.md for the required command.
 cargo check --all-targets
 cargo test --all-targets
 cargo clippy --all-targets --all-features -- -D warnings
@@ -13,7 +13,7 @@ cargo clippy --all-targets --all-features -- -D warnings
 
 Use canonical main for public development. For experimental work, follow the relevant pull request branch and record the exact commit SHA.
 
-The latest locally verified policy-contract checkpoint is SYS-007 on `sys-007-ir-policy-contract`, implementation `d1b0657a0fead9d4e54b75a1a83017536d9ae3b1` (2026-12-04). Cognitive IR execution policy validation checks percentage bounds, contradictory local/network settings, remote mechanism requirements, set duplicates, ordered preference membership, and schema version; successful validation returns immutable owned snapshots. Maintainer-reported local verification: characterization (5) and policy-validation (16) tests; `cargo check --all-targets`; Clippy with all targets/features and warnings denied; `cargo test --all-targets` (**325 passed, 0 failed: 176 library and 149 integration**); file-scoped rustfmt and `git diff --check`. Full-repository rustfmt, CI success, and independent security review remain unverified. Policy validation does not authorize or enforce host effects; Syntra Kernel is one possible trusted host, and other integrations must supply their own enforcement layer.
+The latest implementation milestones include SYS-007 policy validation and SYS-008 runtime-retention quotas. At SYS-008 documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288`, the maintainer reported **362 all-target tests passed, 0 failed** (176 library + 186 integration), plus all-target check, Clippy with warnings denied, scoped rustfmt, and `git diff --check`. SYS-009 adds Rust 1.95/stable CI and an active `Protect main` ruleset (ID 28747414). The latest full-range formatting-gate correction is awaiting fresh CI. Policy validation does not authorize or enforce host effects; Syntra Kernel is one possible trusted host, and other integrations must supply their own enforcement layer.
 
 ## Current code layers
 
