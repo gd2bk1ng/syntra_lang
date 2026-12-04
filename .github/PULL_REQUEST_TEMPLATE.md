@@ -14,7 +14,7 @@ Describe relevant invariants and authority boundaries.
 
 ## Verification
 
-- [ ] cargo fmt --all -- --check
+- [ ] File-scoped rustfmt checks passed for every changed Rust file (see CONTRIBUTING.md)
 - [ ] cargo check --all-targets
 - [ ] cargo test --all-targets
 - [ ] cargo clippy --all-targets --all-features -- -D warnings
