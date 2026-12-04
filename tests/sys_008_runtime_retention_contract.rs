@@ -4,7 +4,8 @@
 //! reservations. They intentionally exercise public APIs only.
 
 use syntra_lang::{
-    CapabilityId, CapabilityTransferRequest, RuntimeCoordinator, RuntimeResourceLimits,
+    CapabilityId,
+    engine::{CapabilityTransferRequest, InvocationId, RuntimeCoordinator, RuntimeResourceLimits},
 };
 
 fn limits(
@@ -17,7 +18,7 @@ fn limits(
         .expect("test limits should be valid")
 }
 
-fn start_root(coordinator: &mut RuntimeCoordinator) -> syntra_lang::InvocationId {
+fn start_root(coordinator: &mut RuntimeCoordinator) -> InvocationId {
     let root = coordinator.prepare_root().expect("prepare root");
     coordinator.commit(root).expect("commit root");
     coordinator.begin_execution(root).expect("start root");
