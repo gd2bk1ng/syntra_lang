@@ -389,10 +389,28 @@ fn parser_generated_parameter_type_statement_and_special_expression_spans_keep_c
         panic!("expected function");
     };
 
-    assert_eq!((function.params[0].span.line, function.params[0].span.column), (3, 3));
-    assert_eq!((function.params[0].ty.span.line, function.params[0].ty.span.column), (3, 10));
-    assert_eq!((function.params[0].ty.arguments[0].span.line, function.params[0].ty.arguments[0].span.column), (4, 5));
-    assert_eq!((function.params[0].ty.arguments[1].span.line, function.params[0].ty.arguments[1].span.column), (5, 5));
+    assert_eq!(
+        (function.params[0].span.line, function.params[0].span.column),
+        (3, 3)
+    );
+    assert_eq!(
+        (function.params[0].ty.span.line, function.params[0].ty.span.column),
+        (3, 10)
+    );
+    assert_eq!(
+        (
+            function.params[0].ty.arguments[0].span.line,
+            function.params[0].ty.arguments[0].span.column
+        ),
+        (4, 5)
+    );
+    assert_eq!(
+        (
+            function.params[0].ty.arguments[1].span.line,
+            function.params[0].ty.arguments[1].span.column
+        ),
+        (5, 5)
+    );
 
     let Statement::Let {
         span: let_span,
