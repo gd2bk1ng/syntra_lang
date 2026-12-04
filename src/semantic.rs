@@ -15,6 +15,35 @@ use crate::tokens::Span;
 use crate::verify::VerifiedProgram;
 
 /// A verified, normalized semantic view of a SyntraLang program.
+///
+/// External callers must not be able to mutate the semantic result after
+/// verification:
+///
+/// ```compile_fail
+/// use syntra_lang::{SemanticProgram, compile_source};
+///
+/// let verified = compile_source(
+///     "intent release { goal deploy { description \"ship\" } }",
+/// ).unwrap();
+/// let mut semantic = SemanticProgram::from_verified(&verified);
+/// semantic.intents.clear();
+/// ```
+///
+/// Nor may callers construct a replacement proof-state value directly:
+///
+/// ```compile_fail
+/// use syntra_lang::{SemanticProgram, compile_source};
+///
+/// let verified = compile_source(
+///     "intent release { goal deploy { description \"ship\" } }",
+/// ).unwrap();
+/// let original = SemanticProgram::from_verified(&verified);
+/// let forged = SemanticProgram {
+///     provenance: original.provenance,
+///     callables: Vec::new(),
+///     intents: Vec::new(),
+/// };
+/// ```
 #[derive(Debug, PartialEq)]
 pub struct SemanticProgram<'src> {
     pub provenance: AstProvenanceRecord,
