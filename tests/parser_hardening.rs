@@ -1,6 +1,6 @@
 use syntra_lang::{
-    compile_source, validate_program_invariants, BinaryOp, Declaration, DiagnosticEngine,
-    Expression, Lexer, Literal, Parser, PipelineError, Statement,
+    BinaryOp, Declaration, DiagnosticEngine, Expression, Lexer, Literal, Parser, PipelineError,
+    Statement, compile_source, validate_program_invariants,
 };
 
 fn parse(source: &str) -> syntra_lang::Program<'_> {
@@ -329,10 +329,7 @@ fn parser_rejects_negative_integer_overflow() {
 
 #[test]
 fn parser_rejects_numeric_literals_as_outer_parameter_type_names() {
-    for source in [
-        "fn f(value: 123) {}",
-        "fn f(value: 1.5) {}",
-    ] {
+    for source in ["fn f(value: 123) {}", "fn f(value: 1.5) {}"] {
         assert!(
             public_parser_rejects_source(source),
             "parser accepted numeric type name in: {source}"
@@ -342,10 +339,7 @@ fn parser_rejects_numeric_literals_as_outer_parameter_type_names() {
 
 #[test]
 fn parser_rejects_numeric_literals_as_outer_return_type_names() {
-    for source in [
-        "fn f() -> 123 {}",
-        "fn f() -> 1.5 {}",
-    ] {
+    for source in ["fn f() -> 123 {}", "fn f() -> 1.5 {}"] {
         assert!(
             public_parser_rejects_source(source),
             "parser accepted numeric return type name in: {source}"
@@ -367,7 +361,6 @@ fn canonical_pipeline_rejects_numeric_outer_type_names() {
         );
     }
 }
-
 
 #[test]
 fn parser_generated_parameter_type_statement_and_special_expression_spans_keep_coordinates() {
@@ -394,7 +387,10 @@ fn parser_generated_parameter_type_statement_and_special_expression_spans_keep_c
         (3, 3)
     );
     assert_eq!(
-        (function.params[0].ty.span.line, function.params[0].ty.span.column),
+        (
+            function.params[0].ty.span.line,
+            function.params[0].ty.span.column
+        ),
         (3, 10)
     );
     assert_eq!(
@@ -414,18 +410,26 @@ fn parser_generated_parameter_type_statement_and_special_expression_spans_keep_c
 
     let Statement::Let {
         span: let_span,
-        value: Some(Expression::Symbolic { span: symbolic_span, .. }),
+        value:
+            Some(Expression::Symbolic {
+                span: symbolic_span,
+                ..
+            }),
         ..
-    } = &function.body.statements[0] else {
+    } = &function.body.statements[0]
+    else {
         panic!("expected symbolic let statement");
     };
     assert_eq!((let_span.line, let_span.column), (8, 3));
     assert_eq!((symbolic_span.line, symbolic_span.column), (8, 11));
 
     let Statement::Expression {
-        expression: Expression::SelfModify { span: modify_span, .. },
+        expression: Expression::SelfModify {
+            span: modify_span, ..
+        },
         span: statement_span,
-    } = &function.body.statements[1] else {
+    } = &function.body.statements[1]
+    else {
         panic!("expected self-modification expression statement");
     };
     assert_eq!((statement_span.line, statement_span.column), (9, 3));
