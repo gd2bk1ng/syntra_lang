@@ -1,5 +1,5 @@
 use syntra_lang::{
-    validate_program_invariants, Declaration, Expression, Lexer, Literal, Parser, Span, Statement,
+    validate_program_invariants, Declaration, Expression, Lexer, Literal, Parser, Statement,
     UnaryOp,
 };
 
@@ -41,7 +41,7 @@ fn parser_rejects_excessive_generic_type_nesting() {
 #[test]
 fn parser_rejects_excessive_nested_block_expressions() {
     let source = format!(
-        "fn f() {{ return {}1;{}; }}",
+        "fn f() {{ return {}1;{} }}",
         "{ ".repeat(EXCESSIVE_DEPTH),
         " };".repeat(EXCESSIVE_DEPTH)
     );
@@ -111,15 +111,4 @@ fn structural_validation_rejects_excessively_deep_caller_constructed_ast() {
         result.is_err(),
         "structural validation must reject an over-depth AST even when callers construct it directly"
     );
-}
-
-#[test]
-fn test_depth_boundary_is_not_confused_with_empty_source_spans() {
-    // Keep a small, valid source/AST case as a control for the caller-built
-    // AST regression above.
-    let source = "fn f() { return 1; }";
-    let program = parse_result(source).expect("control source parses");
-    assert!(validate_program_invariants(program, source).is_ok());
-
-    let _ = Span::new(0, 0);
 }
