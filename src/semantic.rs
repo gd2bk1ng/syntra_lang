@@ -46,12 +46,27 @@ use crate::verify::VerifiedProgram;
 /// ```
 #[derive(Debug, PartialEq)]
 pub struct SemanticProgram<'src> {
-    pub provenance: AstProvenanceRecord,
-    pub callables: Vec<SemanticCallable<'src>>,
-    pub intents: Vec<SemanticIntent<'src>>,
+    provenance: AstProvenanceRecord,
+    callables: Vec<SemanticCallable<'src>>,
+    intents: Vec<SemanticIntent<'src>>,
 }
 
 impl<'src> SemanticProgram<'src> {
+    /// Provenance record for the verified program root.
+    pub fn provenance(&self) -> &AstProvenanceRecord {
+        &self.provenance
+    }
+
+    /// Read-only callable declarations derived from the verified program.
+    pub fn callables(&self) -> &[SemanticCallable<'src>] {
+        &self.callables
+    }
+
+    /// Read-only intents derived from the verified program.
+    pub fn intents(&self) -> &[SemanticIntent<'src>] {
+        &self.intents
+    }
+
     /// Lower a verified program into the semantic model.
     ///
     /// This conversion is intentionally infallible: semantic verification has
@@ -511,8 +526,8 @@ mod tests {
         let verified = compile_source(source).expect("fixture should verify");
         let model = SemanticProgram::from_verified(&verified);
 
-        assert_eq!(model.intents.len(), 1);
-        let intent = &model.intents[0];
+        assert_eq!(model.intents().len(), 1);
+        let intent = &model.intents()[0];
         assert_eq!(intent.name, "release");
         assert_eq!(intent.goals[0].description, Some("ship"));
         assert_eq!(intent.effects[0].name, "network");
@@ -537,14 +552,14 @@ mod tests {
         let model = SemanticProgram::from_verified(&verified);
         let context = verified.validated_program().provenance().context();
 
-        assert_eq!(model.provenance.kind(), AstArtifactKind::Program);
-        assert_eq!(model.provenance.node().origin().context(), context);
+        assert_eq!(model.provenance().kind(), AstArtifactKind::Program);
+        assert_eq!(model.provenance().node().origin().context(), context);
         assert_eq!(
             model.provenance.node().origin().span(),
             verified.program().span
         );
 
-        let callable = &model.callables[0];
+        let callable = &model.callables()[0];
         assert_eq!(callable.provenance.kind(), AstArtifactKind::Function);
         assert_eq!(callable.provenance.node().origin().span(), callable.span);
         assert_eq!(
