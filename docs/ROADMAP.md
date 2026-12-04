@@ -50,7 +50,7 @@ This roadmap is directional, not a delivery-date promise. A stage is complete on
 - [x] VerifiedProgram proof-state boundary.
 - [x] Seal the public `SemanticProgram` / `CognitiveIrProgram` proof-state fields with read-only accessors and canonical constructors. **SYS-006 VERIFIED LOCALLY:** four compile-fail doctests, positive accessor/lowering coverage, check, Clippy, and all-target suite (**327 passed, 0 failed**); see `docs/SYSTEM_AUDIT.md`.
 - [x] Normalized semantic model derived from verified programs.
-- [x] Provider-neutral Cognitive IR contract, including versioned structural policy validation and immutable validated snapshots. **SYS-007 VERIFIED LOCALLY (2026-12-04):** five characterization tests and 16 policy-validation tests pass; all-target check, Clippy (`-D warnings`), and all-target suite (**325 passed, 0 failed**) pass; see `docs/SYSTEM_AUDIT.md` and `docs/IMPLEMENTATION_STATUS.md`. Host authorization/enforcement remains downstream and is not implemented here.
+- [x] Provider-neutral Cognitive IR contract, including versioned structural policy validation and immutable validated snapshots. **SYS-007 VERIFIED LOCALLY (2026-12-04):** five characterization tests and 16 policy-validation tests pass; all-target check passed before the final one-expression Clippy correction; Clippy (`-D warnings`) and all-target suite (**325 passed, 0 failed**) pass after it; see `docs/SYSTEM_AUDIT.md` and `docs/IMPLEMENTATION_STATUS.md`. Host authorization/enforcement remains downstream and is not implemented here.
 - [ ] Audit semantic soundness and diagnostic completeness.
 - [ ] Expand conformance fixtures for every semantic rule.
 - [ ] Define compatibility/versioning policy for semantic and IR contracts.
