@@ -18,7 +18,16 @@ fn add_unary_depth(program: &mut Program<'_>, depth: usize) {
     let Statement::Return { value, .. } = &mut function.body.statements[0] else {
         panic!("expected return statement");
     };
-    let span = value.span();
+    let span = match value {
+        Expression::Identifier(_, span)
+        | Expression::Literal(_, span)
+        | Expression::Call { span, .. }
+        | Expression::Unary { span, .. }
+        | Expression::Binary { span, .. }
+        | Expression::Symbolic { span, .. }
+        | Expression::SelfModify { span, .. } => *span,
+        Expression::Block(block) => block.span,
+    };
     let mut nested = Expression::Literal(Literal::Integer(1), span);
     for _ in 0..depth {
         nested = Expression::Unary {
