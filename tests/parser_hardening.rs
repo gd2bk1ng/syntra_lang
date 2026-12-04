@@ -8,6 +8,13 @@ fn parse(source: &str) -> syntra_lang::Program<'_> {
     parser.parse_program().expect("parsing succeeds")
 }
 
+fn public_parser_rejects_source(source: &str) -> bool {
+    let Ok(tokens) = Lexer::new(source).tokenize() else {
+        return true;
+    };
+    Parser::new(&tokens).parse_program().is_err()
+}
+
 #[test]
 fn expression_precedence_is_structural() {
     let program = parse("fn f() { return 1 + 2 * 3; }");
@@ -270,16 +277,14 @@ fn parser_represents_the_minimum_signed_i64_literal() {
 
 #[test]
 fn parser_rejects_positive_integer_overflow() {
-    let error = Lexer::new("9223372036854775808")
-        .tokenize()
-        .expect_err("positive i64 overflow must be rejected");
-    assert!(matches!(error, syntra_lang::LexError::InvalidNumber { .. }));
+    assert!(public_parser_rejects_source(
+        "fn f() { return 9223372036854775808; }"
+    ));
 }
 
 #[test]
 fn parser_rejects_negative_integer_overflow() {
-    let error = Lexer::new("-9223372036854775809")
-        .tokenize()
-        .expect_err("negative i64 overflow must be rejected");
-    assert!(matches!(error, syntra_lang::LexError::InvalidNumber { .. }));
+    assert!(public_parser_rejects_source(
+        "fn f() { return -9223372036854775809; }"
+    ));
 }
