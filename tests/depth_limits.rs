@@ -1,6 +1,6 @@
 use syntra_lang::{
-    validate_program_invariants, Declaration, Expression, Lexer, Literal, Parser, Program,
-    SemanticVerifier, Statement, UnaryOp, MAX_AST_NESTING_DEPTH,
+    validate_program_invariants, AstInvariantKind, Declaration, Expression, Lexer, Literal,
+    Parser, Program, SemanticVerifier, Statement, UnaryOp, MAX_AST_NESTING_DEPTH,
 };
 
 const EXCESSIVE_DEPTH: usize = MAX_AST_NESTING_DEPTH + 16;
@@ -94,6 +94,19 @@ fn parser_rejects_excessive_nested_self_modify_patches() {
 }
 
 #[test]
+fn parser_rejects_deep_left_associative_binary_ast_after_iterative_preflight() {
+    let operands = std::iter::repeat("1")
+        .take(MAX_AST_NESTING_DEPTH + 4)
+        .collect::<Vec<_>>()
+        .join(" + ");
+    let source = format!("fn f() {{ return {operands}; }}");
+    assert!(matches!(
+        parse_result(&source),
+        Err(syntra_lang::ParseError::NestingLimitExceeded { .. })
+    ));
+}
+
+#[test]
 fn parser_rejects_mixed_nesting_before_recursive_descent_overflows() {
     let call_depth = MAX_AST_NESTING_DEPTH / 2;
     let unary_depth = MAX_AST_NESTING_DEPTH / 2;
@@ -130,10 +143,10 @@ fn structural_validation_rejects_excessively_deep_caller_constructed_ast() {
     let mut program = parse_result(source).expect("shallow baseline parses");
     add_unary_depth(&mut program, MAX_AST_NESTING_DEPTH);
     let result = validate_program_invariants(program, source);
-    assert!(
-        result.is_err(),
-        "structural validation must reject an over-depth caller-built AST before recursive validation"
+    let report = result.expect_err(
+        "structural validation must reject an over-depth caller-built AST before recursive validation",
     );
+    assert_eq!(report.errors[0].kind, AstInvariantKind::ExcessiveNesting);
 }
 
 #[test]
