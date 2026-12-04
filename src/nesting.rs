@@ -105,7 +105,17 @@ pub(crate) fn excessive_nesting_span<'src>(
             }
             AstNode::Expression(expression) => {
                 if depth > MAX_AST_NESTING_DEPTH {
-                    return Some(expression.span());
+                    let span = match expression {
+                        Expression::Identifier(_, span)
+                        | Expression::Literal(_, span)
+                        | Expression::Call { span, .. }
+                        | Expression::Unary { span, .. }
+                        | Expression::Binary { span, .. }
+                        | Expression::Symbolic { span, .. }
+                        | Expression::SelfModify { span, .. } => *span,
+                        Expression::Block(block) => block.span,
+                    };
+                    return Some(span);
                 }
                 match expression {
                     Expression::Call {
