@@ -70,6 +70,7 @@ This roadmap is directional, not a delivery-date promise. A stage is complete on
 - [ ] Correct source line/column propagation and sanitize terminal diagnostics.
 - [ ] Seal the `SemanticProgram` / `CognitiveIrProgram` proof-state boundary and validate/version the Kernel-facing IR policy contract.
 - [ ] Define runtime invocation, capability, transfer, and audit-log quotas/retention semantics.
+- [ ] Resolve R-A31: test and define sequential child-transfer reuse after return/abandonment under an active parent.
 - [ ] Resolve the source-level findings in `docs/SYSTEM_AUDIT.md` before any untrusted execution or broad interpreter work.
 
 ## Stage 5 — Execution and developer tooling
