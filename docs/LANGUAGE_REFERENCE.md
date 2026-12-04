@@ -94,6 +94,25 @@ let cognitive_ir = compile_cognitive_ir(source)?;
 
 These APIs do not execute source or select a model provider.
 
+## Semantic and Cognitive IR proof-state API
+
+The normalized semantic model and Cognitive IR preserve a read-only proof-state boundary:
+
+~~~rust
+let semantic = verified.to_semantic();
+let provenance = semantic.provenance();
+let callables = semantic.callables();
+let intents = semantic.intents();
+
+let ir = compile_cognitive_ir(source)?;
+let ir_provenance = ir.provenance();
+let ir_semantic = ir.semantic();
+~~~
+
+Use `SemanticProgram::from_verified` as the public semantic construction path and `CognitiveIrProgram::from_semantic` as the lowering path. The fields `SemanticProgram.provenance`, `.callables`, and `.intents`, plus `CognitiveIrProgram.provenance` and `.semantic`, are private. Their accessors return immutable references or slices. `CognitiveIrProgram.execution` remains publicly configurable because it represents declarative execution policy rather than proof-bearing semantic contents.
+
+**Downstream Rust API migration (intentional breaking change):** replace direct field reads such as `program.intents` with `program.intents()`; similarly use `program.provenance()`, `program.callables()`, `ir.semantic()`, and `ir.provenance()`. Code that constructed these structs directly or replaced those fields must migrate to the canonical verified-source pipeline. This API boundary does not prove semantic soundness, authenticate provenance, authorize runtime execution, or enforce the declarative policy.
+
 ## Cognitive IR contract
 
 The IR can describe model capabilities (text generation, structured output, reasoning, vision, audio, tool calling, long context), execution mechanisms (deterministic, cache, memory, local model, large local model, hybrid, remote model), resource budgets (CPU, memory, latency, energy, cost), and constraints (local-only, network, paid services, audit trail).
