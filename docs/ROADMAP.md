@@ -63,6 +63,15 @@ This roadmap is directional, not a delivery-date promise. A stage is complete on
 - [ ] Define trusted host bootstrap and audited host-effect adapter contract.
 - [x] Keep untrusted program execution disabled pending independent review of runtime authority, isolation, and host effects.
 
+### Cross-cutting hardening before execution work
+
+- [ ] Bound parser, AST validation, provenance indexing, and semantic-verifier nesting depth; return a normal diagnostic on limit exhaustion.
+- [ ] Reconcile numeric separator implementation with `docs/LEXICAL_CONTRACT_MATRIX.md` and reject numeric tokens in type positions.
+- [ ] Correct source line/column propagation and sanitize terminal diagnostics.
+- [ ] Seal the `SemanticProgram` / `CognitiveIrProgram` proof-state boundary and validate/version the Kernel-facing IR policy contract.
+- [ ] Define runtime invocation, capability, transfer, and audit-log quotas/retention semantics.
+- [ ] Resolve the source-level findings in `docs/SYSTEM_AUDIT.md` before any untrusted execution or broad interpreter work.
+
 ## Stage 5 — Execution and developer tooling
 
 - [ ] Define minimal interpreter/backend contract.
