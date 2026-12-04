@@ -25,7 +25,7 @@ Historical baseline: the general implementation matrix below was last reconciled
 | Provider-neutral Cognitive IR | Implemented contract | Capabilities, execution mechanisms, resource budgets, network/cost/audit constraints; no inference engine |
 | Invocation lifecycle coordinator | Implemented foundation | Registry-qualified IDs, parent-child lifecycle, terminal-state constraints |
 | Runtime capability ledger | Implemented foundation | Separate from verifier ledger; unique instances, ownership, affine transfer/consume, staged termination/abandonment, and host-manager-gated provisioning |
-| Runtime audit boundary | Implemented foundation (R-A1–R-A28 VERIFIED LOCALLY) | Observational event vocabulary, typed cross-domain references, coordinator-bound program provenance, lifecycle and capability observations; generated audit/reference-model comparison and deterministic batch/nested termination ordering coverage; no authority, effect proof, persistence, or host authentication |
+| Runtime audit boundary | Implemented foundation (R-A1–R-A30 targeted local verification; see audit record) | Observational event vocabulary, typed cross-domain references, coordinator-bound program provenance, lifecycle and capability observations; generated audit/reference-model comparison and deterministic batch/nested termination ordering coverage; no authority, effect proof, persistence, or host authentication |
 | Foundation-model/provider adapters | Not implemented here | Syntra Kernel / SMAL responsibility |
 | Local inference engines | Not implemented here | Kernel/provider integration responsibility |
 | Persistent semantic/episodic memory | Not implemented here | Kernel responsibility |
@@ -917,3 +917,52 @@ The maintainer synchronized the feature branch and reported:
 The behavior gates were run on the synchronized production fix before the final formatting-only reconciliation; formatting and whitespace gates passed afterward. The working tree retains the local rustfmt-only changes in `src/engine/runtime.rs` and the intentionally preserved untracked `Cargo.lock`. This is maintainer-reported local verification, not CI success or independent security review.
 
 R-A28 is a bounded structural-consistency preflight at capability grant and consume boundaries. It does not establish host authentication, provenance authenticity, cryptographic integrity, durable persistence, proof of external effects, CI success, independent security review, or production readiness.
+
+
+## R-A29 — Consumed-transfer ancestor lifecycle validation
+
+**Status: VERIFIED LOCALLY; compatibility refined by R-A30** — production checkpoint `060ae8acc16138b50d1c41e34d4dda9147225148` (2026-12-03).
+
+### Finding and correction
+
+State-backed validation checked the lifecycle state of a consumed transfer's direct parent and higher ancestors. The initial R-A29 correction rejected non-Active parents and ancestors. That closed a retained-state consistency gap for Returned and Abandoned ancestors, but it also treated `Consumed` as invalid. R-A30 subsequently established that `Consumed` can be a legitimate historical state after normal descendant-first invocation termination. The final rule is recorded under R-A30 below.
+
+The original negative cases used private test-only retained-state mutation. They do not show that public APIs permit arbitrary transfer-state mutation.
+
+## R-A30 — Preserve valid historical consumed events after ancestor consumption
+
+**Status: VERIFIED LOCALLY (targeted runtime gates)** — final formatting checkpoint `9bd5ec438a08059146cdd5b75b0708de1cf73a19` (2026-12-04 UTC).
+
+### Finding
+
+The R-A29 lifecycle check was too strict for historical `CapabilityConsumed` events. A legitimate descendant consumption can be followed by normal descendant-first invocation termination, which changes an ancestor transfer to `Consumed`. State-backed validation must accept that historical event while still rejecting ancestry containing `Returned` or `Abandoned` transfers.
+
+### Final invariant
+
+- For `CapabilityTransferStarted`, every non-direct ancestor transfer must remain `Active`.
+- For `CapabilityConsumed`, ancestors in `Active` or `Consumed` are compatible with the retained historical event.
+- `Returned` and `Abandoned` direct parents or higher ancestors remain incompatible.
+- Transfer identity, ledger qualification, owner binding, capability association, and invocation ancestry checks remain in force.
+
+This is a retained-state compatibility check. It does not reconstruct exact chronology or prove causal ordering, host trust, authorization, or external effects.
+
+### Regression coverage
+
+- `state_backed_audit_validation_accepts_consumed_event_after_ancestor_termination` reproduces normal descendant consumption followed by ancestor termination and requires the historical event to remain valid.
+- `state_backed_audit_validation_rejects_consumed_transfer_with_terminal_parent` rejects both Returned and Abandoned direct parents.
+- `state_backed_audit_validation_rejects_consumed_transfer_with_terminal_ancestor` rejects both Returned and Abandoned higher ancestors.
+
+The obsolete synthetic expectation that a Consumed parent must be rejected was removed because it contradicted the legitimate historical lifecycle.
+
+### Local verification
+
+The maintainer reported on the R-A30 behavior checkpoint:
+
+- all three focused R-A30 regressions — **PASS**;
+- `cargo test --lib engine::runtime::tests` — **73 passed, 0 failed**;
+- `cargo clippy --all-targets --all-features -- -D warnings` — **PASS**;
+- `git diff --check` — **PASS**.
+
+The final commit `9bd5ec4` contains only formatting corrections to the R-A30 regression tests after those behavior gates. `cargo fmt --all -- --check` still reports inherited R-A28-era formatting differences elsewhere in `src/engine/runtime.rs`; no R-A30-specific formatting differences remain. A full `cargo test --all-targets` run has not been recorded after R-A30 and is not claimed here.
+
+R-A30 is bounded audit-consistency validation. It does not establish independent security review, production readiness, host authentication, cryptographic integrity, durable persistence, or proof of external effects.
