@@ -27,7 +27,7 @@ The long-term design is model-agnostic. OpenAI, Anthropic, Gemini, local models,
 
 ## Current implementation
 
-The historical integrated baseline `de131804545a373378e0f8fab829bd0a65815efb` passed its complete local Rust gate and GitHub Actions run #350 on that exact commit. Since then, focused runtime and front-end hardening has continued on dedicated branches. Latest maintainer-reported local verification for SYS-007 is branch `sys-007-ir-policy-contract`, implementation checkpoint `d1b0657a0fead9d4e54b75a1a83017536d9ae3b1` (2026-12-04): five characterization tests and 16 policy-validation tests passed; `cargo check --all-targets` passed before the final one-expression Clippy correction; Clippy with all targets/features and warnings denied and `cargo test --all-targets` **325 passed, 0 failed** (176 library and 149 integration); file-scoped rustfmt and `git diff --check` passed. Project documentation has been reconciled with SYS-007 on this branch. Full-repository formatting, CI success, production enforcement, and independent security review are not claimed. Known inherited formatting differences outside the SYS-007 files remain a separate limitation.
+The latest verified implementation checkpoints include SYS-007 policy validation and SYS-008 runtime-retention quotas. On `sys-008-runtime-retention`, the maintainer reported **362 tests passed, 0 failed** (176 library + 186 integration), plus `cargo check --all-targets`, Clippy with all targets/features and `-D warnings`, scoped rustfmt checks, and `git diff --check` at the SYS-008 documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288`. SYS-009 adds branch-wide CI, a Rust 1.95 MSRV, and repository governance. The exact governance head `592da82563c915b1a8231908c39e604084196e64` passed GitHub Actions run #394 (push) and #395 (pull request) on both Rust 1.95.0 and stable. Later CI changes in this PR are pending their own run. The repository remains pre-alpha; CI and bounded audit results do not establish production readiness, trusted-host enforcement, or independent security review.
 
 | Area | Status | Meaning |
 |---|---|---|
@@ -49,12 +49,12 @@ See [Implementation Status](docs/IMPLEMENTATION_STATUS.md) for the detailed boun
 
 ## Quick start
 
-Requirements: Rust stable with Rust 2024 edition support (Rust 1.85 or newer; dependencies may require a newer toolchain), Cargo, and Git.
+Requirements: Rust 1.95 or newer, Cargo, and Git (Rust 2024 edition).
 
 ~~~bash
 git clone https://github.com/gd2bk1ng/syntra_lang.git
 cd syntra_lang
-cargo fmt --all -- --check
+ # Formatting is file-scoped; see CONTRIBUTING.md for the required command.
 cargo check --all-targets
 cargo test --all-targets
 cargo clippy --all-targets --all-features -- -D warnings
