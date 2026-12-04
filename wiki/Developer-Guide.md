@@ -13,7 +13,7 @@ cargo clippy --all-targets --all-features -- -D warnings
 
 Use canonical main for public development. For experimental work, follow the relevant pull request branch and record the exact commit SHA.
 
-The latest focused front-end checkpoint is SYS-005 on `sys-005-diagnostic-regressions`: diagnostic implementation `c8028bdfbafd87a2c8d7c1d1fcf5fc2eb47b3a62`, formatting checkpoint `7c327ca3b94d9a338ac159b4e69aa04231c52207`. Terminal diagnostics visibly escape control characters, expand tabs, and align caret/highlight positions by display width; unexpected-token messages avoid copying identifier and string-literal payloads. Maintainer-reported local verification: 14 diagnostic tests; `cargo check --all-targets`; Clippy with warnings denied; all-target suite (326 passed, 0 failed: 176 library and 150 integration); file-scoped rustfmt; and `git diff --check` all passed. Full-repository rustfmt and independent security review remain unverified. The raw `source_line()` accessor remains unsanitized; broader logging/telemetry/crash-report privacy is not claimed.
+The latest focused proof-state checkpoint is SYS-006 on `sys-006-proof-state-boundary`: implementation `0600e8b271c4a8954bedd4fccc92b448feab9f3a`, formatting checkpoint `8210bc432b076ad104f3f7226ba62531c54be59c`. Semantic/Cognitive IR proof-bearing fields are private and available through immutable accessors; canonical construction and lowering paths remain. Maintainer-reported local verification: four compile-fail doctests; focused semantic (4), Cognitive IR (3), and validation-pipeline (9) tests; `cargo check --all-targets`; Clippy with warnings denied; all-target suite (327 passed, 0 failed: 176 library and 151 integration); file-scoped rustfmt; and `git diff --check` all passed. Full-repository rustfmt and independent security review remain unverified. The SYS-005 raw `source_line()` accessor remains unsanitized; broader logging/telemetry/crash-report privacy is not claimed.
 
 ## Current code layers
 
@@ -31,6 +31,21 @@ The latest focused front-end checkpoint is SYS-005 on `sys-005-diagnostic-regres
 ## Canonical pipeline
 
 Use validate_source, compile_source, or compile_cognitive_ir from the crate root. Do not bypass proof-state boundaries in production-facing code.
+
+## Semantic and Cognitive IR API migration
+
+Use immutable accessors to inspect proof-bearing state:
+
+~~~rust
+let provenance = semantic.provenance();
+let callables = semantic.callables();
+let intents = semantic.intents();
+
+let ir_provenance = ir.provenance();
+let verified_semantic = ir.semantic();
+~~~
+
+Direct reads or writes of the former public fields are no longer supported. Construct semantic state through `SemanticProgram::from_verified` and lower through `CognitiveIrProgram::from_semantic` or the canonical `compile_cognitive_ir` pipeline. `ir.execution` remains configurable. This is an intentional downstream Rust API change; see the [Language Reference](../docs/LANGUAGE_REFERENCE.md).
 
 ## Repository responsibilities
 
