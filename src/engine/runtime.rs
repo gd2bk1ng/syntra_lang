@@ -84,11 +84,7 @@ impl RuntimeResourceLimits {
         max_capability_transfers: usize,
         max_audit_events: usize,
     ) -> Result<Self, RuntimeError> {
-        if max_invocations == 0
-            || max_capability_instances == 0
-            || max_capability_transfers == 0
-            || max_audit_events == 0
-        {
+        if max_invocations == 0 || max_audit_events == 0 {
             return Err(RuntimeError::InvalidResourceLimits);
         }
         Ok(Self {
