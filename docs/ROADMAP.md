@@ -76,6 +76,7 @@ This roadmap is directional, not a delivery-date promise. A stage is complete on
 ### Cross-cutting hardening before execution work
 
 - [ ] Bound parser, AST validation, provenance indexing, and semantic-verifier nesting depth; return a normal diagnostic on limit exhaustion.
+  - **SYS-001 implementation in progress:** shared `MAX_AST_NESTING_DEPTH = 64`, parser guards, iterative AST preflight, and legacy raw-AST verifier protection are committed on R79; local boundary/regression tests and full verification remain pending. Do not treat the candidate limit as finalized until verified.
 - [ ] Reconcile numeric separator implementation with `docs/LEXICAL_CONTRACT_MATRIX.md` and reject numeric tokens in type positions.
 - [ ] Correct source line/column propagation and sanitize terminal diagnostics. **SYS-005 / privacy boundary:** escape terminal control characters; redact or omit source payloads, secrets, PII, and PHI from diagnostics, telemetry, crash reports, and logs by default. Any explicitly enabled sensitive diagnostic mode must be opt-in, access-controlled, bounded, and clearly marked; preserve byte-accurate source spans internally without copying source text into routine logs.
 - [ ] Define observer-safe introspection for SL2. Introspection, tracing, and audit views must expose only approved metadata by default; apply field-level redaction and data minimization before data crosses process, model, plugin, telemetry, or support boundaries.
