@@ -1,6 +1,6 @@
 # SyntraLang Implementation Status
 
-Historical baseline: the general implementation matrix below was last reconciled against `docs-and-publication-integration` at source checkpoint `de131804545a373378e0f8fab829bd0a65815efb` on 2026-11-29. The R79 section at the end records the newer runtime-authority review checkpoint. Historical verification records are retained as historical records and must not be mistaken for the latest branch state. Current cross-cutting source-level findings and repository-governance risks are tracked in [`docs/SYSTEM_AUDIT.md`](SYSTEM_AUDIT.md).
+Historical baseline: the general implementation matrix below was last reconciled against `docs-and-publication-integration` at source checkpoint `de131804545a373378e0f8fab829bd0a65815efb` on 2026-11-29. The R79 and cross-cutting audit sections at the end record newer runtime-authority and front-end hardening checkpoints. Historical verification records are retained as historical records and must not be mistaken for the latest branch state. Current cross-cutting source-level findings and repository-governance risks are tracked in [`docs/SYSTEM_AUDIT.md`](SYSTEM_AUDIT.md).
 
 ## Status definitions
 
@@ -25,7 +25,7 @@ Historical baseline: the general implementation matrix below was last reconciled
 | Provider-neutral Cognitive IR | Implemented contract | Capabilities, execution mechanisms, resource budgets, network/cost/audit constraints; no inference engine |
 | Invocation lifecycle coordinator | Implemented foundation | Registry-qualified IDs, parent-child lifecycle, terminal-state constraints |
 | Runtime capability ledger | Implemented foundation | Separate from verifier ledger; unique instances, ownership, affine transfer/consume, staged termination/abandonment, and host-manager-gated provisioning |
-| Runtime audit boundary | Implemented foundation (R-A1–R-A30 targeted local verification; see audit record) | Observational event vocabulary, typed cross-domain references, coordinator-bound program provenance, lifecycle and capability observations; generated audit/reference-model comparison and deterministic batch/nested termination ordering coverage; no authority, effect proof, persistence, or host authentication |
+| Runtime audit boundary | Implemented foundation (R-A1–R-A31 targeted local verification; see audit record) | Observational event vocabulary, typed cross-domain references, coordinator-bound program provenance, lifecycle and capability observations; generated audit/reference-model comparison and deterministic batch/nested termination ordering coverage; no authority, effect proof, persistence, or host authentication |
 | Foundation-model/provider adapters | Not implemented here | Syntra Kernel / SMAL responsibility |
 | Local inference engines | Not implemented here | Kernel/provider integration responsibility |
 | Persistent semantic/episodic memory | Not implemented here | Kernel responsibility |
@@ -966,3 +966,30 @@ The maintainer reported on the R-A30 behavior checkpoint:
 The final commit `9bd5ec4` contains only formatting corrections to the R-A30 regression tests after those behavior gates. `cargo fmt --all -- --check` still reports inherited R-A28-era formatting differences elsewhere in `src/engine/runtime.rs`; no R-A30-specific formatting differences remain. A full `cargo test --all-targets` run has not been recorded after R-A30 and is not claimed here.
 
 R-A30 is bounded audit-consistency validation. It does not establish independent security review, production readiness, host authentication, cryptographic integrity, durable persistence, or proof of external effects.
+## Cross-cutting system-audit milestones — 2026-12-04
+
+Latest locally verified source checkpoint for this sequence: `75b183503a48027d1a98c352eb808e3cab0fd093` on `r79-adversarial-ledger-identity`. These entries supplement the historical implementation matrix above; they do not replace the separate R-A runtime audit history.
+
+### SYS-001 — Bounded recursive front-end processing
+
+**Status: VERIFIED LOCALLY — CLOSED FOR REVIEWED FRONT-END/AST PATHS.** Shared `MAX_AST_NESTING_DEPTH = 64`, parser nesting guards, iterative AST preflight before recursive validation/provenance traversal, and protection for the legacy raw-AST verifier are implemented. Fourteen depth-limit regressions cover parser entry points, mixed nesting, and caller-constructed ASTs. At the SYS-001 checkpoint, all-target tests reported 305 passed; the latest SYS-003 checkpoint below reports 311 passed. This is not a general resource-exhaustion proof and does not enable untrusted execution.
+
+### SYS-002 — Numeric separator and signed integer boundary
+
+**Status: VERIFIED LOCALLY — CLOSED FOR APPROVED CONTRACT.** Separators must occur between ASCII digits. Integer tokens retain checked `u64` magnitudes so exactly one unary minus can represent `i64::MIN`; positive/negative overflow and double negation are rejected. Public `TokenKind::IntLiteral` payload changed from `i64` to `u64`; AST/semantic values remain `i64`. Production checkpoint: `dad90df97d6d1140cd6186fe57d29f51745d9b1e`. The downstream token-payload compatibility change is intentional and should be noted by Rust API consumers.
+
+### SYS-003 — Numeric outer type names
+
+**Status: VERIFIED LOCALLY — CLOSED FOR REVIEWED PARSER/GRAMMAR CONTRACT.** Outer type names require identifiers; numeric generic arguments remain valid, including nested generic forms. No AST/public API redesign was needed. The canonical `compile_source` pipeline rejects malformed numeric outer type names during parsing. Grammar, implementation, and regression tests are synchronized at `75b183503a48027d1a98c352eb808e3cab0fd093`.
+
+### Latest maintainer-reported verification
+
+On the synchronized R79 branch at `75b1835`:
+- `cargo test --test parser_hardening`: **19 passed, 0 failed**.
+- `cargo check --all-targets`: **PASS**.
+- `cargo clippy --all-targets --all-features -- -D warnings`: **PASS**.
+- `cargo test --all-targets`: **311 passed, 0 failed** (168 library tests and 143 integration tests).
+- `git diff --check`: **PASS**.
+- Working tree: no tracked local changes; intentionally untracked `Cargo.lock` preserved.
+
+The full `cargo fmt --all -- --check` gate was not run in this cycle; inherited R-A28-era formatting differences in `src/engine/runtime.rs` remain a separate known limitation. These are maintainer-reported local results, not CI success or independent external security review. Untrusted program execution remains disabled.
