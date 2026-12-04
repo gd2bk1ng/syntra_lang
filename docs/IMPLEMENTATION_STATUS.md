@@ -1,6 +1,6 @@
 # SyntraLang Implementation Status
 
-Historical baseline: the general implementation matrix below was last reconciled against `docs-and-publication-integration` at source checkpoint `de131804545a373378e0f8fab829bd0a65815efb` on 2026-11-29. The R79 section at the end records the newer runtime-authority review checkpoint. Historical verification records are retained as historical records and must not be mistaken for the latest branch state.
+Historical baseline: the general implementation matrix below was last reconciled against `docs-and-publication-integration` at source checkpoint `de131804545a373378e0f8fab829bd0a65815efb` on 2026-11-29. The R79 section at the end records the newer runtime-authority review checkpoint. Historical verification records are retained as historical records and must not be mistaken for the latest branch state. Current cross-cutting source-level findings and repository-governance risks are tracked in [`docs/SYSTEM_AUDIT.md`](SYSTEM_AUDIT.md).
 
 ## Status definitions
 
