@@ -79,7 +79,7 @@ fn malformed_control_flow_reports_without_panicking() {
 
 #[test]
 fn recovery_resynchronizes_at_statement_and_block_boundaries() {
-    let source = concat!("fn broken() { return 1 }\\n", "fn good() { return 2; }\\n",);
+    let source = concat!("fn broken() { return 1 }\n", "fn good() { return 2; }\n",);
     let tokens = Lexer::new(source).tokenize().expect("lexing succeeds");
     let mut parser = Parser::new(&tokens);
 
@@ -194,10 +194,10 @@ fn nested_generic_type_arguments_preserve_borrowed_names() {
 #[test]
 fn recovering_parser_collects_distinct_errors_across_multiple_declarations() {
     let source = concat!(
-        "fn first() { return ; }\\n",
-        "fn second() { return ; }\\n",
-        "fn third() { return ; }\\n",
-        "fn good() { return 4; }\\n",
+        "fn first() { return ; }\n",
+        "fn second() { return ; }\n",
+        "fn third() { return ; }\n",
+        "fn good() { return 4; }\n",
     );
     let tokens = Lexer::new(source).tokenize().expect("lexing succeeds");
     let mut parser = Parser::new(&tokens);
@@ -219,12 +219,12 @@ fn recovering_parser_collects_distinct_errors_across_multiple_declarations() {
 #[test]
 fn diagnostics_remain_source_bounded_for_multiline_recovery() {
     let source = concat!(
-        "fn first() {\\n",
-        "  return ;\\n",
-        "}\\n",
-        "fn second() {\\n",
-        "  return 1 + ;\\n",
-        "}\\n",
+        "fn first() {\n",
+        "  return ;\n",
+        "}\n",
+        "fn second() {\n",
+        "  return 1 + ;\n",
+        "}\n",
     );
     let tokens = Lexer::new(source).tokenize().expect("lexing succeeds");
     let mut parser = Parser::new(&tokens);
