@@ -1,8 +1,8 @@
 # SyntraLang System Audit
 
-**Status:** IN PROGRESS — first-pass source, architecture, documentation, and repository-governance review  
-**Source snapshot reviewed:** SYS-005 diagnostic implementation at `c8028bdfbafd87a2c8d7c1d1fcf5fc2eb47b3a62`, formatting checkpoint `7c327ca3b94d9a338ac159b4e69aa04231c52207` on `sys-005-diagnostic-regressions`.  
-**Documentation/governance snapshot:** reconciled to the maintainer-reported local SYS-005 verification at `7c327ca`. SYS-001 through SYS-005 have implementation and local verification records for their explicitly bounded scopes; broader logging/telemetry privacy and independent review remain open.  
+**Status:** IN PROGRESS — first-pass source, architecture, documentation, and repository-governance review
+**Source snapshot reviewed:** SYS-006 implementation at `0600e8b271c4a8954bedd4fccc92b448feab9f3a`, formatting checkpoint `8210bc432b076ad104f3f7226ba62531c54be59c` on `sys-006-proof-state-boundary`.
+**Documentation/governance snapshot:** reconciled to maintainer-reported local SYS-006 verification. SYS-001 through SYS-006 have implementation and local verification records for their explicitly bounded scopes; broader logging/telemetry privacy, remaining SYS-007/SYS-008 risks, repository governance, and independent review remain open.
 **Scope:** lexer, parser, AST, structural validation, semantic verification, provenance, semantic model, Cognitive IR, runtime/audit/capability boundaries, project documentation, CI, branches, pull requests, and repository settings.
 
 This is a source-level audit, not a security certification. Findings below are grounded in the reviewed source and repository metadata. Where no safe reproduction was run, that is stated explicitly. The initial system-audit inspection was read-only; finding-specific source changes were made only after explicit approval and are recorded under their respective findings.
@@ -11,9 +11,9 @@ This is a source-level audit, not a security certification. Findings below are g
 
 SyntraLang remains directionally aligned with its intended role: a provider-neutral language and semantic-contract layer that cooperates with existing model providers and leaves inference, memory, adaptive planning, telemetry, and host effects to Syntra Kernel/SMAL. The crate has a small dependency set and does not embed provider SDKs or require paid inference services.
 
-The strongest engineering progress is in the canonical source pipeline, explicit proof-state wrappers, provenance indexing, separate verifier/runtime capability ledgers, host-gated provisioning, and adversarial runtime lifecycle/failure-atomicity tests.
+The strongest engineering progress is in the canonical source pipeline, explicit proof-state wrappers, provenance indexing, the now-sealed public semantic/IR proof-state fields, separate verifier/runtime capability ledgers, host-gated provisioning, and adversarial runtime lifecycle/failure-atomicity tests.
 
-The most important remaining risks are not a reason to expand syntax or start an interpreter. They are the forgeable semantic/IR type boundary, missing runtime resource-retention limits, broader observer/logging privacy contracts, and repository governance before any merge or release. SYS-001 through SYS-005 have closed their reviewed front-end scopes.
+The most important remaining risks are not a reason to expand syntax or start an interpreter. They are Cognitive IR policy validation/versioning, missing runtime resource-retention limits, broader observer/logging privacy contracts, and repository governance before any merge or release. SYS-001 through SYS-006 have closed their reviewed scopes.
 
 ## Findings
 
@@ -129,22 +129,20 @@ Evidence: `src/diagnostics.rs`, `Cargo.toml` (`unicode-width` dependency), and t
 
 **Maintainer-reported local verification:** 14 diagnostic tests; `cargo check --all-targets`; Clippy with all targets/features and `-D warnings`; all-target suite **326 passed, 0 failed** (176 library, 150 integration); `rustfmt --edition 2024 --check src/diagnostics.rs`; and `git diff --check` all passed. The full-repository rustfmt gate was not run; inherited R-A28-era formatting differences remain. No CI success or independent external security review is claimed.
 
-### SYS-006 — SemanticProgram and CognitiveIrProgram do not enforce the claimed proof-state boundary
+### SYS-006 — SemanticProgram and CognitiveIrProgram proof-state boundary
 
 **Severity:** High before downstream Kernel integration  
-**Status:** CONFIRMED API-SURFACE GAP; no runtime authorization bypass demonstrated.
+**Status: VERIFIED LOCALLY — CLOSED FOR THE REVIEWED PUBLIC API BOUNDARY (2026-12-04).** Implementation checkpoint `0600e8b271c4a8954bedd4fccc92b448feab9f3a`; formatting checkpoint `8210bc432b076ad104f3f7226ba62531c54be59c`.
 
-The semantic module describes `SemanticProgram` as constructed only from `VerifiedProgram`, but its fields are public. `CognitiveIrProgram` also exposes public fields and has a public `from_semantic` constructor. A caller can therefore construct semantic/IR values directly instead of obtaining them through `compile_source` / `compile_cognitive_ir`. A provenance record can be obtained from a structurally validated AST; it does not certify that caller-supplied semantic contents passed semantic verification.
+The original gap allowed callers to construct or mutate semantic and Cognitive IR values through public fields, bypassing the intended verified-source construction path. The fix makes `SemanticProgram.provenance`, `.callables`, and `.intents` private and adds immutable `provenance()`, `callables()`, and `intents()` accessors. `SemanticProgram::from_verified` remains the public construction path. `CognitiveIrProgram.semantic` and `.provenance` are private with immutable accessors; `CognitiveIrProgram::from_semantic` remains the lowering path. Its `execution` field remains public because it is declarative policy, not proof-bearing state.
 
-`RuntimeCoordinator::bind_cognitive_ir` accepts this IR type. Its documentation correctly says the binding is observational, not authorization; nevertheless, downstream consumers must not infer verified semantic contents merely from the type or its bound provenance root.
+Four external-crate compile-fail doctests cover direct semantic construction/mutation and replacement of the Cognitive IR semantic/provenance fields. A positive integration test verifies public read access and canonical `compile_cognitive_ir` lowering. Internal runtime, audit, pipeline, and test call sites were migrated to accessors.
 
-Evidence:
-- `src/semantic.rs`, public `SemanticProgram` fields and `from_verified`.
-- `src/cognitive_ir.rs`, public `CognitiveIrProgram` fields and public `from_semantic`.
-- `src/pipeline.rs`, canonical compilation path.
-- `src/engine/runtime.rs`, `bind_cognitive_ir`.
+**Downstream API change:** field access must migrate to methods: `program.provenance()`, `program.callables()`, `program.intents()`, `ir.semantic()`, and `ir.provenance()`. `ir.execution` remains publicly configurable. This is an intentional Rust source-compatibility break.
 
-**Recommended response:** seal the semantic/IR construction boundary with private fields and controlled constructors/accessors or an explicit opaque verified-IR wrapper. Add external-crate compile-fail/API tests. Preserve the distinction between a verified program and provenance trust: provenance must not be silently upgraded.
+**Maintainer-reported local verification:** four compile-fail doctests passed; focused semantic (4), Cognitive IR (3), and validation-pipeline (9) tests passed; `cargo check --all-targets` passed; Clippy with all targets/features and `-D warnings` passed; `cargo test --all-targets` **327 passed, 0 failed** (176 library and 151 integration); file-scoped rustfmt and `git diff --check` passed. The full-repository formatting gate was not run; inherited R-A28-era differences remain. No CI success or independent external security review is claimed.
+
+**Residual boundary:** this closes the reviewed public API forgeability/mutation gap. It does not establish semantic soundness, provenance authenticity, runtime authorization, policy-value validation, or sandboxing. Untrusted execution remains disabled.
 
 ### SYS-007 — Cognitive IR policy values lack structural validation and versioning
 
@@ -230,13 +228,13 @@ See [R79 Adversarial Runtime Audit](R79_ADVERSARIAL_AUDIT.md), R-A31.
 
 ## Recommended next stages
 
-1. **Front-end hardening:** SYS-001 nesting limits, SYS-002 numeric separator/signed-boundary handling, SYS-003 outer type-token conformance, SYS-004 source-coordinate integrity, and the reviewed SYS-005 terminal diagnostic-safety paths are locally verified and closed for their stated scopes.
-2. **IR trust and contract:** seal the semantic/IR proof-state boundary, validate policy values, and version the Kernel-facing contract.
+1. **Front-end and proof-state hardening:** SYS-001 through SYS-006 are locally verified and closed for their stated scopes.
+2. **IR trust and contract:** validate Cognitive IR policy values and version the Kernel-facing contract.
 3. **Runtime resource policy:** define quotas, audit retention, and capacity-exhaustion semantics.
 4. **Repository governance:** CI coverage for active branches, branch protection, MSRV/dependency/lockfile policy, and an integration plan for the four draft PRs and the 444-commit R79 branch.
 
 ## Verification still required
 
-The system audit is a source-level review. The latest SYS-005 maintainer-reported local verification at `7c327ca` reports 14 diagnostic tests passing, `cargo check --all-targets`, Clippy with all targets/features and `-D warnings`, `cargo test --all-targets` at **326 passed, 0 failed** (176 library and 150 integration), file-scoped rustfmt, and `git diff --check` passing. The full `cargo fmt --all -- --check` gate was not run; inherited R-A28-era formatting differences in `src/engine/runtime.rs` remain a separate limitation. No CI success or independent external security review is claimed.
+The system audit is a source-level review. The latest SYS-006 maintainer-reported local verification at implementation checkpoint `0600e8b` and formatting checkpoint `8210bc4` reports four compile-fail doctests, focused semantic (4), Cognitive IR (3), and validation-pipeline (9) tests passing; `cargo check --all-targets`; Clippy with all targets/features and `-D warnings`; `cargo test --all-targets` at **327 passed, 0 failed** (176 library and 151 integration); file-scoped rustfmt; and `git diff --check` passing. The full `cargo fmt --all -- --check` gate was not run; inherited R-A28-era formatting differences in `src/engine/runtime.rs` remain a separate limitation. No CI success or independent external security review is claimed.
 
 The next implementation step must begin with a minimal regression test or compile-fail test for the selected finding, be reviewed before production edits, and be verified on the exact resulting commit by the maintainer.
