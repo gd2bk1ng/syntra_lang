@@ -254,6 +254,65 @@ fn sys_007_rejects_duplicate_entries_in_set_valued_lists() {
 }
 
 #[test]
+fn sys_007_rejects_remote_mechanism_under_local_only_even_if_network_is_allowed() {
+    let mut policy = local_policy();
+    policy.mechanisms = vec![ExecutionMechanism::RemoteModel];
+    policy.model.preferred_mechanisms = vec![ExecutionMechanism::RemoteModel];
+    policy.constraints.local_only = true;
+    policy.constraints.allow_network = true;
+
+    let errors = errors(&policy);
+    assert!(errors.contains(
+        &syntra_lang::ExecutionPolicyValidationError::LocalOnlyNetworkConflict
+    ));
+    assert!(errors.contains(
+        &syntra_lang::ExecutionPolicyValidationError::RemoteMechanismIncompatibleWithLocalOnly
+    ));
+}
+
+#[test]
+fn sys_007_canonicalizes_set_valued_lists_but_preserves_preference_order() {
+    let policy = policy_with(
+        vec![
+            ExecutionMechanism::LocalModel,
+            ExecutionMechanism::Deterministic,
+            ExecutionMechanism::Cache,
+        ],
+        vec![
+            ExecutionMechanism::Cache,
+            ExecutionMechanism::LocalModel,
+            ExecutionMechanism::Deterministic,
+        ],
+        vec![ModelCapability::Vision, ModelCapability::Reasoning],
+        ResourceBudget::default(),
+        ExecutionConstraints::default(),
+        None,
+    );
+
+    let validated = policy.validate().expect("policy should be consistent");
+    assert_eq!(
+        validated.policy().mechanisms,
+        vec![
+            ExecutionMechanism::Deterministic,
+            ExecutionMechanism::Cache,
+            ExecutionMechanism::LocalModel,
+        ]
+    );
+    assert_eq!(
+        validated.policy().model.capabilities,
+        vec![ModelCapability::Reasoning, ModelCapability::Vision]
+    );
+    assert_eq!(
+        validated.policy().model.preferred_mechanisms,
+        vec![
+            ExecutionMechanism::Cache,
+            ExecutionMechanism::LocalModel,
+            ExecutionMechanism::Deterministic,
+        ]
+    );
+}
+
+#[test]
 fn sys_007_accepts_empty_permitted_set_as_explicit_no_execution() {
     let policy = policy_with(
         vec![],
