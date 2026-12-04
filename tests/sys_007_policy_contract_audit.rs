@@ -3,7 +3,9 @@
 //! These tests intentionally document states that the current public data
 //! structures can represent. They do not claim those states are validated or
 //! enforced. The production validation contract is a separate, not-yet-
-//! implemented step. Trusted Kernel enforcement remains mandatory.
+//! implemented step. A trusted host environment remains responsible for
+//! authorization and real-world enforcement; Syntra Kernel is one possible
+//! host, not a SyntraLang dependency.
 
 use syntra_lang::{
     CognitiveIrProgram, ExecutionConstraints, ExecutionMechanism, ExecutionPolicy,
@@ -73,7 +75,10 @@ fn sys_007_reproduces_contradictory_local_network_and_paid_flags() {
 #[test]
 fn sys_007_reproduces_preferred_mechanism_outside_permitted_mechanisms() {
     let policy = policy_with(
-        vec![ExecutionMechanism::Deterministic, ExecutionMechanism::LocalModel],
+        vec![
+            ExecutionMechanism::Deterministic,
+            ExecutionMechanism::LocalModel,
+        ],
         vec![ExecutionMechanism::RemoteModel],
         ResourceBudget::default(),
         ExecutionConstraints::default(),
@@ -81,11 +86,7 @@ fn sys_007_reproduces_preferred_mechanism_outside_permitted_mechanisms() {
     );
 
     // The two lists currently have no enforced relationship.
-    assert!(
-        !policy
-            .mechanisms
-            .contains(&ExecutionMechanism::RemoteModel)
-    );
+    assert!(!policy.mechanisms.contains(&ExecutionMechanism::RemoteModel));
     assert_eq!(
         policy.model.preferred_mechanisms,
         vec![ExecutionMechanism::RemoteModel]
@@ -109,8 +110,8 @@ fn sys_007_preserves_distinction_between_unspecified_and_zero_limits() {
         max_cost_units: Some(0),
     };
 
-    // The data model distinguishes these states; their normative semantics
-    // still need to be specified by the SYS-007 contract.
+    // The data model distinguishes these states; SYS-007 assigns their
+    // normative semantics in the validation contract.
     assert_ne!(unspecified, explicit_zero);
     assert_eq!(ResourceBudget::default().max_cost_units, Some(0));
 }
