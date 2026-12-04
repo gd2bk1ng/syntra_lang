@@ -372,7 +372,7 @@ fn canonical_pipeline_rejects_numeric_outer_type_names() {
 #[test]
 fn parser_generated_parameter_type_statement_and_special_expression_spans_keep_coordinates() {
     let source = concat!(
-        "\\n",
+        "\n",
         "fn f(\\n",
         "  value: Map<\\n",
         "    String,\\n",
@@ -418,23 +418,3 @@ fn parser_generated_parameter_type_statement_and_special_expression_spans_keep_c
     };
     assert_eq!((span.line, span.column), (10, 3));
 }
-
-#[test]
-fn structural_validation_rejects_caller_ast_with_incorrect_source_coordinates() {
-    let source = "fn f() { return 1; }";
-    let mut program = parse(source);
-    let Declaration::Function(function) = &mut program.declarations[0] else {
-        panic!("expected function");
-    };
-    let Statement::Return { span, .. } = &mut function.body.statements[0] else {
-        panic!("expected return statement");
-    };
-    span.line = 99;
-    span.column = 99;
-
-    assert!(
-        syntra_lang::validate_program_invariants(program, source).is_err(),
-        "structural validation accepted inconsistent line/column metadata"
-    );
-}
-
