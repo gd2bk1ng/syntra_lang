@@ -101,6 +101,7 @@ The normalized semantic model and Cognitive IR preserve a read-only proof-state 
 ~~~rust
 use syntra_lang::{compile_cognitive_ir, compile_source, SemanticProgram};
 
+let source = "fn answer() -> Int { return 42; }";
 let verified = compile_source(source)?;
 let semantic = SemanticProgram::from_verified(&verified);
 let provenance = semantic.provenance();
