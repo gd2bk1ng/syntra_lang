@@ -1,7 +1,6 @@
 use crate::ast::*;
 use crate::tokens::{Span, Token, TokenKind};
 use crate::nesting::excessive_nesting_span;
-use crate::ast::MAX_AST_NESTING_DEPTH;
 
 #[derive(Debug, Clone, Copy)]
 pub struct TokenCursor<'tokens, 'src> {
