@@ -169,7 +169,6 @@ fn verified_program_has_read_only_boundary_accessors() {
     // public constructor, mutable accessor, DerefMut, or AsMut implementation.
 }
 
-
 #[test]
 fn semantic_and_cognitive_ir_proof_state_is_read_only_through_public_accessors() {
     let source = "intent release { goal deploy { description \"ship\" } }";
