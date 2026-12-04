@@ -1061,3 +1061,30 @@ The public API is exported from the crate root: `ExecutionPolicy::validate`, `Ve
 **Maintainer-reported local verification:** both SYS-007 integration suites passed (5 + 16); `cargo check --all-targets` passed; Clippy with all targets/features and `-D warnings` passed; `cargo test --all-targets` **325 passed, 0 failed** (176 library and 149 integration); file-scoped rustfmt checks and `git diff --check` passed. The all-target test and Clippy runs were performed after the production Clippy correction at `d1b0657`. The subsequent `c293563` change only corrected a stale test-module comment. The full-repository `cargo fmt --all -- --check` gate was not run because of known inherited formatting differences in unrelated runtime/front-end files. No CI success, independent external security review, or production enforcement is claimed.
 
 **Scope boundary:** SYS-007 closes the approved policy-structure validation and version-envelope gap. It does not implement a planner, provider selection, resource measurement, authorization, host effect enforcement, serialization/wire compatibility, or runtime retention quotas. Untrusted execution remains disabled.
+
+## SYS-008 — Runtime lifetime quotas and audit reservations
+
+**Status: VERIFIED LOCALLY — CLOSED FOR THE APPROVED LIFETIME-RETENTION CONTRACT (2026-12-04).** Implementation branch: `sys-008-runtime-retention`; documentation checkpoint: `10cc7bef726e4d943012a5f339997dd835aa2288`.
+
+SYS-008 adds host-configurable finite lifetime quotas for invocation records, capability instances, capability transfer records, and audit events. It rejects work before mutating the affected registry, ledger, or audit log when a quota or required audit capacity is exhausted. Reservations ensure accepted invocations and active transfers retain enough audit capacity for their required lifecycle completion events. Consuming an actively transferred capability releases its unused transfer-terminal reservation and uses the reserved capacity for the consumption event.
+
+No automatic pruning or eviction is performed: invocation records, consumed capability instances, completed transfer records, and historical audit events remain retained for the coordinator lifetime. Hosts own archival, persistence, and coordinator rotation. The runtime exposes immutable resource-limit and resource-usage snapshots. Zero capability-instance and transfer limits are valid deny-all settings; zero invocation and audit-event limits are rejected because an audited invocation lifecycle cannot occur.
+
+**Maintainer-reported local verification at the SYS-008 documentation checkpoint:** 14 SYS-008 contract tests passed; `cargo check --all-targets`, Clippy with all targets/features and `-D warnings`, file-scoped rustfmt checks, and `git diff --check` passed; `cargo test --all-targets` passed **362 tests, 0 failed** (176 library + 186 integration).
+
+**Boundary:** quotas count retained records, not exact bytes of memory. The audit log is in-memory; there is no durable archive, tamper-evident storage, automatic pruning, or archival API. Hosts must retain needed snapshots/identifiers and own persistence and coordinator lifecycle. Quotas do not authorize or enforce external hardware, provider, network, storage, or residency restrictions.
+
+## SYS-009 — Repository governance and CI
+
+**Status: GOVERNANCE CONFIGURATION VERIFIED; CURRENT PR CI PENDING AFTER LATEST WORKFLOW CORRECTION (2026-12-04).**
+
+The repository owner created active ruleset `Protect main` (ID `28747414`) targeting the default branch. GitHub readback confirmed required pull requests, both exact CI status checks (`SyntraLang CI / Format, check, test, clippy (1.95.0)` and `SyntraLang CI / Format, check, test, clippy (stable)`), strict up-to-date enforcement, force-push and deletion protection, conversation resolution, zero required approvals, and no bypass actors.
+
+The CI workflow runs on every branch push and pull requests targeting `main`. It tests Rust 1.95.0 and stable and runs changed-Rust-file rustfmt, `cargo check --all-targets`, `cargo test --all-targets`, and Clippy with warnings denied. The formatting step was strengthened to inspect the complete pull-request diff or complete pushed commit range, rather than only the final commit. That latest workflow change is awaiting a fresh GitHub Actions run.
+
+The previous exact governance head `592da82563c915b1a8231908c39e604084196e64` passed GitHub Actions push run #394 and pull-request run #395 in both toolchain lanes. Those successful runs predate the complete-range formatting correction and must not be represented as verification of the newer head.
+
+PR #9 remains a draft integration candidate. It reports 68 changed files and 665 commits of ancestry relative to `main`; relative to the verified SYS-008 documentation checkpoint, the governance delta is five files. The PR has not been merged. No changes to `main` are made by this work.
+
+**Remaining limits:** inherited formatting differences remain outside the scoped changed-file gate; no complete-repository formatting pass, independent external security review, or production readiness is claimed.
+
