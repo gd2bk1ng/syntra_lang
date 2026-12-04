@@ -291,7 +291,9 @@ mod tests {
     fn terminal_rendering_makes_control_characters_visible() {
         let source = "safe\x1b[31mRED\x1b[0m\x07\r\x08\x7f";
         let diagnostic = DiagnosticEngine::semantic_error(
-            source, "SYNTEST", "control characters",
+            source,
+            "SYNTEST",
+            "control characters",
             Span::with_pos(0, source.len(), 1, 1),
         );
 
@@ -312,7 +314,9 @@ mod tests {
     fn caret_alignment_expands_tabs_to_eight_column_stops() {
         let source = "\tvalue";
         let diagnostic = DiagnosticEngine::semantic_error(
-            source, "SYNTEST", "tab alignment",
+            source,
+            "SYNTEST",
+            "tab alignment",
             Span::with_pos(1, 2, 1, 9),
         );
         assert!(diagnostic.render().ends_with("  |         ^"));
@@ -322,13 +326,17 @@ mod tests {
     fn caret_alignment_uses_wide_unicode_display_columns() {
         let source = "界x";
         let diagnostic = DiagnosticEngine::semantic_error(
-            source, "SYNTEST", "wide character alignment",
+            source,
+            "SYNTEST",
+            "wide character alignment",
             Span::with_pos("界".len(), source.len(), 1, 2),
         );
         assert!(diagnostic.render().ends_with("  |   ^"));
 
         let wide = DiagnosticEngine::semantic_error(
-            "界", "SYNTEST", "wide character highlight",
+            "界",
+            "SYNTEST",
+            "wide character highlight",
             Span::with_pos(0, "界".len(), 1, 1),
         );
         assert!(wide.render().ends_with("  | ^^"));
@@ -338,7 +346,9 @@ mod tests {
     fn caret_alignment_ignores_combining_mark_display_width() {
         let source = "e\u{301}x";
         let diagnostic = DiagnosticEngine::semantic_error(
-            source, "SYNTEST", "combining mark alignment",
+            source,
+            "SYNTEST",
+            "combining mark alignment",
             Span::with_pos("e\u{301}".len(), source.len(), 1, 3),
         );
         assert!(diagnostic.render().ends_with("  |  ^"));
