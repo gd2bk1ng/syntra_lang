@@ -99,7 +99,10 @@ These APIs do not execute source or select a model provider.
 The normalized semantic model and Cognitive IR preserve a read-only proof-state boundary:
 
 ~~~rust
-let semantic = verified.to_semantic();
+use syntra_lang::{compile_cognitive_ir, compile_source, SemanticProgram};
+
+let verified = compile_source(source)?;
+let semantic = SemanticProgram::from_verified(&verified);
 let provenance = semantic.provenance();
 let callables = semantic.callables();
 let intents = semantic.intents();
