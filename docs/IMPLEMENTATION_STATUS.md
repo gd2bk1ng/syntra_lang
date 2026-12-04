@@ -988,7 +988,7 @@ On the synchronized R79 branch at `75b1835`:
 - `cargo test --test parser_hardening`: **19 passed, 0 failed**.
 - `cargo check --all-targets`: **PASS**.
 - `cargo clippy --all-targets --all-features -- -D warnings`: **PASS**.
-- `cargo test --all-targets`: **311 passed, 0 failed** (168 library tests and 143 integration tests).
+- `cargo test --all-targets`: **316 passed, 0 failed** (168 library tests and 148 integration tests).
 - `git diff --check`: **PASS**.
 - Working tree: no tracked local changes; intentionally untracked `Cargo.lock` preserved.
 
