@@ -1,6 +1,6 @@
 # SyntraLang System Audit
 
-**Status:** SYS-001 through SYS-008 are closed for their approved bounded contracts. SYS-009 repository governance controls are active and verified; final CI verification of the latest workflow correction is pending.
+**Status:** SYS-001 through SYS-008 are closed for their approved bounded contracts. SYS-009 repository governance controls and complete-range PR CI are active and verified.
 **Source snapshot reviewed:** SYS-008 runtime-retention implementation at `04de02588858edee5f78227615cd85273fc54d16` on `sys-008-runtime-retention`.
 **Documentation/governance snapshot:** SYS-008 docs checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288`; SYS-009 changes are on `sys-009-repository-governance` and under draft integration PR #9. CI run #367 passed on PR head `da4b3318a845115c8a0f7f56fe8f047f16b56795`; the latest documentation update will receive its own CI run. Owner-applied branch protection, explicit MSRV, legacy formatting cleanup, and independent review remain open.
 **Scope:** lexer, parser, AST, structural validation, semantic verification, provenance, semantic model, Cognitive IR, runtime/audit/capability boundaries, project documentation, CI, branches, pull requests, and repository settings.
@@ -204,7 +204,7 @@ See [R79 Adversarial Runtime Audit](R79_ADVERSARIAL_AUDIT.md), R-A31.
 ### SYS-009 — Repository governance, branch protection, and CI coverage
 
 **Severity:** High governance risk  
-**Status:** GOVERNANCE CONFIGURATION VERIFIED; latest CI workflow correction pending fresh run (2026-12-04).
+**Status:** VERIFIED — branch-protection configuration and complete-range CI (2026-12-04).
 
 **Initial findings:**
 - Before remediation, CI ran only on pushes to `main` and pull requests targeting `main`; feature-branch pushes did not receive CI.
@@ -235,12 +235,12 @@ See [R79 Adversarial Runtime Audit](R79_ADVERSARIAL_AUDIT.md), R-A31.
 **Integration PR #9:**
 - PR #9 remains open and draft against `main`; it has not been merged.
 - GitHub reports 68 changed files and hundreds of historical commits of ancestry relative to `main`. The commit count reflects historical ancestry, not the scope of the governance delta.
-- Relative to SYS-008 documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288`, the governance delta is 14 files: CI workflow, PR template, Cargo.toml, contributor guidance, README, changelog, architecture and getting-started guides, implementation status, repository governance, system audit, and wiki pages.
+- Relative to SYS-008 documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288`, the governance delta includes CI and PR-template changes, synchronized project documentation/wiki pages, and formatting-only corrections to previously audited Rust source and test files.
 - Review must consider the full integration diff and history; do not merge solely because GitHub marks the PR mergeable.
 
 **Formatting limitation:** full-repository `cargo fmt --all -- --check` still has inherited differences. The scoped gate does not prove every historical Rust file is formatted. A formatting-only cleanup remains separate.
 
-**CI evidence and limitation:** governance head `592da82563c915b1a8231908c39e604084196e64` passed GitHub Actions push run #394 and PR run #395 on both Rust 1.95.0 and stable, including changed-file formatting, check, tests, and Clippy. Those runs predate the complete-range formatting correction. The latest workflow change requires fresh CI before it is considered verified. No independent external security review or production-readiness claim is made.
+**CI evidence and limitation:** governance head `592da82563c915b1a8231908c39e604084196e64` passed GitHub Actions push run #394 and PR run #395 on both Rust 1.95.0 and stable, including changed-file formatting, check, tests, and Clippy. Those runs predate the complete-range formatting correction. The complete-range workflow passed both required toolchain lanes on PR head `0dd634191ae4a4f8057c755bd26b96dccbbeaa55` in GitHub Actions run #471. No independent external security review or production-readiness claim is made.
 
 ### SYS-010 — Build and release policy remains incomplete
 
