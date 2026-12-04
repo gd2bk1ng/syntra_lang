@@ -24,7 +24,7 @@ rule within_limit(value: Float<64>) -> Bool {
 }
 ~~~
 
-Parameters have names and type references. Return types are optional. Generic type-reference syntax is parsed, but this does not imply a complete type system. The gradient marker is parsed; automatic differentiation is not implemented.
+Parameters have names and type references. Return types are optional. An outer type name must be an identifier. Generic arguments may be nested type references or numeric literals, so forms such as `Int<64>`, `Float<1.5>`, and `Map<String, Vec<Int<64>>>` are accepted by the parser. Numeric literals are not valid outer type names (for example, `value: 123` and `-> 1.5` are parse errors). Generic type-reference syntax is parsed, but this does not imply a complete type system. The gradient marker is parsed; automatic differentiation is not implemented.
 
 ## Intent and cognitive blocks
 
@@ -66,7 +66,8 @@ The existence of a modify node does not authorize code modification.
 - Unicode XID identifiers, with underscore accepted initially.
 - Decimal integer and finite decimal float literals.
 - .5 and 1.0 are valid examples; 1. is invalid.
-- Numeric separators are restricted to supported positions.
+- Numeric separators are valid only between ASCII digits; `1._2`, `1_.2`, and `1__2` are invalid.
+- Outer type names must be identifiers; numeric literals are allowed only as generic arguments.
 - Double-quoted strings validate supported escapes while preserving raw contents.
 - // line comments and /* ... */ block comments.
 - Unknown characters and malformed literals produce errors.
