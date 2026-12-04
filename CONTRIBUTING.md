@@ -19,12 +19,24 @@ Read the [README](README.md), [Architecture](docs/ARCHITECTURE.md), and [Impleme
 
 ## Required checks
 
+Run file-scoped formatting checks for every Rust file changed by your commit. For example:
+
 ~~~bash
-cargo fmt --all -- --check
-cargo check --all-targets
-cargo test --all-targets
-cargo clippy --all-targets --all-features -- -D warnings
+rustfmt --edition 2024 --config skip_children=true --check src/path/to/changed_file.rs
 ~~~
+
+For module declaration files, keep `skip_children=true` so formatting does not cascade into unrelated modules. CI checks Rust files changed by each pushed commit and runs the complete build/test/lint gates on every branch push and on pull requests targeting `main`.
+
+Then run:
+
+~~~bash
+CARGO_BUILD_JOBS=2 cargo check --all-targets
+CARGO_BUILD_JOBS=2 cargo test --all-targets
+CARGO_BUILD_JOBS=2 cargo clippy --all-targets --all-features -- -D warnings
+git diff --check
+~~~
+
+A full-repository `cargo fmt --all -- --check` is not currently a clean baseline because of inherited formatting differences. Do not run broad formatting as part of an unrelated change. A dedicated formatting-only cleanup will restore the full-repository gate once reviewed.
 
 Report the exact commands, Rust version, operating system, commit SHA, and relevant output. Never claim a check passed unless it was actually run against that commit.
 
