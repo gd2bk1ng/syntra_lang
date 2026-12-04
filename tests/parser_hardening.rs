@@ -373,16 +373,16 @@ fn canonical_pipeline_rejects_numeric_outer_type_names() {
 fn parser_generated_parameter_type_statement_and_special_expression_spans_keep_coordinates() {
     let source = concat!(
         "\n",
-        "fn f(\\n",
-        "  value: Map<\\n",
-        "    String,\\n",
-        "    Vec<Int<64>>\\n",
-        "  >\\n",
-        ") {\\n",
-        "  let x = symbolic(signal);\\n",
-        "  modify(x, signal);\\n",
-        "  return x;\\n",
-        "}\\n",
+        "fn f(\n",
+        "  value: Map<\n",
+        "    String,\n",
+        "    Vec<Int<64>>\n",
+        "  >\n",
+        ") {\n",
+        "  let x = symbolic(signal);\n",
+        "  modify(x, signal);\n",
+        "  return x;\n",
+        "}\n",
     );
     let program = parse(source);
     let Declaration::Function(function) = &program.declarations[0] else {
