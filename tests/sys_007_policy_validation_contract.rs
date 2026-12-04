@@ -10,9 +10,8 @@
 //! such host, not a required dependency of SyntraLang.
 
 use syntra_lang::{
-    ExecutionConstraints, ExecutionMechanism, ExecutionPolicy, ModelCapability,
-    ModelRequirements, ResourceBudget, VersionedExecutionPolicy,
-    EXECUTION_POLICY_SCHEMA_VERSION,
+    EXECUTION_POLICY_SCHEMA_VERSION, ExecutionConstraints, ExecutionMechanism, ExecutionPolicy,
+    ModelCapability, ModelRequirements, ResourceBudget, VersionedExecutionPolicy,
 };
 
 fn policy_with(
@@ -109,9 +108,10 @@ fn sys_007_rejects_local_only_and_network_enabled_contradiction() {
     policy.constraints.local_only = true;
     policy.constraints.allow_network = true;
 
-    assert!(errors(&policy).contains(
-        &syntra_lang::ExecutionPolicyValidationError::LocalOnlyNetworkConflict
-    ));
+    assert!(
+        errors(&policy)
+            .contains(&syntra_lang::ExecutionPolicyValidationError::LocalOnlyNetworkConflict)
+    );
 }
 
 #[test]
@@ -122,9 +122,10 @@ fn sys_007_rejects_remote_mechanism_when_network_is_disabled() {
     policy.constraints.local_only = false;
     policy.constraints.allow_network = false;
 
-    assert!(errors(&policy).contains(
-        &syntra_lang::ExecutionPolicyValidationError::RemoteMechanismRequiresNetwork
-    ));
+    assert!(
+        errors(&policy)
+            .contains(&syntra_lang::ExecutionPolicyValidationError::RemoteMechanismRequiresNetwork)
+    );
 }
 
 #[test]
@@ -169,7 +170,10 @@ fn sys_007_treats_hybrid_as_a_strategy_not_implicit_network_permission() {
 #[test]
 fn sys_007_rejects_preference_not_in_permitted_mechanisms() {
     let policy = policy_with(
-        vec![ExecutionMechanism::Deterministic, ExecutionMechanism::LocalModel],
+        vec![
+            ExecutionMechanism::Deterministic,
+            ExecutionMechanism::LocalModel,
+        ],
         vec![ExecutionMechanism::RemoteModel],
         vec![],
         ResourceBudget::default(),
@@ -308,10 +312,7 @@ fn sys_007_validated_policy_is_an_immutable_snapshot_of_mutable_configuration() 
 
 #[test]
 fn sys_007_accepts_current_versioned_policy_contract() {
-    let versioned = VersionedExecutionPolicy::new(
-        EXECUTION_POLICY_SCHEMA_VERSION,
-        local_policy(),
-    );
+    let versioned = VersionedExecutionPolicy::new(EXECUTION_POLICY_SCHEMA_VERSION, local_policy());
     let validated = versioned
         .validate()
         .expect("current schema version should validate");
