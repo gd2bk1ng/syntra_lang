@@ -26,9 +26,7 @@ enum AstNode<'node, 'src> {
 /// Only recursive syntax-bearing nodes (types, blocks, and expressions) add
 /// to the depth. Container/metadata nodes are traversed without inflating the
 /// syntax nesting count.
-pub(crate) fn excessive_nesting_span<'src>(
-    program: &Program<'src>,
-) -> Option<Span> {
+pub(crate) fn excessive_nesting_span<'src>(program: &Program<'src>) -> Option<Span> {
     let mut pending = vec![(AstNode::Program(program), 0usize)];
 
     while let Some((node, depth)) = pending.pop() {
