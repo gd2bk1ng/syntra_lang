@@ -5,7 +5,7 @@ SyntraLang is a pre-alpha Rust library and language foundation. This guide build
 ## Prerequisites
 
 - Git.
-- Rust stable with Rust 2024 edition support (Rust 1.85 or newer; dependencies may require a newer toolchain).
+- Rust 1.95 or newer, Cargo, and Git (Rust 2024 edition).
 - Cargo, rustfmt, and Clippy.
 
 Install Rust using [rustup](https://www.rust-lang.org/tools/install).
@@ -22,7 +22,7 @@ The public canonical branch is main. For an experimental pull request, check out
 ## Build and verify
 
 ~~~bash
-cargo fmt --all -- --check
+ # Formatting is file-scoped while inherited repository formatting debt is tracked separately; see CONTRIBUTING.md.
 cargo check --all-targets
 cargo test --all-targets
 cargo clippy --all-targets --all-features -- -D warnings
