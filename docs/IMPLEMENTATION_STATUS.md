@@ -1,6 +1,6 @@
 # SyntraLang Implementation Status
 
-Historical baseline: the general implementation matrix below was last reconciled against `docs-and-publication-integration` at source checkpoint `de131804545a373378e0f8fab829bd0a65815efb` on 2026-11-29. The R79 and cross-cutting audit sections at the end record newer runtime-authority and front-end hardening checkpoints. Historical verification records are retained as historical records and must not be mistaken for the latest branch state. Current cross-cutting source-level findings and repository-governance risks are tracked in [`docs/SYSTEM_AUDIT.md`](SYSTEM_AUDIT.md).
+Historical baseline: the general implementation matrix below was last reconciled against `docs-and-publication-integration` at source checkpoint `de131804545a373378e0f8fab829bd0a65815efb` on 2026-11-29. The R79 and cross-cutting audit sections at the end record newer runtime-authority, front-end, and semantic/IR proof-state hardening checkpoints. Historical verification records are retained as historical records and must not be mistaken for the latest branch state. Current cross-cutting source-level findings and repository-governance risks are tracked in [`docs/SYSTEM_AUDIT.md`](SYSTEM_AUDIT.md).
 
 ## Status definitions
 
@@ -21,7 +21,7 @@ Historical baseline: the general implementation matrix below was last reconciled
 | ValidatedProgram proof-state | Implemented foundation | Created through structural validation; owns immutable P1.1/P1.2 AST provenance sidecar |
 | Semantic verifier and VerifiedProgram | Partial foundation | Bounded callable/type/return-flow, epistemic, effect/capability, and governance checks |
 | Canonical source pipeline | Implemented foundation | validate_source, compile_source, compile_cognitive_ir |
-| Normalized semantic model | Implemented foundation | Derived from verified programs; intents, goals, effects, uncertainty, governance, callables |
+| Normalized semantic model | Implemented foundation | Derived from verified programs; proof-state fields are private and exposed through read-only accessors |
 | Provider-neutral Cognitive IR | Implemented contract | Capabilities, execution mechanisms, resource budgets, network/cost/audit constraints; no inference engine |
 | Invocation lifecycle coordinator | Implemented foundation | Registry-qualified IDs, parent-child lifecycle, terminal-state constraints |
 | Runtime capability ledger | Implemented foundation | Separate from verifier ledger; unique instances, ownership, affine transfer/consume, staged termination/abandonment, and host-manager-gated provisioning |
@@ -968,7 +968,7 @@ The final commit `9bd5ec4` contains only formatting corrections to the R-A30 reg
 R-A30 is bounded audit-consistency validation. It does not establish independent security review, production readiness, host authentication, cryptographic integrity, durable persistence, or proof of external effects.
 ## Cross-cutting system-audit milestones — 2026-12-04
 
-Latest locally verified source checkpoint for this sequence: SYS-005 diagnostic implementation `c8028bdfbafd87a2c8d7c1d1fcf5fc2eb47b3a62`, formatting checkpoint `7c327ca3b94d9a338ac159b4e69aa04231c52207` on `sys-005-diagnostic-regressions`. SYS-001 through SYS-005 are closed for their explicitly reviewed scopes. These entries supplement the historical implementation matrix above; they do not replace the separate R-A runtime audit history.
+Latest locally verified source checkpoint for this sequence: SYS-006 implementation `0600e8b271c4a8954bedd4fccc92b448feab9f3a`, formatting checkpoint `8210bc432b076ad104f3f7226ba62531c54be59c` on `sys-006-proof-state-boundary`. SYS-001 through SYS-006 are closed for their explicitly reviewed scopes. These entries supplement the historical implementation matrix above; they do not replace the separate R-A runtime audit history.
 
 ### SYS-001 — Bounded recursive front-end processing
 
@@ -1017,3 +1017,23 @@ The 14 diagnostic tests cover C0/C1 escaping, message sanitization, identifier/s
 Maintainer-reported local verification on branch `sys-005-diagnostic-regressions`, formatting checkpoint `7c327ca3b94d9a338ac159b4e69aa04231c52207` (diagnostic implementation `c8028bdfbafd87a2c8d7c1d1fcf5fc2eb47b3a62`): 14 diagnostic tests passed; `cargo check --all-targets` passed; Clippy with all targets/features and `-D warnings` passed; `cargo test --all-targets` **326 passed, 0 failed** (176 library and 150 integration); `rustfmt --edition 2024 --check src/diagnostics.rs` passed; and `git diff --check` passed. The full-repository rustfmt gate was not run; inherited R-A28-era differences in `src/engine/runtime.rs` remain a separate limitation. These are maintainer-reported local results, not CI success or independent security review.
 
 **Residual boundary:** `Diagnostic::source_line()` and the stored source remain raw by design; the accessor is not terminal-safe and callers must sanitize before display. This work does not establish global privacy controls for telemetry, crash reports, or logging systems. No such pipeline was introduced or comprehensively audited in this scope. Future data-export paths require a separate data-minimization review. The full-repository rustfmt gate was not run; inherited R-A28-era runtime formatting differences remain. No CI or independent external security review is claimed.
+
+
+### SYS-006 — SemanticProgram and CognitiveIrProgram proof-state boundary
+
+**Status: VERIFIED LOCALLY — CLOSED FOR THE REVIEWED PUBLIC API BOUNDARY (2026-12-04).** Implementation checkpoint `0600e8b271c4a8954bedd4fccc92b448feab9f3a`; formatting-only checkpoint `8210bc432b076ad104f3f7226ba62531c54be59c`.
+
+The approved fix makes the proof-bearing fields private while preserving read-only inspection and canonical construction:
+
+- `SemanticProgram`: `provenance`, `callables`, and `intents` are private; `provenance()`, `callables()`, and `intents()` expose immutable references/slices. `SemanticProgram::from_verified` remains the public construction path.
+- `CognitiveIrProgram`: `provenance` and `semantic` are private; `provenance()` and `semantic()` expose immutable references. `CognitiveIrProgram::from_semantic` remains the lowering path.
+- `CognitiveIrProgram.execution` remains publicly configurable because it is declarative execution policy, not proof-bearing semantic state.
+- Internal runtime, audit, pipeline, and tests were migrated to the accessors.
+
+Four external-crate compile-fail doctests cover mutation/direct construction of `SemanticProgram` and replacement of `CognitiveIrProgram.semantic` or `.provenance`. A positive integration test verifies read-only access and canonical `compile_cognitive_ir` lowering.
+
+**Downstream Rust API migration:** replace `program.provenance`, `program.callables`, and `program.intents` with `program.provenance()`, `program.callables()`, and `program.intents()`. Replace `ir.semantic` and `ir.provenance` with `ir.semantic()` and `ir.provenance()`. `ir.execution` remains writable. This is an intentional source-compatibility break for downstream consumers; no semantic representation or verification rules were changed.
+
+**Maintainer-reported local verification:** four compile-fail doctests passed; focused semantic tests (4), Cognitive IR tests (3), and validation-pipeline integration tests (9) passed; `cargo check --all-targets` passed; Clippy with all targets/features and `-D warnings` passed; `cargo test --all-targets` **327 passed, 0 failed** (176 library and 151 integration); file-scoped rustfmt and `git diff --check` passed. The final formatting-only commit changed one blank line; no full test rerun was needed for that whitespace-only change. Full-repository rustfmt, CI success, and independent external security review are not claimed.
+
+**Boundary:** this closes the reviewed Rust API construction/mutation gap. It does not prove semantic soundness, authenticate provenance, authorize runtime execution, validate Cognitive IR policy values, or make the crate a sandbox. Untrusted execution remains disabled.
