@@ -173,7 +173,7 @@ mod tests {
         let ir = compile_cognitive_ir("intent release { goal deploy { description \"ship\" } }")
             .expect("source should lower into Cognitive IR");
 
-        assert_eq!(ir.semantic.intents[0].name, "release");
+        assert_eq!(ir.semantic().intents()[0].name, "release");
         assert!(ir.execution.constraints.local_only);
         assert!(!ir.execution.constraints.allow_network);
     }
