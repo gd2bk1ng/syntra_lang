@@ -123,6 +123,39 @@ The IR can describe model capabilities (text generation, structured output, reas
 
 Defaults are local-first, network-disabled, paid-service-disabled, and audit-required. These are declarative constraints for downstream execution, not runtime enforcement by this crate.
 
+## Validating and versioning Cognitive IR execution policy
+
+Execution policy is mutable declarative configuration on `CognitiveIrProgram.execution`. Validate it before handing it to a trusted host:
+
+~~~rust
+use syntra_lang::{
+    ExecutionMechanism, ExecutionPolicy, EXECUTION_POLICY_SCHEMA_VERSION,
+    VersionedExecutionPolicy,
+};
+
+let mut policy = ExecutionPolicy::default();
+policy.resources.max_cpu_percent = Some(80);
+policy.mechanisms = vec![ExecutionMechanism::Deterministic];
+policy.model.preferred_mechanisms = vec![ExecutionMechanism::Deterministic];
+
+let validated = policy.validate()?;
+let envelope = VersionedExecutionPolicy::new(
+    EXECUTION_POLICY_SCHEMA_VERSION,
+    policy,
+);
+let versioned_snapshot = envelope.validate()?;
+# let _ = (validated, versioned_snapshot);
+# Ok::<(), Box<dyn std::error::Error>>(())
+~~~
+
+The current schema version is 1. Unknown versions are rejected. A successful validation returns an owned snapshot; later mutation of the original policy cannot change that snapshot. Set-valued permitted mechanisms and model capabilities are canonicalized in the snapshot, while preferred mechanism order is preserved. Duplicate set entries and preferences outside the permitted set are rejected.
+
+Percentage values for CPU, memory, and minimum reliability must be 0–100 inclusive. For resource limits, `None` means the policy does not specify a limit; it does **not** grant unlimited permission, and the host's own defaults and limits still apply. `Some(0)` is an explicit zero cap. A zero minimum-reliability threshold is simply a trivially satisfied threshold.
+
+An empty permitted-mechanism set is valid and permits no execution mechanism. `local_only = true` together with `allow_network = true` is contradictory. A `RemoteModel` mechanism requires network permission and is incompatible with local-only. Network permission does not grant paid-service permission. `Hybrid` is a strategy, not implicit network authorization; the host must inspect and enforce constraints on every concrete component.
+
+**Trust boundary:** validation proves internal policy consistency only. It does not authorize execution or enforce hardware, provider, network, paid-service, storage, data-residency, or audit requirements. Syntra Kernel is one possible trusted host, not a dependency of SyntraLang. Any other integration must provide its own trusted authorization and enforcement layer. A valid snapshot is not an authorization token or proof of enforcement. This API does not define a permanent serialization or wire format.
+
 ## Not implemented as complete language features
 
 Do not assume support for imports/modules, match/pattern matching, lambdas, a complete type system, function-level effect contracts, macros, a standard library, compiler backend, interpreter, or production host execution. Check [Implementation Status](IMPLEMENTATION_STATUS.md) before relying on any feature.
