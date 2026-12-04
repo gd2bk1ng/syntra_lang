@@ -116,6 +116,8 @@ Kernel integration should use explicit, versioned contracts rather than provider
 
 Start with the [documentation index](docs/README.md): [Getting Started](docs/GETTING_STARTED.md) · [Language Reference](docs/LANGUAGE_REFERENCE.md) · [Architecture](docs/ARCHITECTURE.md) · [Implementation Status](docs/IMPLEMENTATION_STATUS.md) · [Cognitive Compilation Contract](docs/COGNITIVE_COMPILATION_CONTRACT.md) · [Language Contract](docs/SYNTRALANG_LANGUAGE_CONTRACT.md) · [Roadmap](docs/ROADMAP.md) · [FAQ](docs/FAQ.md).
 
+Current engineering review: [System Audit](docs/SYSTEM_AUDIT.md) · [R79 Adversarial Runtime Audit](docs/R79_ADVERSARIAL_AUDIT.md).
+
 Additional references: [Lexical Contract Matrix](docs/LEXICAL_CONTRACT_MATRIX.md), [Borrowed Token and AST Architecture](docs/BORROWED_TOKEN_ARCHITECTURE.md), [Cognitive Syntax](docs/COGNITIVE_SYNTAX_STAGING.md), [Parser Architecture](docs/PARSER_COGNITIVE_PRIMITIVES_SPEC.md), [Grammar snapshot](syntra_grammar.ebnf), [Contributing](CONTRIBUTING.md), [Security](SECURITY.md), [Support](SUPPORT.md), [Changelog](CHANGELOG.md).
 
 ## Engineering principles
