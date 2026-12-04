@@ -613,3 +613,15 @@ Maintainer-reported verification on the synchronized branch at `1e7795c`:
 - `git diff --check`: **PASS**.
 
 The full formatting check was not run; inherited R-A28-era formatting differences remain a separate limitation. No CI success or independent external security review is claimed. This closes only the reviewed source-coordinate paths; terminal control escaping and display-width-aware caret alignment remain open under SYS-005.
+
+## SYS-005 — Terminal diagnostic safety and payload minimization
+
+**Status: VERIFIED LOCALLY — CLOSED FOR THE REVIEWED DIAGNOSTIC PATHS (2026-12-04).** This is a linked front-end/system finding, not a runtime-ledger finding. Diagnostic implementation checkpoint `c8028bdfbafd87a2c8d7c1d1fcf5fc2eb47b3a62`; formatting checkpoint `7c327ca3b94d9a338ac159b4e69aa04231c52207` on `sys-005-diagnostic-regressions`.
+
+The renderer now escapes terminal controls visibly, expands tabs to eight-column stops, and calculates caret/highlight alignment using terminal display width, including wide Unicode and combining marks. Unexpected-token messages use stable token-category labels instead of embedding identifier or string-literal values. Source bytes and byte spans remain unchanged.
+
+Regression coverage: 14 diagnostic unit tests, including C0/C1 controls, message sanitization, source-payload exclusion, tabs, wide/combining Unicode, empty highlights, and malformed span boundaries.
+
+Maintainer-reported local verification on branch `sys-005-diagnostic-regressions`, formatting checkpoint `7c327ca3b94d9a338ac159b4e69aa04231c52207` (diagnostic implementation `c8028bdfbafd87a2c8d7c1d1fcf5fc2eb47b3a62`): 14 diagnostic tests passed; `cargo check --all-targets` passed; Clippy with all targets/features and `-D warnings` passed; `cargo test --all-targets` **306 passed, 0 failed** (176 library and 130 integration); `rustfmt --edition 2024 --check src/diagnostics.rs` passed; and `git diff --check` passed. The full-repository rustfmt gate was not run; inherited R-A28-era differences in `src/engine/runtime.rs` remain a separate limitation. These are maintainer-reported local results, not CI success or independent security review.
+
+**Limitations:** `Diagnostic::source_line()` remains a raw source accessor and is not safe to print directly. This audit does not claim global telemetry, crash-report, or logging redaction; those paths were not introduced or comprehensively audited here. The full-repository rustfmt gate remains unverified due inherited formatting differences in `src/engine/runtime.rs`. No CI or independent external security review is claimed.
