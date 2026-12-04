@@ -13,7 +13,7 @@ cargo clippy --all-targets --all-features -- -D warnings
 
 Use canonical main for public development. For experimental work, follow the relevant pull request branch and record the exact commit SHA.
 
-The latest implementation milestones include SYS-007 policy validation and SYS-008 runtime-retention quotas. At SYS-008 documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288`, the maintainer reported **362 all-target tests passed, 0 failed** (176 library + 186 integration), plus all-target check, Clippy with warnings denied, scoped rustfmt, and `git diff --check`. SYS-009 adds Rust 1.95/stable CI and an active `Protect main` ruleset (ID 28747414). The latest full-range formatting-gate correction is awaiting fresh CI. Policy validation does not authorize or enforce host effects; Syntra Kernel is one possible trusted host, and other integrations must supply their own enforcement layer.
+The latest implementation milestones include SYS-007 policy validation and SYS-008 runtime-retention quotas. At SYS-008 documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288`, the maintainer reported **362 all-target tests passed, 0 failed** (176 library + 186 integration), plus all-target check, Clippy with warnings denied, scoped rustfmt, and `git diff --check`. SYS-009 adds Rust 1.95/stable CI and an active `Protect main` ruleset (ID 28747414). The complete-range formatting-gate correction passed both Rust 1.95.0 and stable lanes on PR head `0dd634191ae4a4f8057c755bd26b96dccbbeaa55` in GitHub Actions run #471. Policy validation does not authorize or enforce host effects; Syntra Kernel is one possible trusted host, and other integrations must supply their own enforcement layer.
 
 ## Current code layers
 
