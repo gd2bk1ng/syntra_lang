@@ -2012,7 +2012,9 @@ mod tests {
             )
             .unwrap()[0];
 
-        coordinator.consume_capability(grandchild, capability).unwrap();
+        coordinator
+            .consume_capability(grandchild, capability)
+            .unwrap();
 
         let consumed = coordinator.audit_events().last().copied().unwrap();
         assert_eq!(consumed.kind(), RuntimeAuditEventKind::CapabilityConsumed);
@@ -2020,11 +2022,7 @@ mod tests {
 
         coordinator
             .capability_ledger
-            .set_transfer_state_for_test(
-                root_to_child,
-                CapabilityTransferState::Consumed,
-                None,
-            )
+.set_transfer_state_for_test(root_to_child, CapabilityTransferState::Consumed, None)
             .unwrap();
 
         let before_events = coordinator.audit_events().to_vec();
@@ -2087,22 +2085,12 @@ mod tests {
             .unwrap();
 
         let consumed = coordinator.audit_events().last().copied().unwrap();
-        assert_eq!(
-            consumed.kind(),
-            RuntimeAuditEventKind::CapabilityConsumed
-        );
-        assert_eq!(
-            consumed.transfer(),
-            Some(grandchild_to_great_grandchild)
-        );
+        assert_eq!(consumed.kind(), RuntimeAuditEventKind::CapabilityConsumed);
+        assert_eq!(consumed.transfer(), Some(grandchild_to_great_grandchild));
 
         coordinator
             .capability_ledger
-            .set_transfer_state_for_test(
-                root_to_child,
-                CapabilityTransferState::Returned,
-                Some(1),
-            )
+.set_transfer_state_for_test(root_to_child, CapabilityTransferState::Returned, Some(1))
             .unwrap();
 
         let before_events = coordinator.audit_events().to_vec();
