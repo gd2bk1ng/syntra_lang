@@ -2140,6 +2140,57 @@ mod tests {
         );
     }
 
+    #[test]
+    fn state_backed_audit_validation_accepts_consumed_event_after_ancestor_termination() {
+        let (mut coordinator, manager) =
+            RuntimeCoordinator::new_with_host_provision_manager().unwrap();
+        let root = executing_root(&mut coordinator);
+        let child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(child).unwrap();
+        coordinator.begin_execution(child).unwrap();
+        let grandchild = coordinator.prepare_child(child).unwrap();
+        coordinator.commit(grandchild).unwrap();
+        coordinator.begin_execution(grandchild).unwrap();
+
+        let capability = coordinator
+            .grant_capability(&manager, root, CapabilityId::ReadFile)
+            .unwrap();
+        let root_to_child = coordinator
+            .transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)])
+            .unwrap()[0];
+        let child_to_grandchild = coordinator
+            .transfer_batch(
+                child,
+                &[CapabilityTransferRequest::new(capability, grandchild)],
+            )
+            .unwrap()[0];
+
+        coordinator.consume_capability(grandchild, capability).unwrap();
+        let consumed = *coordinator.audit_events().last().unwrap();
+        assert_eq!(consumed.kind(), RuntimeAuditEventKind::CapabilityConsumed);
+        assert_eq!(consumed.transfer(), Some(child_to_grandchild));
+
+        coordinator.return_invocation(grandchild).unwrap();
+        coordinator.return_invocation(child).unwrap();
+
+        assert_eq!(
+            coordinator.capability_transfer(root_to_child).unwrap().state(),
+            CapabilityTransferState::Consumed
+        );
+
+        let before_events = coordinator.audit_events().to_vec();
+        let before_registry_version = coordinator.registry.version;
+        let before_ledger_version = coordinator.capability_ledger.version();
+
+        assert_eq!(coordinator.validate_audit_event_state(consumed), Ok(()));
+        assert_eq!(coordinator.audit_events(), before_events.as_slice());
+        assert_eq!(coordinator.registry.version, before_registry_version);
+        assert_eq!(
+            coordinator.capability_ledger.version(),
+            before_ledger_version
+        );
+    }
+
     #[derive(Clone, Copy)]
     struct ModelInvocation {
         id: InvocationId,
