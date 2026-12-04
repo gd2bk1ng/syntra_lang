@@ -271,20 +271,16 @@ fn sys_007_preserves_unspecified_and_explicit_zero_resource_limits() {
 fn sys_007_validated_policy_is_an_immutable_snapshot_of_mutable_configuration() {
     let mut policy = local_policy();
     policy.mechanisms = vec![ExecutionMechanism::LocalModel];
+    policy.model.preferred_mechanisms = vec![ExecutionMechanism::LocalModel];
 
-    let validated = policy.validate().expect("default policy is consistent");
+    let validated = policy.validate().expect("policy is internally consistent");
     policy.mechanisms = vec![ExecutionMechanism::RemoteModel];
     policy.constraints.local_only = false;
     policy.constraints.allow_network = true;
 
     assert_eq!(
         validated.policy().mechanisms,
-        vec![
-            ExecutionMechanism::Deterministic,
-            ExecutionMechanism::Cache,
-            ExecutionMechanism::Memory,
-            ExecutionMechanism::LocalModel,
-        ]
+        vec![ExecutionMechanism::LocalModel]
     );
     assert!(validated.policy().constraints.local_only);
     assert!(!validated.policy().constraints.allow_network);
