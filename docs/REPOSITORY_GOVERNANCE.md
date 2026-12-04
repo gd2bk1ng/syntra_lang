@@ -35,7 +35,7 @@ Live GitHub metadata was checked on 2026-12-04:
 
 Recommended `main` protection:
 - Require pull requests before merging.
-- Require the `SyntraLang CI / Format, check, test, clippy` status check.
+- Require both `SyntraLang CI / Format, check, test, clippy (1.85.0)` and `SyntraLang CI / Format, check, test, clippy (stable)` status checks.
 - Require the branch to be up to date before merging.
 - Block force pushes and branch deletion.
 - Apply rules to administrators as well.
@@ -71,9 +71,9 @@ Record exact commit SHA, toolchain, platform, command, and output. A successful 
 
 ## Rust version and dependency policy
 
-- `Cargo.toml` uses Rust edition 2024, whose minimum compiler generation is Rust 1.85.
-- The package does not currently declare `rust-version`. Do not claim Rust 1.85 as the supported MSRV until the complete dependency graph and all targets have been tested with that compiler.
-- Set `rust-version` only after an explicit minimum-toolchain test on a clean checkout. Then add that exact toolchain to CI as a second verification lane.
+- `Cargo.toml` uses Rust edition 2024 and now declares `rust-version = "1.85"`.
+- The MSRV probe passed on the governance PR head with Rust 1.85.0: changed-file rustfmt, `cargo check --all-targets`, `cargo test --all-targets`, and Clippy with `-D warnings` all succeeded.
+- CI now tests both Rust 1.85.0 and stable on every branch push and pull request to `main`. Keep both matrix contexts required for `main` protection.
 - Keep dependencies minimal and provider-neutral. New dependencies require a concrete need, maintenance/security review, license compatibility review, and offline/local suitability consideration.
 - Do not add provider SDKs, mandatory paid APIs, telemetry collection, or model-specific runtime dependencies to SyntraLang.
 
@@ -94,5 +94,5 @@ The maintainer's existing untracked `Cargo.lock` is preserved and must not be st
 
 1. Apply and verify the recommended `main` branch protection.
 2. Review the new CI run on the governance branch and its integration PR.
-3. Choose and test an explicit MSRV before declaring one.
+3. Keep the Rust 1.85.0 MSRV matrix lane green and update it only through a deliberate compatibility decision.
 4. Track the legacy full-repository formatting cleanup as a separate change.
