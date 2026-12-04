@@ -51,6 +51,8 @@ Recommended `main` protection:
 - Preserve verified audit branches as historical checkpoints. Do not rewrite or delete them as part of PR cleanup.
 - Open one current integration PR from the latest consolidated branch when it is ready for review and CI.
 - Older draft PRs must be closed as superseded only after the replacement branch/PR is available and their branch refs are confirmed preserved.
+- On 2026-12-04, PRs #5–#8 were closed as superseded after draft PR #9 was opened. Their branch refs remain present; no branch was deleted or rewritten.
+- Current consolidation candidate: [PR #9](https://github.com/gd2bk1ng/syntra_lang/pull/9), draft against `main`. Its initial CI run #367 passed all four verification stages. A documentation-only follow-up commit triggers a fresh run.
 - Never merge a large consolidation PR solely because it is mergeable. Review the changed-file set, CI, public API compatibility, and docs first.
 
 ## Formatting and local verification
