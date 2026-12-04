@@ -260,9 +260,9 @@ fn sys_007_rejects_remote_mechanism_under_local_only_even_if_network_is_allowed(
     policy.constraints.allow_network = true;
 
     let errors = errors(&policy);
-    assert!(errors.contains(
-        &syntra_lang::ExecutionPolicyValidationError::LocalOnlyNetworkConflict
-    ));
+    assert!(
+        errors.contains(&syntra_lang::ExecutionPolicyValidationError::LocalOnlyNetworkConflict)
+    );
     assert!(errors.contains(
         &syntra_lang::ExecutionPolicyValidationError::RemoteMechanismIncompatibleWithLocalOnly
     ));
