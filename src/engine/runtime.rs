@@ -3755,7 +3755,10 @@ mod tests {
 
         coordinator.return_invocation(first_grandchild).unwrap();
         assert_eq!(
-            coordinator.capability_transfer(first_child_transfer).unwrap().state(),
+            coordinator
+                .capability_transfer(first_child_transfer)
+                .unwrap()
+                .state(),
             super::super::capability_runtime::CapabilityTransferState::Returned
         );
         assert_eq!(
@@ -3786,7 +3789,10 @@ mod tests {
             super::super::capability_runtime::CapabilityTransferState::Returned
         );
         assert_eq!(
-            coordinator.capability_transfer(second_child_transfer).unwrap().state(),
+            coordinator
+                .capability_transfer(second_child_transfer)
+                .unwrap()
+                .state(),
             super::super::capability_runtime::CapabilityTransferState::Active
         );
         assert!(coordinator.capability_ledger.validate_structure().is_ok());
