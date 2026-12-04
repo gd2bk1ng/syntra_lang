@@ -197,13 +197,10 @@ impl ExecutionPolicy {
             ("max_memory_percent", self.resources.max_memory_percent),
             ("minimum_reliability_percent", self.model.minimum_reliability_percent),
         ] {
-            if let Some(value) = value {
-                if value > 100 {
-                    errors.push(ExecutionPolicyValidationError::InvalidPercentage {
-                        field,
-                        value,
-                    });
-                }
+            if let Some(value) = value
+                && value > 100
+            {
+                errors.push(ExecutionPolicyValidationError::InvalidPercentage { field, value });
             }
         }
 
