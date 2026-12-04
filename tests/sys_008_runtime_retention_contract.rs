@@ -187,6 +187,99 @@ fn transfer_completion_capacity_is_reserved_before_handoff() {
 }
 
 #[test]
+fn transfer_audit_capacity_rejects_handoff_without_mutation() {
+    let (mut coordinator, manager) =
+        RuntimeCoordinator::new_with_host_provision_manager_and_limits(limits(2, 1, 1, 10))
+            .expect("coordinator and host manager");
+    let root = start_root(&mut coordinator);
+    let child = coordinator.prepare_child(root).expect("prepare child");
+    coordinator.commit(child).expect("commit child");
+    coordinator.begin_execution(child).expect("start child");
+    let capability = coordinator
+        .grant_capability(&manager, root, CapabilityId::ReadFile)
+        .expect("grant capability");
+
+    let before_version = coordinator.capability_ledger_version();
+    let before_usage = coordinator.resource_usage();
+    let before_events = coordinator.audit_events().to_vec();
+    assert!(
+        coordinator
+            .transfer_batch(
+                root,
+                &[CapabilityTransferRequest::new(capability, child)],
+            )
+            .is_err()
+    );
+    assert_eq!(coordinator.capability_ledger_version(), before_version);
+    assert_eq!(coordinator.resource_usage(), before_usage);
+    assert_eq!(coordinator.audit_events(), before_events);
+
+    coordinator.return_invocation(child).expect("child can return");
+    coordinator.return_invocation(root).expect("root can return");
+}
+
+#[test]
+fn consuming_transferred_capability_releases_transfer_event_reservation() {
+    let (mut coordinator, manager) =
+        RuntimeCoordinator::new_with_host_provision_manager_and_limits(limits(2, 1, 1, 11))
+            .expect("coordinator and host manager");
+    let root = start_root(&mut coordinator);
+    let child = coordinator.prepare_child(root).expect("prepare child");
+    coordinator.commit(child).expect("commit child");
+    coordinator.begin_execution(child).expect("start child");
+    let capability = coordinator
+        .grant_capability(&manager, root, CapabilityId::ReadFile)
+        .expect("grant capability");
+    coordinator
+        .transfer_batch(
+            root,
+            &[CapabilityTransferRequest::new(capability, child)],
+        )
+        .expect("transfer capability");
+
+    coordinator
+        .consume_capability(child, capability)
+        .expect("consume capability");
+    coordinator
+        .return_invocation(child)
+        .expect("child lifecycle reservation remains available");
+    coordinator
+        .return_invocation(root)
+        .expect("root lifecycle reservation remains available");
+    assert_eq!(coordinator.audit_events().len(), 11);
+    assert_eq!(coordinator.resource_usage().reserved_audit_events(), 0);
+}
+
+#[test]
+fn abandonment_consumes_reserved_transfer_and_invocation_events() {
+    let (mut coordinator, manager) =
+        RuntimeCoordinator::new_with_host_provision_manager_and_limits(limits(2, 1, 1, 11))
+            .expect("coordinator and host manager");
+    let root = start_root(&mut coordinator);
+    let child = coordinator.prepare_child(root).expect("prepare child");
+    coordinator.commit(child).expect("commit child");
+    coordinator.begin_execution(child).expect("start child");
+    let capability = coordinator
+        .grant_capability(&manager, root, CapabilityId::ReadFile)
+        .expect("grant capability");
+    coordinator
+        .transfer_batch(
+            root,
+            &[CapabilityTransferRequest::new(capability, child)],
+        )
+        .expect("transfer capability");
+
+    coordinator
+        .abandon_invocation(child)
+        .expect("reserved abandonment events remain available");
+    coordinator
+        .return_invocation(root)
+        .expect("root lifecycle reservation remains available");
+    assert_eq!(coordinator.audit_events().len(), 11);
+    assert_eq!(coordinator.resource_usage().reserved_audit_events(), 0);
+}
+
+#[test]
 fn audit_capacity_rejection_does_not_create_an_invocation() {
     let mut coordinator = RuntimeCoordinator::new_with_limits(limits(1, 1, 1, 3))
         .expect("coordinator with deliberately small audit capacity");
