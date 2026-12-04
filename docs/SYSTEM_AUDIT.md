@@ -1,8 +1,8 @@
 # SyntraLang System Audit
 
-**Status:** SYS-001 through SYS-008 are closed for their approved bounded contracts. SYS-009 repository governance controls and complete-range PR CI are active and verified.
-**Source snapshot reviewed:** SYS-008 runtime-retention implementation at `04de02588858edee5f78227615cd85273fc54d16` on `sys-008-runtime-retention`.
-**Documentation/governance snapshot:** SYS-008 docs checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288`; SYS-009 changes are on `sys-009-repository-governance` and under draft integration PR #9. CI run #367 passed on PR head `da4b3318a845115c8a0f7f56fe8f047f16b56795`; the latest documentation update will receive its own CI run. Owner-applied branch protection, explicit MSRV, legacy formatting cleanup, and independent review remain open.
+**Status:** SYS-001 through SYS-008 are closed for their approved bounded contracts. SYS-009 repository governance controls and complete-range PR CI are active and verified. The SYS-008-to-SYS-009 source integration review found no behavioral changes in the 12 Rust files changed by the governance delta; those differences are formatting-only.
+**Source snapshot reviewed:** SYS-008 runtime-retention implementation at `04de02588858edee5f78227615cd85273fc54d16` on `sys-008-runtime-retention`, with the exact SYS-008 documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288` used as the comparison baseline.
+**Documentation/governance snapshot:** SYS-009 integration PR #9, branch `sys-009-repository-governance`. The exact pre-correction PR head `c0ba6103cd1ed961c0e5dae7dbaa2519b71ddabe` passed complete-range PR run #482 and push run #481 on Rust 1.95.0 and stable. The active `Protect main` ruleset (ID `28747414`) and declared Rust 1.95 MSRV are verified. Full-repository formatting cleanup and independent external review remain separate limitations; this audit is not a security certification.
 **Scope:** lexer, parser, AST, structural validation, semantic verification, provenance, semantic model, Cognitive IR, runtime/audit/capability boundaries, project documentation, CI, branches, pull requests, and repository settings.
 
 This is a source-level audit, not a security certification. Findings below are grounded in the reviewed source and repository metadata. Where no safe reproduction was run, that is stated explicitly. The initial system-audit inspection was read-only; finding-specific source changes were made only after explicit approval and are recorded under their respective findings.
@@ -13,7 +13,7 @@ SyntraLang remains directionally aligned with its intended role: a provider-neut
 
 The strongest engineering progress is in the canonical source pipeline, explicit proof-state wrappers, provenance indexing, the now-sealed public semantic/IR proof-state fields, separate verifier/runtime capability ledgers, host-gated provisioning, and adversarial runtime lifecycle/failure-atomicity tests.
 
-The most important remaining risks are not a reason to expand syntax or start an interpreter. They are missing runtime resource-retention limits, broader observer/logging privacy contracts, and repository governance before any merge or release. SYS-001 through SYS-007 have closed their reviewed scopes.
+The remaining bounded risks are broader observer/logging privacy contracts, byte-accurate memory accounting and host-owned archival for runtime records, inherited full-repository formatting debt, and the absence of an independent external security review. SYS-008 runtime-retention quotas and SYS-009 repository governance are implemented and verified for their approved contracts. These limitations do not justify expanding syntax or starting an interpreter.
 
 ## Findings
 
@@ -215,7 +215,7 @@ See [R79 Adversarial Runtime Audit](R79_ADVERSARIAL_AUDIT.md), R-A31.
 **Remediation on `sys-009-repository-governance`:**
 - CI triggers on pushes to every branch and pull requests targeting `main`.
 - The Rust toolchain matrix is Rust 1.95.0 (declared MSRV) and stable.
-- The formatting gate checks all changed Rust files across the complete PR diff, or across the complete pushed commit range. It does not inspect only the last commit. This complete-range behavior is the latest workflow correction and awaits its own CI run.
+- The formatting gate checks all changed Rust files across the complete PR diff, or across the complete pushed commit range. It does not inspect only the last commit. The complete-range workflow passed both required toolchain lanes on the pre-documentation-correction PR head `c0ba6103cd1ed961c0e5dae7dbaa2519b71ddabe` in PR run #482 and push run #481; this audit correction itself requires fresh CI.
 - CI runs `cargo check --all-targets`, `cargo test --all-targets`, and Clippy with `-D warnings`; Cargo build concurrency is capped at two.
 - `Cargo.toml` declares `rust-version = "1.95"`. A Rust 1.85.0 probe passed check/tests but Clippy identified APIs requiring Rust 1.95.
 - Added `docs/REPOSITORY_GOVERNANCE.md` and synchronized contributor instructions, README, changelog, implementation status, and this audit.
@@ -234,21 +234,21 @@ See [R79 Adversarial Runtime Audit](R79_ADVERSARIAL_AUDIT.md), R-A31.
 
 **Integration PR #9:**
 - PR #9 remains open and draft against `main`; it has not been merged.
-- GitHub reports 68 changed files and hundreds of historical commits of ancestry relative to `main`. The commit count reflects historical ancestry, not the scope of the governance delta.
+- GitHub reports 68 changed files and 715 commits ahead of `main`. The commit count reflects historical ancestry, not the scope of the governance delta; the merge base is the current `main` commit.
 - Relative to SYS-008 documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288`, the governance delta includes CI and PR-template changes, synchronized project documentation/wiki pages, and formatting-only corrections to previously audited Rust source and test files.
-- Review must consider the full integration diff and history; do not merge solely because GitHub marks the PR mergeable.
+- The integration review compared the full PR file set and the exact 26-file delta against SYS-008. All 12 Rust files in that delta were checked against the SYS-008 checkpoint and differ only in formatting (including import ordering, line wrapping, and trailing commas); no production behavior change was found. The prior SYS-001–SYS-008 implementation checkpoints and their maintainer-reported verification records remain the basis for the integrated foundation. The documentation review identified stale audit/changelog statements, corrected in this update. This review does not constitute an independent security review or a line-by-line re-audit of every historical commit.
 
 **Formatting limitation:** full-repository `cargo fmt --all -- --check` still has inherited differences. The scoped gate does not prove every historical Rust file is formatted. A formatting-only cleanup remains separate.
 
-**CI evidence and limitation:** governance head `592da82563c915b1a8231908c39e604084196e64` passed GitHub Actions push run #394 and PR run #395 on both Rust 1.95.0 and stable, including changed-file formatting, check, tests, and Clippy. Those runs predate the complete-range formatting correction. The complete-range workflow passed both required toolchain lanes on PR head `0dd634191ae4a4f8057c755bd26b96dccbbeaa55` in GitHub Actions run #471. No independent external security review or production-readiness claim is made.
+**CI evidence and limitation:** on PR head `c0ba6103cd1ed961c0e5dae7dbaa2519b71ddabe`, GitHub Actions PR run #482 and push run #481 both passed the complete-range changed-file formatting check, `cargo check --all-targets`, `cargo test --all-targets`, and Clippy with `-D warnings` on Rust 1.95.0 and stable. This is CI evidence for that exact pre-documentation-correction head; the current documentation-only update must pass fresh required checks. No independent external security review or production-readiness claim is made.
 
-### SYS-010 — Build and release policy remains incomplete
+### SYS-010 — Build and release policy
 
 **Severity:** Medium  
 **Status:** VERIFIED IN CI — dual-license and lockfile policies documented; Rust 1.95 MSRV declared and tested (2026-12-04).
 
 - `Cargo.toml` declares `MIT OR Apache-2.0`; both `LICENSE-MIT.txt` and `LICENSE-APACHE.txt` exist. The earlier claim that license text files were missing was stale.
-- The crate uses Rust edition 2024 and now declares `rust-version = "1.95"`. A Rust 1.85.0 probe passed formatting, `cargo check`, and tests, but Clippy correctly rejected `Vec::len`/`is_empty` in const contexts (stabilized in 1.87) and `AtomicU64::try_update` (stabilized in 1.95). Rust 1.95 is therefore the minimum supported compiler. GitHub Actions run #395 passed the complete Rust 1.95.0 + stable matrix on governance head `592da82563c915b1a8231908c39e604084196e64`: changed-file rustfmt, `cargo check --all-targets`, `cargo test --all-targets`, and Clippy with `-D warnings` passed in both lanes. The subsequent complete-range formatting-gate correction is awaiting a fresh run.
+- The crate uses Rust edition 2024 and declares `rust-version = "1.95"`. A Rust 1.85.0 probe passed formatting, `cargo check`, and tests, but Clippy identified APIs requiring Rust 1.95. Rust 1.95 is therefore the minimum supported compiler. The exact pre-documentation-correction PR head `c0ba6103cd1ed961c0e5dae7dbaa2519b71ddabe` passed both the Rust 1.95.0 and stable CI lanes in PR run #482 and push run #481. Fresh checks are required for this documentation-only update.
 - The package currently has no application binary target and is a library crate. The documented policy is not to commit `Cargo.lock`; downstream applications own their lockfiles. The maintainer's local untracked `Cargo.lock` is preserved and must not be staged or deleted.
 - Dependency additions remain subject to need, maintenance/security, license compatibility, and local/offline suitability review.
 - The dual-license contribution model is documented; no CLA/DCO requirement is introduced.
@@ -259,7 +259,7 @@ The policy is recorded in `docs/REPOSITORY_GOVERNANCE.md`. The declared MSRV mus
 
 **Aligned:**
 - SyntraLang remains provider-neutral and does not depend on OpenAI, Anthropic, Gemini, or local-model SDKs.
-- The crate's direct dependencies are small and generic: `serde`, `serde_json`, and `unicode-ident`.
+- The crate's direct dependencies are small and generic: `serde`, `serde_json`, `unicode-ident`, and `unicode-width`.
 - Static verification, semantic representation, Cognitive IR, and runtime capability authority are separate layers.
 - Syntra Kernel/SMAL own provider adapters, inference routing, memory, adaptive planning, telemetry, and host effects.
 - The default Cognitive IR policy is local-first, network-disabled, and paid-service-disabled; the code correctly documents that this is declarative, not enforced execution behavior.
@@ -278,8 +278,8 @@ The policy is recorded in `docs/REPOSITORY_GOVERNANCE.md`. The declared MSRV mus
 3. **Runtime resource policy:** SYS-008 lifetime quotas, audit reservations, and failure-atomic capacity exhaustion are closed for the approved contract; host-owned archival and byte-accurate memory accounting remain future work.
 4. **Repository integration:** finish the exact-head review and CI verification of PR #9 before any merge decision. Keep full-repository formatting cleanup separate.
 
-## Verification still required
+## Remaining limitations and verification
 
-This system audit is a bounded source-level review, not an independent external security assessment. SYS-008 maintainer-reported local verification at documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288` reports **362 passed, 0 failed** (176 library + 186 integration), plus all-target check, Clippy with warnings denied, scoped rustfmt, and `git diff --check`. SYS-009 ruleset configuration is read-back verified. GitHub Actions runs #394 and #395 passed the earlier governance head `592da82563c915b1a8231908c39e604084196e64` on Rust 1.95.0 and stable; the latest complete-range formatting workflow correction is awaiting a fresh run. Full-repository rustfmt, independent external security review, and production readiness are not claimed.
+This system audit is a bounded source-level review, not an independent external security assessment. SYS-008 maintainer-reported local verification at documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288` reports **362 passed, 0 failed** (176 library + 186 integration), plus all-target check, Clippy with warnings denied, scoped rustfmt, and `git diff --check`. SYS-009 ruleset configuration is read-back verified. The exact pre-documentation-correction PR head `c0ba6103cd1ed961c0e5dae7dbaa2519b71ddabe` passed PR run #482 and push run #481 on Rust 1.95.0 and stable; this documentation-only update must pass fresh required checks. Full-repository rustfmt, independent external security review, and production readiness are not claimed.
 
-The next implementation step must begin with a minimal regression test or compile-fail test for the selected finding, be reviewed before production edits, and be verified on the exact resulting commit by the maintainer.
+Any further implementation work should begin with a minimal regression or compile-fail test, preserve the verified checkpoints, and be verified on the exact resulting commit.
