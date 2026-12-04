@@ -51,7 +51,7 @@ The legacy branch-protection endpoint is separate from repository rulesets; the 
 - Preserve verified audit branches as historical checkpoints. Do not rewrite or delete them as part of PR cleanup.
 - Older draft PRs #5–#8 were closed as superseded after PR #9 was opened; their branch refs remain present.
 - Current consolidation candidate: [PR #9](https://github.com/gd2bk1ng/syntra_lang/pull/9), draft against `main`.
-- PR #9 has 68 changed files and hundreds of historical commits of historical ancestry relative to `main`; this count is not the scope of the governance delta. Relative to the verified SYS-008 documentation checkpoint, the governance branch changes five files. Review both the integration diff and the history; never merge solely because GitHub marks a PR mergeable.
+- PR #9 has 68 changed files and a long historical ancestry relative to `main`; that ancestry is not the scope of the governance delta. Relative to the verified SYS-008 documentation checkpoint, the governance branch changes 13 files. Review both the integration diff and the history; never merge solely because GitHub marks a PR mergeable.
 - Never merge a large consolidation PR without checking its exact head, complete file diff, CI, public API compatibility, documentation, and unresolved review threads.
 
 ## Formatting and local verification
