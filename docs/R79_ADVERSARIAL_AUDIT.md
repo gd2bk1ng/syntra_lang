@@ -531,3 +531,44 @@ Both failed at the post-mutation debug assertion in `CapabilityLedger::transfer_
 The production fix changes the Returned/Abandoned historical-record checks: when their parent remains Active, the current capability state must still descend from that parent, but it need not remain directly attached to that parent. The current in-transit leaf must be an Active transfer for the same capability with matching destination ownership; a consumed instance must have a consumed descendant under that parent. Historical terminal siblings remain independently valid.
 
 The fix is committed on R79 and was verified locally. The maintainer reported both targeted regressions passing, all 75 runtime tests passing, all 30 capability-runtime tests passing, `cargo check --all-targets`, Clippy with all targets/features and `-D warnings`, and `cargo test --all-targets` (167 library tests plus every integration-test group; zero failures). `git diff --check` passed and the branch was synchronized with origin; only the intentionally preserved untracked local `Cargo.lock` remained. The full `cargo fmt --check` gate was not run in this verification cycle; the previously documented inherited R-A28 formatting differences remain a separate formatting limitation. No untrusted execution is enabled. This is maintainer-reported local verification, not CI success or independent security review.
+
+
+## SYS-001 — Bounded recursive front-end processing
+
+**Status: VERIFIED LOCALLY** — implementation and regression checkpoint `86238a9e837f0114415c2e8e087bb6502c3fc26a` (2026-12-04).
+
+### Finding and risk
+
+The initial source audit found unbounded recursive processing across parsing, AST structural validation, source-provenance validation/indexing, and semantic verification. A test-only reproduction caused a stack-overflow abort, confirming that sufficiently deep input could terminate the process rather than return a controlled error.
+
+### Implemented boundary
+
+- One shared `MAX_AST_NESTING_DEPTH = 64` contract is used across parser and AST preflight boundaries.
+- Recursive-descent parsing tracks nesting and returns a deterministic parse diagnostic rather than continuing beyond the budget. Unary prefixes are parsed iteratively.
+- Both ordinary and recovering parser entry points report excessive nesting.
+- A shared iterative, heap-backed AST traversal preflights recursive type, block, and expression syntax before recursive structural/source-provenance validation and provenance indexing.
+- The legacy public raw-AST `SemanticVerifier::verify_program(&Program)` path independently performs the same preflight before recursive semantic verification.
+- Excessive nesting produces stable diagnostic code `SYN1003`; it is rejected rather than truncated or silently accepted.
+
+### Regression coverage
+
+The `tests/depth_limits.rs` suite contains 14 tests covering:
+
+- the accepted 64-level boundary and rejection immediately above it;
+- excessive unary expressions, generic types, nested blocks, call arguments, self-modification patches, and mixed nesting;
+- deep left-associative binary AST construction;
+- both parser entry points, including recovery mode;
+- caller-constructed expression, type, and block ASTs;
+- the legacy raw-AST semantic-verifier entry point.
+
+### Local verification
+
+The maintainer reported on the synchronized branch at `86238a9`:
+
+- `cargo test --test depth_limits` — **14 passed, 0 failed**;
+- `cargo clippy --all-targets --all-features -- -D warnings` — **PASS**;
+- `cargo test --all-targets` — **305 passed, 0 failed** (168 library tests and 137 integration tests across all integration targets);
+- `cargo check --all-targets` — **PASS** on the immediately preceding implementation/test checkpoint, before the final two test-only caller-AST cases were added;
+- no failure or process abort in the final reported run.
+
+The full `cargo fmt --all -- --check` gate was not rerun; inherited R-A28-era formatting differences in `src/engine/runtime.rs` remain a separate known limitation. No CI success or independent external security review is claimed. This closes the reproduced SYS-001 nesting risk within the documented syntax/AST processing boundary; it is not a general proof against all resource exhaustion or a claim that untrusted execution is safe. Untrusted program execution remains disabled.
