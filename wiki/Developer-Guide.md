@@ -13,6 +13,8 @@ cargo clippy --all-targets --all-features -- -D warnings
 
 Use canonical main for public development. For experimental work, follow the relevant pull request branch and record the exact commit SHA.
 
+The current R79 adversarial-hardening checkpoint is `75b183503a48027d1a98c352eb808e3cab0fd093`. Maintainer-reported local verification at this checkpoint: parser hardening 19/19, `cargo check --all-targets`, Clippy with warnings denied, and `cargo test --all-targets` (311 passed, 0 failed), plus `git diff --check`. The full rustfmt check was not run in this cycle; inherited R-A28-era differences remain documented. These results are not a CI or independent security-review claim.
+
 ## Current code layers
 
 - src/lexer.rs and src/tokens.rs: lexical scanning, borrowed lexemes, source spans.
