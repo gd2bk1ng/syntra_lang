@@ -136,9 +136,15 @@ impl CapabilityTransferRecord {
 pub enum CapabilityRuntimeError {
     InstanceIdExhausted,
     TransferIdExhausted,
-    InstanceLimitReached { limit: usize },
-    TransferLimitReached { limit: usize },
-    AuditEventCapacityExhausted { limit: usize },
+    InstanceLimitReached {
+        limit: usize,
+    },
+    TransferLimitReached {
+        limit: usize,
+    },
+    AuditEventCapacityExhausted {
+        limit: usize,
+    },
     VersionExhausted,
     InvalidProvisioningAuthority,
     UnknownCapability(CapabilityInstanceId),
@@ -407,13 +413,11 @@ impl CapabilityLedger {
         F: Fn(InvocationId) -> Option<(CapabilityOwnerId, InvocationState)>,
     {
         self.validate_structure()?;
-        let resulting_transfer_count = self
-            .transfers
-            .len()
-            .checked_add(requests.len())
-            .ok_or(CapabilityRuntimeError::TransferLimitReached {
+        let resulting_transfer_count = self.transfers.len().checked_add(requests.len()).ok_or(
+            CapabilityRuntimeError::TransferLimitReached {
                 limit: self.max_transfers,
-            })?;
+            },
+        )?;
         if resulting_transfer_count > self.max_transfers {
             return Err(CapabilityRuntimeError::TransferLimitReached {
                 limit: self.max_transfers,
