@@ -11,6 +11,11 @@ All notable changes to SyntraLang are recorded here. The project is pre-1.0; ent
 - Added provider-neutral Cognitive IR contracts for capabilities, execution mechanisms, resource budgets, and execution constraints.
 - Integrated the R79 runtime invocation and capability authority foundation, keeping runtime ledger state separate from semantic verifier bookkeeping.
 
+### Runtime audit hardening
+- R-A29 added consumed-transfer ancestor lifecycle checks for retained-state audit validation.
+- R-A30 refined the rule to accept legitimate historical `CapabilityConsumed` events after ancestor transfers become `Consumed`, while continuing to reject `Returned` and `Abandoned` ancestry.
+- Targeted R-A30 runtime tests (73 runtime tests total) and Clippy with warnings denied passed on the maintainer's local feature-branch checkpoint; a full all-target run and CI result are not claimed for this checkpoint.
+
 ### Documentation and project presentation
 - Reconciled README and developer documentation with the integrated implementation.
 - Added getting-started guide, language reference, architecture, implementation status, roadmap, FAQ, and social media kit.
