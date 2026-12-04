@@ -155,6 +155,37 @@ fn lifecycle_completion_capacity_is_reserved_before_execution() {
     assert_eq!(coordinator.resource_usage().reserved_audit_events(), 0);
 }
 
+
+#[test]
+fn transfer_completion_capacity_is_reserved_before_handoff() {
+    let (mut coordinator, manager) =
+        RuntimeCoordinator::new_with_host_provision_manager_and_limits(limits(2, 1, 1, 11))
+            .expect("coordinator and host manager");
+    let root = start_root(&mut coordinator);
+    let child = coordinator.prepare_child(root).expect("prepare child");
+    coordinator.commit(child).expect("commit child");
+    coordinator.begin_execution(child).expect("start child");
+
+    let capability = coordinator
+        .grant_capability(&manager, root, CapabilityId::ReadFile)
+        .expect("grant capability");
+    coordinator
+        .transfer_batch(
+            root,
+            &[CapabilityTransferRequest::new(capability, child)],
+        )
+        .expect("transfer capability");
+
+    coordinator
+        .return_invocation(child)
+        .expect("reserved transfer and invocation events permit return");
+    coordinator
+        .return_invocation(root)
+        .expect("reserved root lifecycle event permits return");
+    assert_eq!(coordinator.audit_events().len(), 11);
+    assert_eq!(coordinator.resource_usage().reserved_audit_events(), 0);
+}
+
 #[test]
 fn audit_capacity_rejection_does_not_create_an_invocation() {
     let mut coordinator = RuntimeCoordinator::new_with_limits(limits(1, 1, 1, 3))
