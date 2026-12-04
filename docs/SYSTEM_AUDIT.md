@@ -1,8 +1,8 @@
 # SyntraLang System Audit
 
 **Status:** IN PROGRESS — first-pass source, architecture, documentation, and repository-governance review  
-**Source snapshot reviewed:** `r79-adversarial-ledger-identity` at `1e7795c09fbf0b71ed88605edf3ffb5d6e41e9c2`  
-**Documentation/governance snapshot:** reconciled to the maintainer-reported locally verified SYS-004 checkpoint `1e7795c09fbf0b71ed88605edf3ffb5d6e41e9c2`. SYS-001 through SYS-004 have implementation and maintainer-reported local verification records; individual findings retain their own evidence and limitations.  
+**Source snapshot reviewed:** SYS-005 diagnostic implementation at `c8028bdfbafd87a2c8d7c1d1fcf5fc2eb47b3a62`, formatting checkpoint `7c327ca3b94d9a338ac159b4e69aa04231c52207` on `sys-005-diagnostic-regressions`.  
+**Documentation/governance snapshot:** reconciled to the maintainer-reported local SYS-005 verification at `7c327ca`. SYS-001 through SYS-005 have implementation and local verification records for their explicitly bounded scopes; broader logging/telemetry privacy and independent review remain open.  
 **Scope:** lexer, parser, AST, structural validation, semantic verification, provenance, semantic model, Cognitive IR, runtime/audit/capability boundaries, project documentation, CI, branches, pull requests, and repository settings.
 
 This is a source-level audit, not a security certification. Findings below are grounded in the reviewed source and repository metadata. Where no safe reproduction was run, that is stated explicitly. The initial system-audit inspection was read-only; finding-specific source changes were made only after explicit approval and are recorded under their respective findings.
@@ -13,7 +13,7 @@ SyntraLang remains directionally aligned with its intended role: a provider-neut
 
 The strongest engineering progress is in the canonical source pipeline, explicit proof-state wrappers, provenance indexing, separate verifier/runtime capability ledgers, host-gated provisioning, and adversarial runtime lifecycle/failure-atomicity tests.
 
-The most important remaining risks are not a reason to expand syntax or start an interpreter. They are front-end resource safety, lexical/diagnostic correctness, a forgeable semantic/IR type boundary, and missing runtime resource-retention limits. Repository governance also needs attention before any merge or release.
+The most important remaining risks are not a reason to expand syntax or start an interpreter. They are the forgeable semantic/IR type boundary, missing runtime resource-retention limits, broader observer/logging privacy contracts, and repository governance before any merge or release. SYS-001 through SYS-005 have closed their reviewed front-end scopes.
 
 ## Findings
 
@@ -115,16 +115,19 @@ The finding is closed only for the reviewed lexer/parser/AST-invariant source-co
 ### SYS-005 — Diagnostic rendering emits raw source lines to terminals
 
 **Severity:** High for terminal-facing tools  
-**Status:** CONFIRMED BY SOURCE INSPECTION; no terminal payload executed.
+**Status: VERIFIED LOCALLY — CLOSED FOR THE REVIEWED TERMINAL-RENDERING AND UNEXPECTED-TOKEN DIAGNOSTIC PATHS (2026-12-04).** Implementation checkpoint `c8028bdfbafd87a2c8d7c1d1fcf5fc2eb47b3a62`; formatting checkpoint `7c327ca3b94d9a338ac159b4e69aa04231c52207`.
 
-`Diagnostic::render` includes `source_line()` directly in terminal-oriented output. `source_line()` returns a slice of the original source without escaping control characters. A source file containing terminal control sequences can therefore affect the terminal displaying a diagnostic.
+The renderer now escapes terminal control characters visibly, expands tabs to eight-column stops, and computes caret indentation/highlight width using terminal display columns. Printable Unicode is retained while wide and combining characters contribute their display widths. The original source and byte spans are not rewritten.
 
-The renderer also uses character counts for caret alignment; tabs, combining marks, and wide Unicode characters can misalign the caret.
+Unexpected-token parse diagnostics now use stable token-category labels instead of Debug-formatting token values, preventing identifier and string-literal payloads from being copied into those diagnostic messages. Diagnostic messages are sanitized for terminal controls as well.
 
-Evidence:
-- `src/diagnostics.rs`, `Diagnostic::render`, `source_line`, and caret-column calculation.
+Regression coverage includes C0/C1 control escaping, message sanitization, private identifier/string-literal payload exclusion, tab stops, wide Unicode, combining marks, empty highlights, and malformed span boundaries. The 14 diagnostic unit tests pass.
 
-**Recommended response:** escape or visibly encode control characters before terminal rendering and use a display-width-aware column calculation. Keep the original source and byte offsets unchanged for machine-readable diagnostics.
+**Boundary and residual limitation:** `Diagnostic::source_line()` and the stored source remain raw by design; callers must not send that accessor directly to a terminal. This change does not establish global redaction for hypothetical telemetry, crash-reporting, or logging pipelines. No such pipeline was introduced or comprehensively audited in this SYS-005 scope; any future data-export path needs a separate privacy review.
+
+Evidence: `src/diagnostics.rs`, `Cargo.toml` (`unicode-width` dependency), and the diagnostic regression tests.
+
+**Maintainer-reported local verification:** 14 diagnostic tests; `cargo check --all-targets`; Clippy with all targets/features and `-D warnings`; all-target suite **306 passed, 0 failed** (176 library, 130 integration); `rustfmt --edition 2024 --check src/diagnostics.rs`; and `git diff --check` all passed. The full-repository rustfmt gate was not run; inherited R-A28-era formatting differences remain. No CI success or independent external security review is claimed.
 
 ### SYS-006 — SemanticProgram and CognitiveIrProgram do not enforce the claimed proof-state boundary
 
@@ -227,13 +230,13 @@ See [R79 Adversarial Runtime Audit](R79_ADVERSARIAL_AUDIT.md), R-A31.
 
 ## Recommended next stages
 
-1. **Front-end hardening:** SYS-001 nesting limits, SYS-002 numeric separator/signed-boundary handling, SYS-003 outer type-token conformance, and SYS-004 source-coordinate integrity are closed for their reviewed scopes; safe terminal diagnostics (SYS-005) remain open.
+1. **Front-end hardening:** SYS-001 nesting limits, SYS-002 numeric separator/signed-boundary handling, SYS-003 outer type-token conformance, SYS-004 source-coordinate integrity, and the reviewed SYS-005 terminal diagnostic-safety paths are locally verified and closed for their stated scopes.
 2. **IR trust and contract:** seal the semantic/IR proof-state boundary, validate policy values, and version the Kernel-facing contract.
 3. **Runtime resource policy:** define quotas, audit retention, and capacity-exhaustion semantics.
 4. **Repository governance:** CI coverage for active branches, branch protection, MSRV/dependency/lockfile policy, and an integration plan for the four draft PRs and the 444-commit R79 branch.
 
 ## Verification still required
 
-The system audit is a source-level review; the maintainer's latest local verification on synchronized R79 checkpoint `1e7795c` reports `cargo check --all-targets` passing, Clippy with all targets/features and `-D warnings` passing, `cargo test --all-targets` at **319 passed, 0 failed** (169 library and 150 integration tests), and `git diff --check` passing. The full `cargo fmt --all -- --check` gate was not run in this cycle; the previously documented inherited R-A28-era formatting differences in `src/engine/runtime.rs` remain a separate limitation. No CI success or independent external security review is claimed.
+The system audit is a source-level review. The latest SYS-005 maintainer-reported local verification at `7c327ca` reports 14 diagnostic tests passing, `cargo check --all-targets`, Clippy with all targets/features and `-D warnings`, `cargo test --all-targets` at **306 passed, 0 failed** (176 library and 130 integration), file-scoped rustfmt, and `git diff --check` passing. The full `cargo fmt --all -- --check` gate was not run; inherited R-A28-era formatting differences in `src/engine/runtime.rs` remain a separate limitation. No CI success or independent external security review is claimed.
 
 The next implementation step must begin with a minimal regression test or compile-fail test for the selected finding, be reviewed before production edits, and be verified on the exact resulting commit by the maintainer.
