@@ -395,16 +395,16 @@ mod tests {
 
         let binding = coordinator.bind_cognitive_ir(&program).unwrap();
 
-        assert_eq!(binding.provenance_root(), program.provenance.node().id());
+        assert_eq!(binding.provenance_root(), program.provenance().node().id());
         assert_eq!(
             binding.audit_binding().provenance_context(),
-            Some(program.provenance.node().id().context())
+            Some(program.provenance().node().id().context())
         );
 
         let invocation = coordinator.prepare_root().unwrap();
         let prepared = coordinator.audit_events()[0];
         assert_eq!(prepared.kind(), RuntimeAuditEventKind::InvocationPrepared);
-        assert_eq!(prepared.provenance(), Some(program.provenance.node().id()));
+        assert_eq!(prepared.provenance(), Some(program.provenance().node().id()));
         assert_eq!(binding.validate_event(prepared), Ok(()));
 
         coordinator.commit(invocation).unwrap();
@@ -416,7 +416,7 @@ mod tests {
             coordinator
                 .audit_events()
                 .iter()
-                .all(|event| { event.provenance() == Some(program.provenance.node().id()) })
+                .all(|event| { event.provenance() == Some(program.provenance().node().id()) })
         );
         assert_eq!(
             coordinator.audit_events().last().unwrap().capability(),
@@ -482,7 +482,7 @@ mod tests {
         let binding = coordinator.bind_cognitive_ir(&program).unwrap();
         let invocation = coordinator.prepare_root().unwrap();
         let foreign = ProvenanceId::new(
-            ProvenanceContextId::new(program.provenance.node().id().context().value() + 10_000),
+            ProvenanceContextId::new(program.provenance().node().id().context().value() + 10_000),
             1,
         );
         let event = RuntimeAuditEvent::new(

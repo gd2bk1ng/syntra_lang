@@ -889,7 +889,7 @@ impl RuntimeCoordinator {
         let binding = RuntimeProgramBinding::new(
             self.registry_id(),
             self.capability_ledger_id(),
-            program.provenance.node().id(),
+            program.provenance().node().id(),
         );
         self.program_binding = Some(binding);
         Ok(binding)
