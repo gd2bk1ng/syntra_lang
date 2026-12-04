@@ -1,5 +1,6 @@
 use syntra_lang::{
-    BinaryOp, Declaration, DiagnosticEngine, Expression, Lexer, Literal, Parser, Statement,
+    compile_source, BinaryOp, Declaration, DiagnosticEngine, Expression, Lexer, Literal, Parser,
+    PipelineError, Statement,
 };
 
 fn parse(source: &str) -> syntra_lang::Program<'_> {
@@ -310,3 +311,45 @@ fn parser_rejects_negative_integer_overflow() {
         "fn f() { return -9223372036854775809; }"
     ));
 }
+
+#[test]
+fn parser_rejects_numeric_literals_as_outer_parameter_type_names() {
+    for source in [
+        "fn f(value: 123) {}",
+        "fn f(value: 1.5) {}",
+    ] {
+        assert!(
+            public_parser_rejects_source(source),
+            "parser accepted numeric type name in: {source}"
+        );
+    }
+}
+
+#[test]
+fn parser_rejects_numeric_literals_as_outer_return_type_names() {
+    for source in [
+        "fn f() -> 123 {}",
+        "fn f() -> 1.5 {}",
+    ] {
+        assert!(
+            public_parser_rejects_source(source),
+            "parser accepted numeric return type name in: {source}"
+        );
+    }
+}
+
+#[test]
+fn canonical_pipeline_rejects_numeric_outer_type_names() {
+    for source in [
+        "fn f(value: 123) {}",
+        "fn f(value: 1.5) {}",
+        "fn f() -> 123 {}",
+        "fn f() -> 1.5 {}",
+    ] {
+        assert!(
+            matches!(compile_source(source), Err(PipelineError::Parse { .. })),
+            "canonical pipeline did not reject numeric type name during parsing: {source}"
+        );
+    }
+}
+
