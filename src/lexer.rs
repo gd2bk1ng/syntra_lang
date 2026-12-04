@@ -730,7 +730,9 @@ mod tests {
     #[test]
     fn invalid_escape_reports_its_own_multiline_source_position() {
         let source = "\"first\nsecond\nbad\\q\"";
-        let error = Lexer::new(source).tokenize().expect_err("escape must be rejected");
+        let error = Lexer::new(source)
+            .tokenize()
+            .expect_err("escape must be rejected");
 
         let LexError::InvalidEscape { span, .. } = error else {
             panic!("expected invalid escape");
