@@ -8,6 +8,7 @@ use std::borrow::Cow;
 pub enum AstInvariantKind {
     InvalidSpanBounds,
     Utf8BoundaryViolation,
+    SourcePositionMismatch,
     ContainmentViolation,
     SiblingOrderViolation,
     EmptyNodeSpan,
@@ -53,8 +54,16 @@ pub fn validate_program_invariants<'src>(
         });
     }
 
+    let mut line_starts = vec![0];
+    for (offset, character) in source.char_indices() {
+        if character == '\n' {
+            line_starts.push(offset + 1);
+        }
+    }
+
     let mut validator = Validator {
         source,
+        line_starts,
         errors: Vec::new(),
     };
 
@@ -105,6 +114,7 @@ pub fn validate_program_invariants<'src>(
 
 struct Validator<'src> {
     source: &'src str,
+    line_starts: Vec<usize>,
     errors: Vec<AstInvariantError<'src>>,
 }
 
@@ -127,6 +137,16 @@ impl<'src> Validator<'src> {
         });
     }
 
+    fn source_position(&self, offset: usize) -> (usize, usize) {
+        let line_index = self
+            .line_starts
+            .partition_point(|line_start| *line_start <= offset)
+            .saturating_sub(1);
+        let line_start = self.line_starts[line_index];
+        let column = self.source[line_start..offset].chars().count() + 1;
+        (line_index + 1, column)
+    }
+
     fn check_span(&mut self, span: Span, label: &str, non_empty: bool) {
         let len = self.source.len();
 
@@ -142,7 +162,9 @@ impl<'src> Validator<'src> {
             return;
         }
 
-        if !self.source.is_char_boundary(span.start) || !self.source.is_char_boundary(span.end) {
+        let valid_boundaries =
+            self.source.is_char_boundary(span.start) && self.source.is_char_boundary(span.end);
+        if !valid_boundaries {
             self.error(
                 AstInvariantKind::Utf8BoundaryViolation,
                 span,
@@ -151,6 +173,18 @@ impl<'src> Validator<'src> {
                     span.start, span.end
                 ),
             );
+        } else {
+            let (expected_line, expected_column) = self.source_position(span.start);
+            if span.line != expected_line || span.column != expected_column {
+                self.error(
+                    AstInvariantKind::SourcePositionMismatch,
+                    span,
+                    format!(
+                        "{label} span at byte {} reports {}:{} but source position is {}:{}",
+                        span.start, span.line, span.column, expected_line, expected_column
+                    ),
+                );
+            }
         }
 
         if non_empty && span.start == span.end {
