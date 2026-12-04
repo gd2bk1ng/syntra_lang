@@ -5,7 +5,10 @@
 
 use syntra_lang::{
     CapabilityId,
-    engine::{CapabilityTransferRequest, InvocationId, RuntimeCoordinator, RuntimeResourceLimits},
+    engine::{
+        CapabilityRuntimeError, CapabilityTransferRequest, InvocationId, RuntimeCoordinator,
+        RuntimeError, RuntimeResourceLimits,
+    },
 };
 
 fn limits(
@@ -49,7 +52,10 @@ fn invocation_quota_rejects_before_registry_or_audit_mutation() {
     let before_usage = coordinator.resource_usage();
     let before_events = coordinator.audit_events().to_vec();
 
-    assert!(coordinator.prepare_root().is_err());
+    assert!(matches!(
+        coordinator.prepare_root(),
+        Err(RuntimeError::InvocationLimitReached { limit: 1 })
+    ));
     assert_eq!(coordinator.invocation(root).unwrap().id(), root);
     assert_eq!(coordinator.resource_usage(), before_usage);
     assert_eq!(coordinator.audit_events(), before_events);
@@ -69,11 +75,10 @@ fn capability_instance_quota_rejects_before_ledger_or_audit_mutation() {
     let before_usage = coordinator.resource_usage();
     let before_events = coordinator.audit_events().to_vec();
 
-    assert!(
-        coordinator
-            .grant_capability(&manager, root, CapabilityId::WriteFile)
-            .is_err()
-    );
+    assert!(matches!(
+        coordinator.grant_capability(&manager, root, CapabilityId::WriteFile),
+        Err(CapabilityRuntimeError::InstanceLimitReached { limit: 1 })
+    ));
     assert_eq!(coordinator.capability_ledger_version(), before_version);
     assert_eq!(coordinator.resource_usage(), before_usage);
     assert_eq!(coordinator.audit_events(), before_events);
@@ -115,14 +120,13 @@ fn capability_transfer_quota_rejects_batch_atomically() {
     let before_usage = coordinator.resource_usage();
     let before_events = coordinator.audit_events().to_vec();
 
-    assert!(
-        coordinator
-            .transfer_batch(
-                root,
-                &[CapabilityTransferRequest::new(second, second_child)],
-            )
-            .is_err()
-    );
+    assert!(matches!(
+        coordinator.transfer_batch(
+            root,
+            &[CapabilityTransferRequest::new(second, second_child)],
+        ),
+        Err(CapabilityRuntimeError::TransferLimitReached { limit: 1 })
+    ));
     assert_eq!(coordinator.capability_ledger_version(), before_version);
     assert_eq!(coordinator.resource_usage(), before_usage);
     assert_eq!(coordinator.audit_events(), before_events);
@@ -202,14 +206,13 @@ fn transfer_audit_capacity_rejects_handoff_without_mutation() {
     let before_version = coordinator.capability_ledger_version();
     let before_usage = coordinator.resource_usage();
     let before_events = coordinator.audit_events().to_vec();
-    assert!(
-        coordinator
-            .transfer_batch(
-                root,
-                &[CapabilityTransferRequest::new(capability, child)],
-            )
-            .is_err()
-    );
+    assert!(matches!(
+        coordinator.transfer_batch(
+            root,
+            &[CapabilityTransferRequest::new(capability, child)],
+        ),
+        Err(CapabilityRuntimeError::AuditEventCapacityExhausted { limit: 10 })
+    ));
     assert_eq!(coordinator.capability_ledger_version(), before_version);
     assert_eq!(coordinator.resource_usage(), before_usage);
     assert_eq!(coordinator.audit_events(), before_events);
@@ -284,7 +287,10 @@ fn audit_capacity_rejection_does_not_create_an_invocation() {
     let mut coordinator = RuntimeCoordinator::new_with_limits(limits(1, 1, 1, 3))
         .expect("coordinator with deliberately small audit capacity");
 
-    assert!(coordinator.prepare_root().is_err());
+    assert!(matches!(
+        coordinator.prepare_root(),
+        Err(RuntimeError::AuditEventCapacityExhausted { limit: 3 })
+    ));
     assert_eq!(coordinator.invocations().count(), 0);
     assert!(coordinator.audit_events().is_empty());
     assert_eq!(coordinator.resource_usage().reserved_audit_events(), 0);
@@ -306,8 +312,20 @@ fn terminal_records_remain_retained_and_count_against_lifetime_quotas() {
 
 #[test]
 fn zero_limits_are_rejected_explicitly() {
-    assert!(RuntimeResourceLimits::new(0, 1, 1, 4).is_err());
-    assert!(RuntimeResourceLimits::new(1, 0, 1, 4).is_err());
-    assert!(RuntimeResourceLimits::new(1, 1, 0, 4).is_err());
-    assert!(RuntimeResourceLimits::new(1, 1, 1, 0).is_err());
+    assert!(matches!(
+        RuntimeResourceLimits::new(0, 1, 1, 4),
+        Err(RuntimeError::InvalidResourceLimits)
+    ));
+    assert!(matches!(
+        RuntimeResourceLimits::new(1, 0, 1, 4),
+        Err(RuntimeError::InvalidResourceLimits)
+    ));
+    assert!(matches!(
+        RuntimeResourceLimits::new(1, 1, 0, 4),
+        Err(RuntimeError::InvalidResourceLimits)
+    ));
+    assert!(matches!(
+        RuntimeResourceLimits::new(1, 1, 1, 0),
+        Err(RuntimeError::InvalidResourceLimits)
+    ));
 }
