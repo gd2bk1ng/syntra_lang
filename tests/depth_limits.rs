@@ -1,6 +1,6 @@
 use syntra_lang::{
-    validate_program_invariants, AstInvariantKind, Declaration, Expression, Lexer, Literal,
-    Parser, Program, SemanticVerifier, Statement, UnaryOp, MAX_AST_NESTING_DEPTH,
+    AstInvariantKind, Declaration, Expression, Lexer, Literal, MAX_AST_NESTING_DEPTH, Parser,
+    Program, SemanticVerifier, Statement, UnaryOp, validate_program_invariants,
 };
 
 const EXCESSIVE_DEPTH: usize = MAX_AST_NESTING_DEPTH + 16;
@@ -175,10 +175,10 @@ fn recovering_parser_reports_excessive_nesting() {
     let mut parser = Parser::new(&tokens);
     let report = parser.parse_program_recovering();
     assert!(
-        report.errors.iter().any(|error| matches!(
-            error,
-            syntra_lang::ParseError::NestingLimitExceeded { .. }
-        )),
+        report
+            .errors
+            .iter()
+            .any(|error| matches!(error, syntra_lang::ParseError::NestingLimitExceeded { .. })),
         "recovery parsing must report the shared nesting limit"
     );
 }
