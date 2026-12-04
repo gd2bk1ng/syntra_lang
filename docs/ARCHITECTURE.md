@@ -2,7 +2,7 @@
 
 Status: **integrated foundational architecture — pre-alpha; source checkpoint verified**
 
-Verification checkpoint: `de131804545a373378e0f8fab829bd0a65815efb` passed `cargo fmt --all -- --check`, `cargo check --all-targets`, `cargo test --all-targets` (200 passed, 0 failed), and `cargo clippy --all-targets --all-features -- -D warnings` on the maintainer's 8 GB fanless Linux rig using rustc/cargo 1.99.1. GitHub Actions run #350 passed on the same commit. This does not constitute production-readiness or security certification.
+Historical integration baseline: `de131804545a373378e0f8fab829bd0a65815efb` passed formatting, check, all-target tests (200 passed), and Clippy on the maintainer's 8 GB fanless Linux rig using rustc/cargo 1.99.1; GitHub Actions run #350 passed on that exact commit. The later R-A30 runtime-audit checkpoint is `9bd5ec438a08059146cdd5b75b0708de1cf73a19`: the maintainer reported 73 runtime tests passing, Clippy with warnings denied passing, and `git diff --check` passing. The full all-target suite has not been rerun after R-A30; the full formatting check still reports inherited R-A28-era differences outside the R-A30 tests. See [System Audit](SYSTEM_AUDIT.md) for current source-level risks and repository governance gaps. These records are not production-readiness or security certification.
 
 ## Purpose and separation
 
