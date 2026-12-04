@@ -506,3 +506,26 @@ The final regression set covers a legitimate consumed event after ancestor termi
 ## Current control boundary
 
 The branch remains `r79-adversarial-ledger-identity`; `main` has not been changed. Keep untrusted execution disabled. Independent external review, durable identity/recovery design, trusted-host bootstrap and audited host-effect adapter contracts remain open.
+
+
+## R-A31 — Sequential child-transfer reuse under an active parent
+
+**Status: IN PROGRESS — source-level finding; regression not yet added or executed. No production change.**
+
+### Suspected invariant gap
+
+A capability can be transferred from an invocation to a descendant, returned or abandoned by that descendant, and then transferred again by the still-executing source invocation. `RuntimeCoordinator::transfer_batch()` and `CapabilityLedger::transfer_batch()` do not prohibit a second sequential child transfer under the same still-active parent transfer; duplicate detection applies only within one batch.
+
+However, `CapabilityLedger::validate_structure()` validates each historical `Returned` or `Abandoned` child against the *current* capability instance state. When its parent transfer is still `Active`, it requires the instance to be exactly `InTransit { transfer: parent_id }`. A subsequent legitimate child transfer changes the instance to `InTransit { transfer: newer_child_id }`, so the earlier terminal child record appears to invalidate the ledger. The transfer path's post-mutation `debug_assert!(validate_structure().is_ok())` is therefore expected to fail in debug builds; later ledger operations are expected to reject the retained state in release builds.
+
+Relevant source: `src/engine/capability_runtime.rs` — `transfer_batch()` and `validate_structure()` branches for `Returned` and `Abandoned` transfers; `src/engine/runtime.rs` — coordinator transfer boundary. No existing dedicated regression for sequential child-transfer reuse was found in the reviewed runtime/capability test names.
+
+### Required reproduction
+
+Add test-only regressions for both cases:
+1. return a child transfer, then transfer the same capability again under the still-active parent;
+2. abandon a child transfer, then transfer the same capability again under the still-active parent.
+
+The expected contract must be decided explicitly. If sequential reuse is supported, the ledger invariant must validate historical terminal siblings independently of the current active transfer path. If it is intentionally forbidden, the public transfer API must reject the second handoff *before mutation* with a specific error; it must not mutate and then trip a debug assertion.
+
+The test-only reproduction and contract decision are pending maintainer approval. Do not change production logic until the regression establishes the behavior and the user approves the fix.
