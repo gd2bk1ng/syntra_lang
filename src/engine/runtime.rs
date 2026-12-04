@@ -5082,5 +5082,4 @@ mod tests {
             CapabilityInstanceState::Available
         );
     }
-
 }
