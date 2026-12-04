@@ -1003,3 +1003,17 @@ On the synchronized R79 branch at `1e7795c`:
 - Working tree: no tracked local changes; intentionally untracked `Cargo.lock` preserved.
 
 The full `cargo fmt --all -- --check` gate was not run in this cycle; inherited R-A28-era formatting differences in `src/engine/runtime.rs` remain a separate known limitation. These are maintainer-reported local results, not CI success or independent external security review. Untrusted program execution remains disabled.
+
+## SYS-005 — Terminal diagnostic safety and payload minimization
+
+**Status: VERIFIED LOCALLY — CLOSED FOR THE REVIEWED TERMINAL-RENDERING AND UNEXPECTED-TOKEN DIAGNOSTIC PATHS (2026-12-04).** Diagnostic implementation checkpoint `c8028bdfbafd87a2c8d7c1d1fcf5fc2eb47b3a62`; formatting checkpoint `7c327ca3b94d9a338ac159b4e69aa04231c52207` on `sys-005-diagnostic-regressions`.
+
+`Diagnostic::render` now visibly escapes terminal control characters (including C0/C1), expands tabs at eight-column stops, and uses terminal display width for caret indentation and highlighted width. Printable Unicode is retained; wide and combining characters contribute their terminal display widths. Original source bytes and byte spans remain unchanged.
+
+Unexpected-token diagnostics use stable token-category labels rather than Debug-formatting token values, avoiding identifier and string-literal payload disclosure in that diagnostic path. Message rendering also escapes terminal controls. The `unicode-width` dependency supplies display-width calculations.
+
+The 14 diagnostic tests cover C0/C1 escaping, message sanitization, identifier/string-literal payload exclusion, tab expansion, wide Unicode, combining marks, empty highlights, and malformed span boundaries.
+
+Maintainer-reported local verification on branch `sys-005-diagnostic-regressions`, formatting checkpoint `7c327ca3b94d9a338ac159b4e69aa04231c52207` (diagnostic implementation `c8028bdfbafd87a2c8d7c1d1fcf5fc2eb47b3a62`): 14 diagnostic tests passed; `cargo check --all-targets` passed; Clippy with all targets/features and `-D warnings` passed; `cargo test --all-targets` **306 passed, 0 failed** (176 library and 130 integration); `rustfmt --edition 2024 --check src/diagnostics.rs` passed; and `git diff --check` passed. The full-repository rustfmt gate was not run; inherited R-A28-era differences in `src/engine/runtime.rs` remain a separate limitation. These are maintainer-reported local results, not CI success or independent security review.
+
+**Residual boundary:** `Diagnostic::source_line()` and the stored source remain raw by design; the accessor is not terminal-safe and callers must sanitize before display. This work does not establish global privacy controls for telemetry, crash reports, or logging systems. No such pipeline was introduced or comprehensively audited in this scope. Future data-export paths require a separate data-minimization review. The full-repository rustfmt gate was not run; inherited R-A28-era runtime formatting differences remain. No CI or independent external security review is claimed.
