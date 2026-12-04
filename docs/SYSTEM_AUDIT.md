@@ -230,15 +230,15 @@ See [R79 Adversarial Runtime Audit](R79_ADVERSARIAL_AUDIT.md), R-A31.
 ### SYS-010 — Build and release policy remains incomplete
 
 **Severity:** Medium  
-**Status:** PARTIALLY RESOLVED — policy documented; MSRV and owner decisions remain open (2026-12-04).
+**Status:** PARTIALLY RESOLVED — dual-license and lockfile policies documented; Rust 1.85 MSRV declared and CI-tested (2026-12-04).
 
 - `Cargo.toml` declares `MIT OR Apache-2.0`; both `LICENSE-MIT.txt` and `LICENSE-APACHE.txt` exist. The earlier claim that license text files were missing was stale.
-- The crate uses Rust edition 2024, which requires at least Rust 1.85, but `rust-version` is not declared. Edition minimum is not a substitute for a tested MSRV. The exact supported MSRV remains UNVERIFIED until all targets and dependencies are tested on a clean checkout using that compiler.
+- The crate uses Rust edition 2024 and now declares `rust-version = "1.85"`. CI matrix run #375 passed on Rust 1.85.0: changed-file rustfmt, `cargo check --all-targets`, `cargo test --all-targets`, and Clippy with `-D warnings` all passed. Stable passed in the same run.
 - The package currently has no application binary target and is a library crate. The documented policy is not to commit `Cargo.lock`; downstream applications own their lockfiles. The maintainer's local untracked `Cargo.lock` is preserved and must not be staged or deleted.
 - Dependency additions remain subject to need, maintenance/security, license compatibility, and local/offline suitability review.
 - The dual-license contribution model is documented; no CLA/DCO requirement is introduced.
 
-The policy is recorded in `docs/REPOSITORY_GOVERNANCE.md`. A later change must add a tested `rust-version` and matching CI lane before claiming a supported MSRV. Release readiness and external legal review are outside this source audit.
+The policy is recorded in `docs/REPOSITORY_GOVERNANCE.md`. The declared MSRV must remain covered by CI; changing it requires a deliberate compatibility decision. Release readiness and external legal review are outside this source audit.
 
 ## Direction check
 
