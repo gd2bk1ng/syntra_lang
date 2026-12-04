@@ -168,16 +168,22 @@ The original gap was confirmed: public Cognitive IR policy values had no validat
 ### SYS-008 — Runtime retained state has no explicit quota or retention policy
 
 **Severity:** Medium for long-lived runtimes  
-**Status:** CONFIRMED BY SOURCE INSPECTION.
+**Status:** IN PROGRESS — bounded-retention contract tests and initial implementation are committed on `sys-008-runtime-retention`; maintainer-local verification is pending.
 
-Invocation records, capability instances, transfer records, and audit events are retained in maps/vectors with no configured maximum, pruning, archival, or backpressure contract. A long-lived coordinator can therefore grow monotonically with operations. This matters for the project's constrained-device goals.
+The source audit confirmed that invocation records, capability instances, transfer records, and audit events were retained without configured maxima. The approved response introduces finite lifetime quotas, explicit usage snapshots, and fail-closed capacity backpressure. It does not silently prune historical records.
 
-Evidence:
-- `src/engine/runtime.rs`, retained invocation registry and coordinator audit log.
-- `src/engine/capability_runtime.rs`, retained instance and transfer maps.
-- `src/engine/audit.rs`, `RuntimeAuditLog.events: Vec<RuntimeAuditEvent>` and unbounded append.
+Implementation contract:
+- `RuntimeResourceLimits` configures maximum retained invocation records, capability instances, transfer records, and audit events. Zero limits are rejected.
+- `RuntimeCoordinator::new()` uses finite defaults: 4,096 invocations, 4,096 capability instances, 16,384 transfers, and 65,536 audit events. Hosts can supply explicit limits with `new_with_limits()` or `new_with_host_provision_manager_and_limits()`.
+- `resource_limits()` and `resource_usage()` expose immutable configuration and usage snapshots.
+- Invocation, capability-instance, and transfer quotas are lifetime retained-record limits. Terminal records continue to count; no automatic pruning or silent eviction is permitted.
+- Audit capacity is reserved for each accepted invocation's remaining lifecycle events and each active capability transfer's possible terminal event. Grant/transfer/consume operations must preflight audit capacity before mutating authority state. A consumed transfer releases its unused terminal-event reservation.
+- Capacity exhaustion rejects new work before the corresponding state mutation. Existing accepted invocations retain enough audit capacity to commit, start, return, or abandon; active transfers retain capacity for their return/abandon observation.
+- Hosts own archival and coordinator rotation. SyntraLang does not silently delete records or claim that an archive is durable/authenticated.
 
-**Recommended response:** define host/Kernel-owned quotas and lifecycle/retention semantics before production use. Audit retention must not silently discard evidence while claiming exact retained-log validation. Define what happens when capacity is exhausted and ensure rejection happens before authority state mutates.
+Tests: `tests/sys_008_runtime_retention_contract.rs` covers finite defaults, zero-limit rejection, lifetime quota exhaustion, atomic rejection, reserved lifecycle/transfer events, consume, return, and abandonment. Tests are committed but have not yet been run locally.
+
+The audit log remains in-memory and is not tamper-resistant or a durable archive.
 
 ### SYS-011 — Historical terminal child transfers may block sequential capability reuse
 
