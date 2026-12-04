@@ -1,8 +1,8 @@
 # SyntraLang System Audit
 
 **Status:** IN PROGRESS — first-pass source, architecture, documentation, and repository-governance review  
-**Source snapshot reviewed:** `r79-adversarial-ledger-identity` at `86238a9e837f0114415c2e8e087bb6502c3fc26a`  
-**Documentation/governance snapshot:** audit documentation and reconciliation committed on this branch through the current audit-doc sequence. The reviewed source snapshot includes the approved SYS-001 front-end nesting changes; individual findings retain their own implementation and verification checkpoints.  
+**Source snapshot reviewed:** `r79-adversarial-ledger-identity` at `75b183503a48027d1a98c352eb808e3cab0fd093`  
+**Documentation/governance snapshot:** this file is being reconciled to the locally verified SYS-003 checkpoint `75b183503a48027d1a98c352eb808e3cab0fd093`. SYS-001, SYS-002, and SYS-003 have implementation and maintainer-reported local verification records; individual findings retain their own evidence and limitations.  
 **Scope:** lexer, parser, AST, structural validation, semantic verification, provenance, semantic model, Cognitive IR, runtime/audit/capability boundaries, project documentation, CI, branches, pull requests, and repository settings.
 
 This is a source-level audit, not a security certification. Findings below are grounded in the reviewed source and repository metadata. Where no safe reproduction was run, that is stated explicitly. The initial system-audit inspection was read-only; finding-specific source changes were made only after explicit approval and are recorded under their respective findings.
@@ -42,33 +42,53 @@ Local verification reported by the maintainer on the synchronized `86238a9` bran
 
 The full `cargo fmt --all -- --check` gate was not rerun; inherited R-A28-era formatting differences in `src/engine/runtime.rs` remain a separate known limitation. No CI success or independent external security review is claimed. The result closes the reproduced SYS-001 nesting risk within the reviewed syntax/AST processing paths; it is not a general proof against all resource exhaustion and does not authorize untrusted execution.
 
-### SYS-002 — Malformed numeric separator accepted despite the documented contract
+### SYS-002 — Malformed numeric separator and signed integer boundary handling
 
 **Severity:** Medium  
-**Status:** CONFIRMED BY SOURCE INSPECTION; no executable reproduction run.
+**Status: CLOSED FOR THE APPROVED LEXICAL/INTEGER CONTRACT — VERIFIED LOCALLY (2026-12-04).**
 
-The lexical contract explicitly lists `1._2` as invalid. The current numeric scanner rejects `_.`, repeated underscores, and trailing underscores, but does not reject an underscore immediately after a decimal point. `parse_decimal_float` ignores underscores, so the current path can interpret `1._2` as a valid float.
+The lexer previously accepted `1._2`, contrary to the lexical contract, and could not represent the positive magnitude of `i64::MIN` before unary minus was applied.
 
-Evidence:
-- `docs/LEXICAL_CONTRACT_MATRIX.md` lists `1._2` among representative invalid forms.
-- `src/lexer.rs`: `lex_number` validation and `parse_decimal_float`.
-- Existing malformed-number tests cover `1_.2`, `1__2`, and `1.2.3`, but omit `1._2`.
+**Implemented correction:**
+- Numeric separators are valid only when surrounded by ASCII digits.
+- Integer token payloads preserve checked `u64` magnitudes; the public `TokenKind::IntLiteral` payload changed from `i64` to `u64`.
+- The parser accepts ordinary positive magnitudes only through `i64::MAX`.
+- Exactly one unary minus may consume magnitude `i64::MAX + 1` to produce `i64::MIN`; positive overflow, negative overflow, and double negation of that magnitude are rejected.
+- The AST and semantic integer representation remain `i64`.
 
-**Recommended response:** add a focused regression for `1._2` and other separator-edge cases such as `._5`; correct the scanner so separators are accepted only between digits. Separately decide how the signed minimum `i64` value is represented, because the lexer parses the positive magnitude before unary minus and the positive magnitude exceeds `i64::MAX`.
+**Regression and verification evidence:**
+- Test-only regressions first reproduced the two original defects.
+- Production checkpoint: `dad90df97d6d1140cd6186fe57d29f51745d9b1e`.
+- `cargo test --test lexer_contract`: **9 passed**.
+- `cargo test --test parser_hardening` at the SYS-002 checkpoint: **15 passed**.
+- `cargo check --all-targets`, Clippy with `-D warnings`, and the then-current all-target suite passed; the latest SYS-003 checkpoint below provides the current full-suite count.
 
-### SYS-003 — Numeric tokens accepted as type names
+The public Rust token payload change is a downstream source-compatibility consideration for consumers matching `TokenKind::IntLiteral`. This finding closes only the approved numeric separator and signed-`i64` boundary contract; it is not a general numeric-format or floating-point semantics specification.
+
+### SYS-003 — Numeric tokens accepted as outer type names
 
 **Severity:** Medium  
-**Status:** CONFIRMED PARSER/GRAMMAR MISMATCH; full-pipeline acceptance not independently executed.
+**Status: CLOSED FOR THE REVIEWED TYPE-PARSING CONTRACT — VERIFIED LOCALLY (2026-12-04).**
 
-The implemented grammar defines `TypeRef ::= Identifier ...`, but `Parser::parse_type` also accepts `IntLiteral` and `FloatLiteral` tokens and uses their source lexemes as type names. The verifier maps unrecognized type names to `SemanticType::Unknown`; no dedicated unknown-type diagnostic was found in the reviewed path.
+The parser previously accepted integer and float literal tokens as outer type names even though the grammar requires an identifier. This allowed malformed declarations such as `fn f(value: 123) {}` and `fn f() -> 1.5 {}` to pass parsing and reach later stages as unknown type names.
 
-Evidence:
-- `syntra_grammar.ebnf`, TypeRef production.
-- `src/parser.rs`, `parse_type`.
-- `src/verify.rs`, `semantic_type_from_name`.
+**Implemented correction:**
+- Outer type names must be identifier tokens.
+- Numeric generic arguments remain supported, including `Int<64>`, `Float<1.5>`, and nested generic structures such as `Map<String, Vec<Int<64>>>`.
+- No AST representation or public API redesign was required.
+- The ordinary parser and canonical `compile_source` pipeline reject numeric outer type names at the parse stage.
+- `syntra_grammar.ebnf` now expresses `TypeRef` and `GenericArgument` separately.
 
-**Recommended response:** restrict type-name tokens to the grammar's identifier contract and add parser plus canonical-pipeline negative fixtures for numeric type names.
+**Regression and verification evidence:**
+- The three test-only regressions first reproduced parser and canonical-pipeline acceptance.
+- Final source/grammar/test checkpoint: `75b183503a48027d1a98c352eb808e3cab0fd093`.
+- `cargo test --test parser_hardening`: **19 passed, 0 failed**, including numeric outer parameter/return rejection, canonical pipeline rejection, existing nested generics, and explicit numeric generic-argument preservation.
+- `cargo check --all-targets`: **PASS**.
+- `cargo clippy --all-targets --all-features -- -D warnings`: **PASS**.
+- `cargo test --all-targets`: **311 passed, 0 failed** (168 library tests and 143 integration tests).
+- `git diff --check`: **PASS**.
+
+This closes the demonstrated parser/grammar mismatch. It does not claim a complete type system or dedicated semantic diagnostics for every unknown identifier type.
 
 ### SYS-004 — Source coordinates are not consistently preserved
 
@@ -203,13 +223,13 @@ See [R79 Adversarial Runtime Audit](R79_ADVERSARIAL_AUDIT.md), R-A31.
 
 ## Recommended next stages
 
-1. **Front-end hardening:** depth limits, malformed numeric separators, type-token conformance, exact source coordinates, and safe terminal diagnostics.
+1. **Front-end hardening:** SYS-001 nesting limits, SYS-002 numeric separator/signed-boundary handling, and SYS-003 outer type-token conformance are closed for their reviewed scopes; exact source coordinates (SYS-004) and safe terminal diagnostics (SYS-005) remain open.
 2. **IR trust and contract:** seal the semantic/IR proof-state boundary, validate policy values, and version the Kernel-facing contract.
 3. **Runtime resource policy:** define quotas, audit retention, and capacity-exhaustion semantics.
 4. **Repository governance:** CI coverage for active branches, branch protection, MSRV/dependency/lockfile policy, and an integration plan for the four draft PRs and the 444-commit R79 branch.
 
 ## Verification still required
 
-This review did not execute the Rust test suite. The maintainer's latest R-A30 local evidence remains: 73 runtime unit tests passed, Clippy with warnings denied passed, and `git diff --check` passed. The full all-target suite has not been recorded after R-A30. The full formatting check still reports inherited R-A28-era differences in `src/engine/runtime.rs`. Independent external security review remains open.
+The system audit is a source-level review; the maintainer's latest local verification on synchronized R79 checkpoint `75b1835` reports parser hardening 19/19, `cargo check --all-targets` passing, Clippy with all targets/features and `-D warnings` passing, `cargo test --all-targets` at **311 passed, 0 failed**, and `git diff --check` passing. The full `cargo fmt --all -- --check` gate was not run in this cycle; the previously documented inherited R-A28-era formatting differences in `src/engine/runtime.rs` remain a separate limitation. No CI success or independent external security review is claimed.
 
 The next implementation step must begin with a minimal regression test or compile-fail test for the selected finding, be reviewed before production edits, and be verified on the exact resulting commit by the maintainer.
