@@ -166,17 +166,27 @@ pub struct CognitiveIrProgram<'src> {
     ///
     /// This is copied from the existing semantic provenance record; it does not
     /// create a new provenance identity space or upgrade provenance trust.
-    pub provenance: AstProvenanceRecord,
-    pub semantic: SemanticProgram<'src>,
+    provenance: AstProvenanceRecord,
+    semantic: SemanticProgram<'src>,
     pub execution: ExecutionPolicy,
 }
 
 impl<'src> CognitiveIrProgram<'src> {
+    /// Provenance record copied from the verified semantic program root.
+    pub fn provenance(&self) -> &AstProvenanceRecord {
+        &self.provenance
+    }
+
+    /// Read-only semantic program produced by verified lowering.
+    pub fn semantic(&self) -> &SemanticProgram<'src> {
+        &self.semantic
+    }
+
     /// Lower a verified program into execution-neutral Cognitive IR.
     ///
     /// No model, provider, network service, or paid API is selected here.
     pub fn from_semantic(semantic: SemanticProgram<'src>) -> Self {
-        let provenance = semantic.provenance;
+        let provenance = *semantic.provenance();
 
         Self {
             provenance,
@@ -201,11 +211,11 @@ mod tests {
         let semantic = SemanticProgram::from_verified(&verified);
         let ir = CognitiveIrProgram::from_semantic(semantic);
 
-        assert_eq!(ir.semantic.intents.len(), 1);
-        assert_eq!(ir.provenance, ir.semantic.provenance);
+        assert_eq!(ir.semantic().intents().len(), 1);
+        assert_eq!(ir.provenance(), ir.semantic().provenance());
         assert_eq!(
-            ir.provenance.node().origin().context(),
-            ir.semantic.provenance.node().origin().context()
+            ir.provenance().node().origin().context(),
+            ir.semantic().provenance().node().origin().context()
         );
         assert!(ir.execution.constraints.local_only);
         assert!(!ir.execution.constraints.allow_paid_services);
