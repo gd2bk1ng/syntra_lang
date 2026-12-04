@@ -141,7 +141,7 @@ Evidence:
 ### SYS-011 — Historical terminal child transfers may block sequential capability reuse
 
 **Severity:** High for the runtime capability contract  
-**Status:** SOURCE-LEVEL FINDING; regression not yet added or executed.
+**Status:** TEST-ONLY REGRESSIONS ADDED; local execution pending.
 
 The coordinator and ledger permit a still-executing invocation to transfer a capability to a descendant, receive it back after the child returns/abandons, and request another descendant transfer. But `CapabilityLedger::validate_structure()` checks each historical Returned/Abandoned child against the current capability instance state. While its parent transfer remains Active, it requires the instance to be exactly InTransit under that parent. A subsequent legitimate child transfer moves the instance to InTransit under a newer child, so the earlier terminal record can invalidate the ledger. The post-mutation debug assertion in `transfer_batch()` is expected to panic in debug builds; later ledger operations are expected to reject the state in release builds.
 
