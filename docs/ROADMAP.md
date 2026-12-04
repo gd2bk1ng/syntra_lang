@@ -7,7 +7,8 @@ This roadmap is directional, not a delivery-date promise. A stage is complete on
 - [x] Establish SyntraLang identity and canonical main branch.
 - [x] Preserve historical Astra material separately.
 - [x] Establish Rust crate metadata and CI workflow.
-- [ ] Confirm license-text files and release policy.
+- [x] Include MIT and Apache-2.0 license text files (`LICENSE-MIT.txt`, `LICENSE-APACHE.txt`).
+- [ ] Confirm contribution/release licensing policy.
 - [ ] Publish MSRV, dependency, and lockfile policy.
 - [ ] Protect main with required CI/review rules.
 
@@ -53,9 +54,12 @@ This roadmap is directional, not a delivery-date promise. A stage is complete on
 - [x] Complete the integrated branch CI gate: formatting, check, tests, and Clippy.
 - [x] Preserve the historical integrated-baseline verification record (200 tests passed, zero failures) at source checkpoint `de131804545a373378e0f8fab829bd0a65815efb`.
 - [x] Complete a targeted source audit and example-based regression hardening for R79 runtime authority transitions; see `docs/R79_ADVERSARIAL_AUDIT.md`.
-- [x] Run the latest R79 Rust validation gate locally (213 tests passed, zero failures) at `f1c430e2022b24b641cb221db58644dd7feb62c0`.
+- [x] Record the historical R79 Rust validation gate (213 tests passed, zero failures) at `f1c430e2022b24b641cb221db58644dd7feb62c0`; this is not the latest R-A30 test count.
 - [ ] Complete an independent external adversarial review of runtime authority transitions.
 - [x] Add deterministic generated state-model tests for invocation lifecycle and capability ownership/transfer/consume/return/abandonment, plus generated rejected-operation failure-atomicity checks; see `docs/R79_ADVERSARIAL_AUDIT.md`.
+- [x] Complete R-A29/R-A30 targeted consumed-transfer ancestry and historical-event regressions; 73 runtime tests and Clippy passed at the R-A30 behavior checkpoint.
+- [ ] Run a fresh full all-target suite on the post-R-A30 source checkpoint.
+- [ ] Resolve inherited R-A28-era rustfmt differences without broad unrelated reformatting.
 - [ ] Define trusted host bootstrap and audited host-effect adapter contract.
 - [x] Keep untrusted program execution disabled pending independent review of runtime authority, isolation, and host effects.
 
