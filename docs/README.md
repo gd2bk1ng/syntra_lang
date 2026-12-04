@@ -21,14 +21,14 @@ This directory is the maintained technical documentation set. Source code and te
 
 ## Language and parser internals
 
-- [Lexical Contract Matrix](LEXICAL_CONTRACT_MATRIX.md)
+- [Lexical Contract Matrix](LEXICAL_CONTRACT_MATRIX.md) — token, span, and diagnostic-facing lexical guarantees.
 - [Borrowed Token and AST Architecture](BORROWED_TOKEN_ARCHITECTURE.md)
 - [Cognitive Syntax](COGNITIVE_SYNTAX_STAGING.md)
 - [Parser Architecture for Cognitive Primitives](PARSER_COGNITIVE_PRIMITIVES_SPEC.md)
 
 ## Audit and engineering status
 
-- [System Audit](SYSTEM_AUDIT.md) — current source-level findings, repository governance, and recommended engineering order.
+- [System Audit](SYSTEM_AUDIT.md) — current source-level findings, repository governance, and recommended engineering order; SYS-005 diagnostic terminal-safety scope is locally verified.
 - [R79 Adversarial Runtime Audit](R79_ADVERSARIAL_AUDIT.md) — runtime authority regression history through R-A31 and linked SYS-001–SYS-004 front-end findings.
 
 ## Wiki source pages
