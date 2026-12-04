@@ -2,7 +2,8 @@
 //!
 //! This layer records what a verified cognitive program requires without
 //! selecting a foundation model, provider, network service, or runtime.
-//! Provider selection belongs downstream to the Syntra Kernel execution planner.
+//! Provider selection belongs to the trusted integrating host's execution planner.
+//! Syntra Kernel is one such host, not a required SyntraLang dependency.
 
 use std::collections::BTreeSet;
 
@@ -21,7 +22,8 @@ pub enum ModelCapability {
     LongContext,
 }
 
-/// Execution mechanisms available to a future runtime.
+/// Execution mechanisms available to a future runtime. Hybrid is a strategy;
+/// its concrete components must still satisfy the trusted host's constraints.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ExecutionMechanism {
     Deterministic,
@@ -34,6 +36,9 @@ pub enum ExecutionMechanism {
 }
 
 /// Resource limits expressed independently of a particular device.
+///
+/// None means the policy leaves the limit unspecified; the trusted host applies
+/// its own defaults and limits. Some(0) is an explicit zero cap.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ResourceBudget {
     pub max_cpu_percent: Option<u8>,
@@ -56,6 +61,9 @@ impl Default for ResourceBudget {
 }
 
 /// Privacy and network constraints for cognitive execution.
+///
+/// These are declarative requirements. A trusted integrating host must enforce
+/// them; validation alone does not authorize or constrain external effects.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ExecutionConstraints {
     pub local_only: bool,
@@ -76,6 +84,9 @@ impl Default for ExecutionConstraints {
 }
 
 /// Model requirements expressed as capabilities rather than provider names.
+///
+/// Capabilities are set-valued requirements. Preferred mechanisms are ordered
+/// preferences and must be a subset of the permitted mechanisms.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModelRequirements {
     pub capabilities: Vec<ModelCapability>,
@@ -100,8 +111,10 @@ impl Default for ModelRequirements {
 
 /// Execution policy attached to a cognitive IR program.
 ///
-/// This is a declarative contract, not an execution engine. The Kernel may
+/// This is a declarative contract, not an execution engine. A trusted host may
 /// refine it using live hardware measurements and available capabilities.
+/// Syntra Kernel is one possible trusted host; other integrations must supply
+/// their own authorization and enforcement layer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExecutionPolicy {
     pub mechanisms: Vec<ExecutionMechanism>,
