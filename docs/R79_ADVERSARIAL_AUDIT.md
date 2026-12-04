@@ -510,7 +510,7 @@ The branch remains `r79-adversarial-ledger-identity`; `main` has not been change
 
 ## R-A31 — Sequential child-transfer reuse under an active parent
 
-**Status: REGRESSIONS REPRODUCED; PRODUCTION FIX COMMITTED; LOCAL VERIFICATION PENDING.**
+**Status: VERIFIED LOCALLY — production fix and full test/check/Clippy gates passed at `9f3018ee2d4f07d2990c3aa6a80c694b31736453` (2026-12-04).**
 
 ### Suspected invariant gap
 
@@ -530,4 +530,4 @@ Both failed at the post-mutation debug assertion in `CapabilityLedger::transfer_
 
 The production fix changes the Returned/Abandoned historical-record checks: when their parent remains Active, the current capability state must still descend from that parent, but it need not remain directly attached to that parent. The current in-transit leaf must be an Active transfer for the same capability with matching destination ownership; a consumed instance must have a consumed descendant under that parent. Historical terminal siblings remain independently valid.
 
-The fix is committed on R79. Local verification of the fix is pending. No untrusted execution is enabled.
+The fix is committed on R79 and was verified locally. The maintainer reported both targeted regressions passing, all 75 runtime tests passing, all 30 capability-runtime tests passing, `cargo check --all-targets`, Clippy with all targets/features and `-D warnings`, and `cargo test --all-targets` (167 library tests plus every integration-test group; zero failures). `git diff --check` passed and the branch was synchronized with origin; only the intentionally preserved untracked local `Cargo.lock` remained. The full `cargo fmt --check` gate was not run in this verification cycle; the previously documented inherited R-A28 formatting differences remain a separate formatting limitation. No untrusted execution is enabled. This is maintainer-reported local verification, not CI success or independent security review.
