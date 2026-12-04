@@ -6,7 +6,7 @@ This guide documents syntax and high-level library entry points present in the i
 
 ## Source and token model
 
-Source is UTF-8. Tokens retain borrowed source lexemes and byte spans with line/column positions. Words such as fn, intent, and goal are generally lexed as identifiers; the parser assigns grammatical roles. Token and AST collections allocate.
+Source is UTF-8. Tokens retain borrowed source lexemes and byte spans with one-based line and Unicode-character column positions. Invalid escape spans identify the escape sequence itself, including in multiline strings. Parser-generated spans preserve their originating token coordinates, and structural validation independently checks line/column metadata against byte offsets. Words such as fn, intent, and goal are generally lexed as identifiers; the parser assigns grammatical roles. Token and AST collections allocate.
 
 ## Top-level declarations
 
