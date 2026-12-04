@@ -49,12 +49,11 @@ See [Implementation Status](docs/IMPLEMENTATION_STATUS.md) for the detailed boun
 
 ## Quick start
 
-Requirements: Rust 1.95 or newer, Cargo, and Git (Rust 2024 edition).
+Requirements: Rust 1.95 or newer, Cargo, and Git (Rust 2024 edition). Formatting is intentionally file-scoped while inherited repository formatting debt is tracked separately; see [Contributing](CONTRIBUTING.md).
 
 ~~~bash
 git clone https://github.com/gd2bk1ng/syntra_lang.git
 cd syntra_lang
- # Formatting is file-scoped; see CONTRIBUTING.md for the required command.
 cargo check --all-targets
 cargo test --all-targets
 cargo clippy --all-targets --all-features -- -D warnings
