@@ -501,7 +501,7 @@ This validates compatibility with retained state; it does not prove exact event 
 
 ### Regression and verification record
 
-The final regression set covers a legitimate consumed event after ancestor termination, plus rejection of both `Returned` and `Abandoned` direct parents and higher ancestors. The maintainer reported all three focused tests passing, `cargo test --lib engine::runtime::tests` at **73 passed, 0 failed**, Clippy with `-D warnings` passing, and `git diff --check` passing. Commit `9bd5ec4` changes formatting only after the behavior verification. The full `cargo fmt --check` still reports inherited R-A28-era differences outside the R-A30 tests. No full all-target test run or CI result is claimed for the R-A30 checkpoint.
+The final regression set covers a legitimate consumed event after ancestor termination, plus rejection of both `Returned` and `Abandoned` direct parents and higher ancestors. The maintainer reported all three focused tests passing, `cargo test --lib engine::runtime::tests` at **73 passed, 0 failed**, Clippy with `-D warnings` passing, and `git diff --check` passing. Commit `9bd5ec4` changes formatting only after the behavior verification. The full `cargo fmt --check` still reports inherited R-A28-era differences outside the R-A30 tests. That R-A30 checkpoint predates the later SYS-001/SYS-003 all-target runs; this historical statement is scoped to R-A30 only and does not describe the latest branch verification.
 
 ## Current control boundary
 
