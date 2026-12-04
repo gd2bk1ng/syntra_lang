@@ -22,5 +22,5 @@ pub use capability_runtime::{
 };
 pub use runtime::{
     HostProvisionManager, InvocationId, InvocationState, RegistryId, RuntimeCoordinator,
-    RuntimeError, RuntimeInvocationRecord,
+    RuntimeError, RuntimeInvocationRecord, RuntimeResourceLimits, RuntimeResourceUsage,
 };
