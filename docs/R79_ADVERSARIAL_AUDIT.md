@@ -510,7 +510,7 @@ The branch remains `r79-adversarial-ledger-identity`; `main` has not been change
 
 ## R-A31 — Sequential child-transfer reuse under an active parent
 
-**Status: IN PROGRESS — source-level finding; regression not yet added or executed. No production change.**
+**Status: TESTS ADDED; LOCAL EXECUTION PENDING. No production change.**
 
 ### Suspected invariant gap
 
@@ -528,4 +528,4 @@ Add test-only regressions for both cases:
 
 The expected contract must be decided explicitly. If sequential reuse is supported, the ledger invariant must validate historical terminal siblings independently of the current active transfer path. If it is intentionally forbidden, the public transfer API must reject the second handoff *before mutation* with a specific error; it must not mutate and then trip a debug assertion.
 
-The test-only reproduction and contract decision are pending maintainer approval. Do not change production logic until the regression establishes the behavior and the user approves the fix.
+Two test-only regressions have now been added to `src/engine/runtime.rs`: `sequential_child_transfer_after_return_preserves_ledger_structure` and `sequential_child_transfer_after_abandonment_preserves_ledger_structure`. Each catches a possible post-mutation panic so the test reports a controlled assertion failure in debug builds; it also validates the final ledger structure, covering release builds where debug assertions are disabled. The tests are committed on R79 but have not yet been run locally. Their intended contract is that a returned or abandoned child transfer is a valid historical sibling under a still-active parent, and the parent may transfer the capability again. No production logic has changed. Await local test results before proposing any production fix.
