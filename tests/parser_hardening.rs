@@ -368,3 +368,73 @@ fn canonical_pipeline_rejects_numeric_outer_type_names() {
     }
 }
 
+
+#[test]
+fn parser_generated_parameter_type_statement_and_special_expression_spans_keep_coordinates() {
+    let source = concat!(
+        "\\n",
+        "fn f(\\n",
+        "  value: Map<\\n",
+        "    String,\\n",
+        "    Vec<Int<64>>\\n",
+        "  >\\n",
+        ") {\\n",
+        "  let x = symbolic(signal);\\n",
+        "  modify(x, signal);\\n",
+        "  return x;\\n",
+        "}\\n",
+    );
+    let program = parse(source);
+    let Declaration::Function(function) = &program.declarations[0] else {
+        panic!("expected function");
+    };
+
+    assert_eq!((function.params[0].span.line, function.params[0].span.column), (3, 3));
+    assert_eq!((function.params[0].ty.span.line, function.params[0].ty.span.column), (3, 10));
+    assert_eq!((function.params[0].ty.arguments[0].span.line, function.params[0].ty.arguments[0].span.column), (4, 5));
+    assert_eq!((function.params[0].ty.arguments[1].span.line, function.params[0].ty.arguments[1].span.column), (5, 5));
+
+    let Statement::Let {
+        span: let_span,
+        value: Some(Expression::Symbolic { span: symbolic_span, .. }),
+        ..
+    } = &function.body.statements[0] else {
+        panic!("expected symbolic let statement");
+    };
+    assert_eq!((let_span.line, let_span.column), (8, 3));
+    assert_eq!((symbolic_span.line, symbolic_span.column), (8, 11));
+
+    let Statement::Expression {
+        expression: Expression::SelfModify { span: modify_span, .. },
+        span: statement_span,
+    } = &function.body.statements[1] else {
+        panic!("expected self-modification expression statement");
+    };
+    assert_eq!((statement_span.line, statement_span.column), (9, 3));
+    assert_eq!((modify_span.line, modify_span.column), (9, 3));
+
+    let Statement::Return { span, .. } = &function.body.statements[2] else {
+        panic!("expected return statement");
+    };
+    assert_eq!((span.line, span.column), (10, 3));
+}
+
+#[test]
+fn structural_validation_rejects_caller_ast_with_incorrect_source_coordinates() {
+    let source = "fn f() { return 1; }";
+    let mut program = parse(source);
+    let Declaration::Function(function) = &mut program.declarations[0] else {
+        panic!("expected function");
+    };
+    let Statement::Return { span, .. } = &mut function.body.statements[0] else {
+        panic!("expected return statement");
+    };
+    span.line = 99;
+    span.column = 99;
+
+    assert!(
+        syntra_lang::validate_program_invariants(program, source).is_err(),
+        "structural validation accepted inconsistent line/column metadata"
+    );
+}
+
