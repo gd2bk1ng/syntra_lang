@@ -1076,13 +1076,13 @@ No automatic pruning or eviction is performed: invocation records, consumed capa
 
 ## SYS-009 — Repository governance and CI
 
-**Status: GOVERNANCE CONFIGURATION VERIFIED; CURRENT PR CI PENDING AFTER LATEST WORKFLOW CORRECTION (2026-12-04).**
+**Status: VERIFIED — governance configuration and complete-range PR CI (2026-12-04).**
 
 The repository owner created active ruleset `Protect main` (ID `28747414`) targeting the default branch. GitHub readback confirmed required pull requests, both exact CI status checks (`SyntraLang CI / Format, check, test, clippy (1.95.0)` and `SyntraLang CI / Format, check, test, clippy (stable)`), strict up-to-date enforcement, force-push and deletion protection, conversation resolution, zero required approvals, and no bypass actors.
 
-The CI workflow runs on every branch push and pull requests targeting `main`. It tests Rust 1.95.0 and stable and runs changed-Rust-file rustfmt, `cargo check --all-targets`, `cargo test --all-targets`, and Clippy with warnings denied. The formatting step was strengthened to inspect the complete pull-request diff or complete pushed commit range, rather than only the final commit. That latest workflow change is awaiting a fresh GitHub Actions run.
+The CI workflow runs on every branch push and pull requests targeting `main`. It tests Rust 1.95.0 and stable and runs changed-Rust-file rustfmt, `cargo check --all-targets`, `cargo test --all-targets`, and Clippy with warnings denied. The formatting step was strengthened to inspect the complete pull-request diff or complete pushed commit range, rather than only the final commit. The complete-range formatting workflow passed both Rust 1.95.0 and stable lanes on PR head `0dd634191ae4a4f8057c755bd26b96dccbbeaa55` in GitHub Actions run #471.
 
-The previous exact governance head `592da82563c915b1a8231908c39e604084196e64` passed GitHub Actions push run #394 and pull-request run #395 in both toolchain lanes. Those successful runs predate the complete-range formatting correction and must not be represented as verification of the newer head.
+The previous exact governance head `592da82563c915b1a8231908c39e604084196e64` passed GitHub Actions push run #394 and pull-request run #395 in both toolchain lanes. The newer complete-range workflow also passed both toolchain lanes on exact PR head `0dd634191ae4a4f8057c755bd26b96dccbbeaa55` in run #471.
 
 PR #9 remains a draft integration candidate. It reports 68 changed files and 665 commits of ancestry relative to `main`; relative to the verified SYS-008 documentation checkpoint, the governance delta is five files. The PR has not been merged. No changes to `main` are made by this work.
 
