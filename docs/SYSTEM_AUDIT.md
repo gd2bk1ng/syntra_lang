@@ -85,7 +85,7 @@ The parser previously accepted integer and float literal tokens as outer type na
 - `cargo test --test parser_hardening`: **19 passed, 0 failed**, including numeric outer parameter/return rejection, canonical pipeline rejection, existing nested generics, and explicit numeric generic-argument preservation.
 - `cargo check --all-targets`: **PASS**.
 - `cargo clippy --all-targets --all-features -- -D warnings`: **PASS**.
-- `cargo test --all-targets`: **311 passed, 0 failed** (168 library tests and 143 integration tests).
+- `cargo test --all-targets`: **316 passed, 0 failed** (168 library tests and 148 integration tests).
 - `git diff --check`: **PASS**.
 
 This closes the demonstrated parser/grammar mismatch. It does not claim a complete type system or dedicated semantic diagnostics for every unknown identifier type.
@@ -230,6 +230,6 @@ See [R79 Adversarial Runtime Audit](R79_ADVERSARIAL_AUDIT.md), R-A31.
 
 ## Verification still required
 
-The system audit is a source-level review; the maintainer's latest local verification on synchronized R79 checkpoint `75b1835` reports parser hardening 19/19, `cargo check --all-targets` passing, Clippy with all targets/features and `-D warnings` passing, `cargo test --all-targets` at **311 passed, 0 failed**, and `git diff --check` passing. The full `cargo fmt --all -- --check` gate was not run in this cycle; the previously documented inherited R-A28-era formatting differences in `src/engine/runtime.rs` remain a separate limitation. No CI success or independent external security review is claimed.
+The system audit is a source-level review; the maintainer's latest local verification on synchronized R79 checkpoint `75b1835` reports parser hardening 19/19, `cargo check --all-targets` passing, Clippy with all targets/features and `-D warnings` passing, `cargo test --all-targets` at **316 passed, 0 failed**, and `git diff --check` passing. The full `cargo fmt --all -- --check` gate was not run in this cycle; the previously documented inherited R-A28-era formatting differences in `src/engine/runtime.rs` remain a separate limitation. No CI success or independent external security review is claimed.
 
 The next implementation step must begin with a minimal regression test or compile-fail test for the selected finding, be reviewed before production edits, and be verified on the exact resulting commit by the maintainer.
