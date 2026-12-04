@@ -39,6 +39,44 @@ fn add_unary_depth(program: &mut Program<'_>, depth: usize) {
     *value = nested;
 }
 
+fn add_type_depth(program: &mut Program<'_>, depth: usize) {
+    let Declaration::Function(function) = &mut program.declarations[0] else {
+        panic!("expected function declaration");
+    };
+    let span = function.params[0].ty.span;
+    let mut nested = syntra_lang::TypeRef {
+        name: "Leaf",
+        arguments: Vec::new(),
+        span,
+    };
+    for _ in 0..depth {
+        nested = syntra_lang::TypeRef {
+            name: "Vec",
+            arguments: vec![nested],
+            span,
+        };
+    }
+    function.params[0].ty = nested;
+}
+
+fn add_block_depth(program: &mut Program<'_>, depth: usize) {
+    let Declaration::Function(function) = &mut program.declarations[0] else {
+        panic!("expected function declaration");
+    };
+    let span = function.body.span;
+    let mut nested = syntra_lang::Block {
+        statements: Vec::new(),
+        span,
+    };
+    for _ in 0..depth {
+        nested = syntra_lang::Block {
+            statements: vec![Statement::Backtrack { body: nested, span }],
+            span,
+        };
+    }
+    function.body = nested;
+}
+
 #[test]
 fn parser_accepts_the_documented_unary_nesting_boundary() {
     let unary_depth = MAX_AST_NESTING_DEPTH - 2; // function body + return expression
@@ -154,6 +192,26 @@ fn structural_validation_rejects_excessively_deep_caller_constructed_ast() {
     let report = result.expect_err(
         "structural validation must reject an over-depth caller-built AST before recursive validation",
     );
+    assert_eq!(report.errors[0].kind, AstInvariantKind::ExcessiveNesting);
+}
+
+#[test]
+fn structural_validation_rejects_excessively_deep_caller_constructed_type_ast() {
+    let source = "fn f(value: Leaf) { return value; }";
+    let mut program = parse_result(source).expect("shallow baseline parses");
+    add_type_depth(&mut program, MAX_AST_NESTING_DEPTH);
+    let report = validate_program_invariants(program, source)
+        .expect_err("structural validation must preflight caller-built type nesting");
+    assert_eq!(report.errors[0].kind, AstInvariantKind::ExcessiveNesting);
+}
+
+#[test]
+fn structural_validation_rejects_excessively_deep_caller_constructed_block_ast() {
+    let source = "fn f() { return 1; }";
+    let mut program = parse_result(source).expect("shallow baseline parses");
+    add_block_depth(&mut program, MAX_AST_NESTING_DEPTH);
+    let report = validate_program_invariants(program, source)
+        .expect_err("structural validation must preflight caller-built block nesting");
     assert_eq!(report.errors[0].kind, AstInvariantKind::ExcessiveNesting);
 }
 
