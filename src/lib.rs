@@ -26,8 +26,10 @@ pub mod verify;
 
 pub use ast::*;
 pub use cognitive_ir::{
-    CognitiveIrProgram, ExecutionConstraints, ExecutionMechanism, ExecutionPolicy, ModelCapability,
-    ModelRequirements, ResourceBudget,
+    CognitiveIrProgram, EXECUTION_POLICY_SCHEMA_VERSION, ExecutionConstraints,
+    ExecutionMechanism, ExecutionPolicy, ExecutionPolicyValidationError, ModelCapability,
+    ModelRequirements, ResourceBudget, ValidatedExecutionPolicy,
+    ValidatedVersionedExecutionPolicy, VersionedExecutionPolicy,
 };
 pub use diagnostics::{Diagnostic, DiagnosticEngine, DiagnosticSeverity};
 pub use engine::identity::{CapabilityId, CapabilityOwnerId};
