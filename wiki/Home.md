@@ -8,7 +8,7 @@ It is designed to cooperate with existing and future AI providers. SyntraLang do
 
 > The current project includes language, validation, semantic-model, provider-neutral IR, and runtime authority foundations. It is not yet a complete compiler, interpreter, or production execution environment.
 
-**Latest verified development checkpoint:** `r79-adversarial-ledger-identity` at `1e7795c09fbf0b71ed88605edf3ffb5d6e41e9c2` (2026-12-04). SYS-004 source-coordinate regressions are closed for the reviewed lexer/parser/AST-invariant paths. The maintainer reports 319 all-target tests passing (169 library and 150 integration), all-target check and Clippy passing, and `git diff --check` passing. The inherited R-A28 formatting limitation remains documented; this is not CI or independent security-review evidence.
+**Latest verified development checkpoint:** SYS-005 diagnostic implementation `c8028bdfbafd87a2c8d7c1d1fcf5fc2eb47b3a62`, formatting checkpoint `7c327ca3b94d9a338ac159b4e69aa04231c52207` on `sys-005-diagnostic-regressions` (2026-12-04). SYS-005 terminal rendering and unexpected-token payload reduction are locally verified for the reviewed paths. The maintainer reports 306 all-target tests passing (176 library and 130 integration), 14 diagnostic tests passing, all-target check and Clippy passing, and file-scoped rustfmt plus `git diff --check` passing. Full-repository rustfmt and independent security review remain unverified. Broader logging/telemetry/crash-report privacy is not claimed.
 
 ## Start here
 
