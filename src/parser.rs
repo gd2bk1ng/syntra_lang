@@ -801,7 +801,6 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
         }
         loop {
             let name_span = self.current_span().unwrap_or(Span::new(0, 0));
-            let start = name_span.start;
             let name = self.expect_identifier()?;
             self.expect(TokenKind::Colon, ":")?;
             let ty = self.parse_type()?;
