@@ -276,6 +276,28 @@ fn parser_represents_the_minimum_signed_i64_literal() {
 }
 
 #[test]
+fn parser_represents_the_maximum_signed_i64_literal() {
+    let program = parse("fn f() { return 9223372036854775807; }");
+    let Declaration::Function(function) = &program.declarations[0] else {
+        panic!("expected function");
+    };
+    let Statement::Return { value, .. } = &function.body.statements[0] else {
+        panic!("expected return");
+    };
+    assert!(matches!(
+        value,
+        Expression::Literal(Literal::Integer(i64::MAX), _)
+    ));
+}
+
+#[test]
+fn parser_rejects_double_negation_of_the_minimum_signed_i64_magnitude() {
+    assert!(public_parser_rejects_source(
+        "fn f() { return --9223372036854775808; }"
+    ));
+}
+
+#[test]
 fn parser_rejects_positive_integer_overflow() {
     assert!(public_parser_rejects_source(
         "fn f() { return 9223372036854775808; }"
