@@ -518,7 +518,7 @@ A capability can be transferred from an invocation to a descendant, returned or 
 
 However, `CapabilityLedger::validate_structure()` validates each historical `Returned` or `Abandoned` child against the *current* capability instance state. When its parent transfer is still `Active`, it requires the instance to be exactly `InTransit { transfer: parent_id }`. A subsequent legitimate child transfer changes the instance to `InTransit { transfer: newer_child_id }`, so the earlier terminal child record appears to invalidate the ledger. The transfer path's post-mutation `debug_assert!(validate_structure().is_ok())` is therefore expected to fail in debug builds; later ledger operations are expected to reject the retained state in release builds.
 
-Relevant source: `src/engine/capability_runtime.rs` — `transfer_batch()` and `validate_structure()` branches for `Returned` and `Abandoned` transfers; `src/engine/runtime.rs` — coordinator transfer boundary. No existing dedicated regression for sequential child-transfer reuse was found in the reviewed runtime/capability test names.
+Relevant source: `src/engine/capability_runtime.rs` — `transfer_batch()` and `validate_structure()` branches for `Returned` and `Abandoned` transfers; `src/engine/runtime.rs` — coordinator transfer boundary. The initial source review found no dedicated regression; the two R-A31 regressions were subsequently added and reproduced the defect.
 
 ### Required reproduction
 
