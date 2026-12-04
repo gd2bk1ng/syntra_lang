@@ -173,7 +173,7 @@ The original gap was confirmed: public Cognitive IR policy values had no validat
 The source audit confirmed that invocation records, capability instances, transfer records, and audit events were retained without configured maxima. The approved response introduces finite lifetime quotas, explicit usage snapshots, and fail-closed capacity backpressure. It does not silently prune historical records.
 
 Implementation contract:
-- `RuntimeResourceLimits` configures maximum retained invocation records, capability instances, transfer records, and audit events. Zero limits are rejected.
+- `RuntimeResourceLimits` configures maximum retained invocation records, capability instances, transfer records, and audit events. Zero invocation or audit-event limits are rejected because the coordinator cannot perform an audited lifecycle with either set to zero. Zero capability-instance or transfer limits are valid explicit deny-all settings.
 - `RuntimeCoordinator::new()` uses finite defaults: 4,096 invocations, 4,096 capability instances, 16,384 transfers, and 65,536 audit events. Hosts can supply explicit limits with `new_with_limits()` or `new_with_host_provision_manager_and_limits()`.
 - `resource_limits()` and `resource_usage()` expose immutable configuration and usage snapshots.
 - Invocation, capability-instance, and transfer quotas are lifetime retained-record limits. Terminal records continue to count; no automatic pruning or silent eviction is permitted.
