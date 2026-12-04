@@ -138,6 +138,17 @@ Evidence:
 
 **Recommended response:** define host/Kernel-owned quotas and lifecycle/retention semantics before production use. Audit retention must not silently discard evidence while claiming exact retained-log validation. Define what happens when capacity is exhausted and ensure rejection happens before authority state mutates.
 
+### SYS-011 — Historical terminal child transfers may block sequential capability reuse
+
+**Severity:** High for the runtime capability contract  
+**Status:** SOURCE-LEVEL FINDING; regression not yet added or executed.
+
+The coordinator and ledger permit a still-executing invocation to transfer a capability to a descendant, receive it back after the child returns/abandons, and request another descendant transfer. But `CapabilityLedger::validate_structure()` checks each historical Returned/Abandoned child against the current capability instance state. While its parent transfer remains Active, it requires the instance to be exactly InTransit under that parent. A subsequent legitimate child transfer moves the instance to InTransit under a newer child, so the earlier terminal record can invalidate the ledger. The post-mutation debug assertion in `transfer_batch()` is expected to panic in debug builds; later ledger operations are expected to reject the state in release builds.
+
+No dedicated sequential-retransfer regression was found in the reviewed test names. This is not yet reproduced. The contract must be decided: support sequential child reuse and validate historical siblings correctly, or explicitly reject reuse before mutation. Never allow a mutation followed by a debug-assert failure.
+
+See [R79 Adversarial Runtime Audit](R79_ADVERSARIAL_AUDIT.md), R-A31. The maintainer must approve the test-only regression before source changes.
+
 ### SYS-009 — Branch protection and CI coverage do not protect the active work branch
 
 **Severity:** High governance risk  
