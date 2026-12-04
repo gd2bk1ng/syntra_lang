@@ -1,8 +1,8 @@
 # R79 Adversarial Runtime Audit
 
-**Status:** Targeted source audit and generated state-machine/failure-atomicity regression hardening complete; local verification passed. Independent external review remains open.  
+**Status:** Targeted source audit and generated state-machine/failure-atomicity regression hardening through R-A30; targeted local verification passed. Independent external review remains open. The full formatting gate is still blocked by inherited R-A28-era formatting differences.  
 **Branch:** `r79-adversarial-ledger-identity`  
-**Published checkpoint:** `479a366` (metadata-only amend of source/test commit `80dab22`).  
+**Published checkpoint:** `9bd5ec438a08059146cdd5b75b0708de1cf73a19` (R-A30 formatting checkpoint; R-A30 behavior fix `0b84b4960492a835b08c6f5f2dc431c5edea569e`).  
 **Audit scope:** runtime identity, capability ownership, lifecycle transitions, failure atomicity, and trusted-host provisioning.
 
 ## Scope
@@ -474,3 +474,35 @@ The maintainer synchronized the feature branch and reported:
 The behavior gates were run before the final formatting-only reconciliation; formatting and whitespace gates passed afterward. This is local verification only, not CI success or independent security review.
 
 R-A28 closes this bounded retained-registry consistency gap at capability grant and consume boundaries. It does not establish host authentication, authorization beyond existing runtime contracts, provenance authenticity, cryptographic integrity, durable persistence, external-effect proof, CI success, independent security review, or production readiness.
+
+
+## R-A29 — Consumed-transfer ancestor lifecycle validation
+
+**Status: VERIFIED LOCALLY; compatibility refined by R-A30.**
+
+The initial R-A29 correction required consumed-transfer parents and higher ancestors to be `Active`. It correctly rejected terminal `Returned` and `Abandoned` ancestry but was too strict for `Consumed`: normal descendant-first invocation termination can consume an ancestor transfer after the descendant's historical `CapabilityConsumed` event. The R-A29 test that expected every `Consumed` parent to be invalid was therefore removed in R-A30. Private test-only state mutation was used to exercise malformed retained-state cases; this is not evidence that public callers can mutate transfer state arbitrarily.
+
+## R-A30 — Historical consumed events after ancestor termination
+
+**Status: VERIFIED LOCALLY on targeted runtime gates** — final checkpoint `9bd5ec438a08059146cdd5b75b0708de1cf73a19`.
+
+### Finding
+
+A legitimate `CapabilityConsumed` event was rejected after ordinary descendant-first invocation termination changed its ancestor transfer to `Consumed`. State-backed validation must distinguish this valid historical state from terminal `Returned` and `Abandoned` ancestry.
+
+### Final behavior
+
+- `CapabilityTransferStarted` continues to require `Active` non-direct ancestors.
+- `CapabilityConsumed` accepts `Active` or `Consumed` direct parents and higher ancestors.
+- `Returned` and `Abandoned` direct parents and higher ancestors remain rejected.
+- Identity, ledger, owner-binding, capability, and invocation-ancestry validation remain unchanged.
+
+This validates compatibility with retained state; it does not prove exact event chronology or causality.
+
+### Regression and verification record
+
+The final regression set covers a legitimate consumed event after ancestor termination, plus rejection of both `Returned` and `Abandoned` direct parents and higher ancestors. The maintainer reported all three focused tests passing, `cargo test --lib engine::runtime::tests` at **73 passed, 0 failed**, Clippy with `-D warnings` passing, and `git diff --check` passing. Commit `9bd5ec4` changes formatting only after the behavior verification. The full `cargo fmt --check` still reports inherited R-A28-era differences outside the R-A30 tests. No full all-target test run or CI result is claimed for the R-A30 checkpoint.
+
+## Current control boundary
+
+The branch remains `r79-adversarial-ledger-identity`; `main` has not been changed. Keep untrusted execution disabled. Independent external review, durable identity/recovery design, trusted-host bootstrap and audited host-effect adapter contracts remain open.
