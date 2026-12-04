@@ -2,7 +2,7 @@
 
 **Status:** IN PROGRESS — first-pass source, architecture, documentation, and repository-governance review
 **Source snapshot reviewed:** SYS-006 implementation at `0600e8b271c4a8954bedd4fccc92b448feab9f3a`, formatting checkpoint `8210bc432b076ad104f3f7226ba62531c54be59c` on `sys-006-proof-state-boundary`.
-**Documentation/governance snapshot:** reconciled to maintainer-reported local SYS-006 verification. SYS-001 through SYS-006 have implementation and local verification records for their explicitly bounded scopes; broader logging/telemetry privacy, remaining SYS-007/SYS-008 risks, repository governance, and independent review remain open.
+**Documentation/governance snapshot:** reconciled through SYS-007. SYS-001 through SYS-007 have implementation and local verification records for their explicitly bounded scopes; broader logging/telemetry privacy, SYS-008 runtime-retention risks, repository governance, and independent review remain open.
 **Scope:** lexer, parser, AST, structural validation, semantic verification, provenance, semantic model, Cognitive IR, runtime/audit/capability boundaries, project documentation, CI, branches, pull requests, and repository settings.
 
 This is a source-level audit, not a security certification. Findings below are grounded in the reviewed source and repository metadata. Where no safe reproduction was run, that is stated explicitly. The initial system-audit inspection was read-only; finding-specific source changes were made only after explicit approval and are recorded under their respective findings.
@@ -13,7 +13,7 @@ SyntraLang remains directionally aligned with its intended role: a provider-neut
 
 The strongest engineering progress is in the canonical source pipeline, explicit proof-state wrappers, provenance indexing, the now-sealed public semantic/IR proof-state fields, separate verifier/runtime capability ledgers, host-gated provisioning, and adversarial runtime lifecycle/failure-atomicity tests.
 
-The most important remaining risks are not a reason to expand syntax or start an interpreter. They are Cognitive IR policy validation/versioning, missing runtime resource-retention limits, broader observer/logging privacy contracts, and repository governance before any merge or release. SYS-001 through SYS-006 have closed their reviewed scopes.
+The most important remaining risks are not a reason to expand syntax or start an interpreter. They are missing runtime resource-retention limits, broader observer/logging privacy contracts, and repository governance before any merge or release. SYS-001 through SYS-007 have closed their reviewed scopes.
 
 ## Findings
 
@@ -237,12 +237,12 @@ See [R79 Adversarial Runtime Audit](R79_ADVERSARIAL_AUDIT.md), R-A31.
 ## Recommended next stages
 
 1. **Front-end and proof-state hardening:** SYS-001 through SYS-006 are locally verified and closed for their stated scopes.
-2. **IR trust and contract:** validate Cognitive IR policy values and version the Kernel-facing contract.
+2. **IR trust and contract:** SYS-007 has implemented structural validation and schema-v1 envelopes; trusted-host authorization and actual enforcement remain downstream.
 3. **Runtime resource policy:** define quotas, audit retention, and capacity-exhaustion semantics.
 4. **Repository governance:** CI coverage for active branches, branch protection, MSRV/dependency/lockfile policy, and an integration plan for the four draft PRs and the 444-commit R79 branch.
 
 ## Verification still required
 
-The system audit is a source-level review. The latest SYS-006 maintainer-reported local verification at implementation checkpoint `0600e8b` and formatting checkpoint `8210bc4` reports four compile-fail doctests, focused semantic (4), Cognitive IR (3), and validation-pipeline (9) tests passing; `cargo check --all-targets`; Clippy with all targets/features and `-D warnings`; `cargo test --all-targets` at **327 passed, 0 failed** (176 library and 151 integration); file-scoped rustfmt; and `git diff --check` passing. The full `cargo fmt --all -- --check` gate was not run; inherited R-A28-era formatting differences in `src/engine/runtime.rs` remain a separate limitation. No CI success or independent external security review is claimed.
+The system audit is a source-level review. The latest SYS-007 maintainer-reported local verification at implementation checkpoint `d1b0657a0fead9d4e54b75a1a83017536d9ae3b1` reports characterization (5) and policy-validation (16) tests passing; all-target Clippy with `-D warnings`; `cargo test --all-targets` at **325 passed, 0 failed** (176 library and 149 integration); file-scoped rustfmt; and `git diff --check` passing. `cargo check --all-targets` passed before the final one-expression Clippy correction; Clippy subsequently compiled all targets successfully. The full `cargo fmt --all -- --check` gate was not run; inherited R-A28-era formatting differences in `src/engine/runtime.rs` remain a separate limitation. No CI success or independent external security review is claimed.
 
 The next implementation step must begin with a minimal regression test or compile-fail test for the selected finding, be reviewed before production edits, and be verified on the exact resulting commit by the maintainer.
