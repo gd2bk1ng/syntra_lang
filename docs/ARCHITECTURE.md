@@ -68,6 +68,11 @@ Cognitive IR represents requirements, not inference implementation. It models mo
 
 The default policy is local-first, network-disabled, and paid-service-disabled. The IR does not call a model, select a provider, discover hardware, or execute a plan.
 
+Execution policy is validated through `ExecutionPolicy::validate()` or a `VersionedExecutionPolicy` envelope (current schema v1). Validation checks percentage bounds, local/network contradictions, remote-mechanism requirements, duplicate set entries, and preference membership. It returns an immutable owned snapshot; permitted mechanisms and capabilities are canonicalized, while preference order is retained. `None` means unspecified (host defaults still apply), while `Some(0)` is an explicit zero cap. Unknown schema versions fail closed.
+
+This validation is structural, not an authorization boundary. A trusted integrating host must independently enforce resource, provider, network, paid-service, storage, data-residency, and audit requirements. Syntra Kernel is one such host, not a required dependency; other SyntraLang integrations must supply their own trusted enforcement layer. A valid policy does not prove that enforcement occurred.
+
+
 ## Repository boundary
 
 - **SyntraLang:** syntax, structural validation, semantic verification, normalized semantic representation, Cognitive IR, language-level contracts.
