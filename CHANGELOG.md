@@ -19,6 +19,8 @@ All notable changes to SyntraLang are recorded here. The project is pre-1.0; ent
 - SYS-002 corrected numeric separator validation and preserved the complete signed `i64` boundary by retaining checked `u64` token magnitudes. **Compatibility note:** public `TokenKind::IntLiteral` payload changed from `i64` to `u64`; AST/semantic integer values remain `i64`.
 - SYS-003 now requires identifier tokens for outer type names while preserving numeric generic arguments; the canonical `compile_source` pipeline rejects malformed numeric outer type names.
 - SYS-004 corrected source-coordinate propagation: invalid escape spans identify the escape itself; parser-created spans retain originating token coordinates; structural validation independently recomputes one-based line and Unicode-character column values from byte offsets and rejects mismatches.
+- SYS-005 hardened terminal diagnostic rendering: C0/C1 control characters are visibly escaped, tabs expand to eight-column stops, and caret/highlight positions use terminal display width for wide and combining Unicode. Unexpected-token messages use safe token-category labels rather than copying identifier or string-literal payloads. Original source bytes and spans remain intact; the raw `source_line()` accessor is not a terminal-sanitized output API.
+- SYS-005 scope note: this closes the reviewed diagnostic-rendering and unexpected-token payload paths only. No telemetry, crash-reporting, or logging pipeline was added or audited globally; any future such path requires its own data-minimization review.
 - Latest maintainer-reported local verification at `1e7795c09fbf0b71ed88605edf3ffb5d6e41e9c2`: `cargo check --all-targets` passed; Clippy with all targets/features and warnings denied passed; all-target suite **319 passed, 0 failed** (169 library and 150 integration tests); `git diff --check` passed. The inherited R-A28-era formatting limitation remains separate. No CI success or independent security review is claimed for this checkpoint.
 
 ### Documentation and project presentation
@@ -28,6 +30,8 @@ All notable changes to SyntraLang are recorded here. The project is pre-1.0; ent
 - Corrected CI branch targeting to canonical main.
 
 ### Verification
+
+- SYS-005 maintainer-reported local verification at `7c327ca3b94d9a338ac159b4e69aa04231c52207` (diagnostic implementation `c8028bdfbafd87a2c8d7c1d1fcf5fc2eb47b3a62`): 14 diagnostic tests passed; `cargo check --all-targets` and Clippy with warnings denied passed; `cargo test --all-targets` **306 passed, 0 failed** (176 library and 130 integration); file-scoped rustfmt check and `git diff --check` passed. The full-repository rustfmt gate was not run; inherited runtime formatting differences remain. No CI or independent security review is claimed.
 - GitHub Actions run #347 passed formatting, cargo check, all tests (200 passed), and Clippy on source checkpoint f47e1d32567e12e04905628bdd41ec90b883b6c0. Run #349 repeated the full gate successfully on PR head 6469f63a7164e073ff56f1e90e550e47d9c8747f.
 - Maintainer development-rig verification and independent runtime security review remain outstanding.
 
