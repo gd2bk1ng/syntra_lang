@@ -9,6 +9,7 @@ All notable changes to SyntraLang are recorded here. The project is pre-1.0; ent
 - Added canonical source-to-verified and source-to-Cognitive-IR pipelines.
 - Added a normalized semantic model derived from verified programs.
 - Added provider-neutral Cognitive IR contracts for capabilities, execution mechanisms, resource budgets, and execution constraints.
+- SYS-007 added typed Cognitive IR execution-policy validation, versioned schema-v1 envelopes, immutable validated snapshots, canonical set-valued lists, explicit zero-versus-unspecified limit semantics, and documented the trusted-host authorization/enforcement boundary.
 - Integrated the R79 runtime invocation and capability authority foundation, keeping runtime ledger state separate from semantic verifier bookkeeping.
 
 ### Runtime audit hardening
@@ -33,6 +34,8 @@ All notable changes to SyntraLang are recorded here. The project is pre-1.0; ent
 - Corrected CI branch targeting to canonical main.
 
 ### Verification
+
+- SYS-007 maintainer-reported local verification on `sys-007-ir-policy-contract` (implementation `d1b0657a0fead9d4e54b75a1a83017536d9ae3b1`): SYS-007 characterization (5) and policy-validation (16) tests passed; `cargo check --all-targets`, Clippy with all targets/features and `-D warnings`, file-scoped rustfmt checks, and `git diff --check` passed; `cargo test --all-targets` **325 passed, 0 failed** (176 library and 149 integration). Full-repository rustfmt, CI success, and independent security review are not claimed.
 
 - SYS-006 maintainer-reported local verification: four compile-fail doctests passed; focused semantic (4), Cognitive IR (3), and validation-pipeline (9) tests passed; `cargo check --all-targets` and Clippy with all targets/features and `-D warnings` passed; `cargo test --all-targets` **327 passed, 0 failed** (176 library and 151 integration); file-scoped rustfmt and `git diff --check` passed. Implementation checkpoint `0600e8b271c4a8954bedd4fccc92b448feab9f3a`; formatting checkpoint `8210bc432b076ad104f3f7226ba62531c54be59c`. Full-repository rustfmt, CI success, and independent external security review are not claimed.
 
