@@ -158,7 +158,6 @@ fn lifecycle_completion_capacity_is_reserved_before_execution() {
     assert_eq!(coordinator.resource_usage().reserved_audit_events(), 0);
 }
 
-
 #[test]
 fn transfer_completion_capacity_is_reserved_before_handoff() {
     let (mut coordinator, manager) =
