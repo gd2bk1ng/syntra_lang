@@ -1,7 +1,7 @@
 # SyntraLang System Audit
 
 **Status:** IN PROGRESS — first-pass source, architecture, documentation, and repository-governance review
-**Source snapshot reviewed:** SYS-006 implementation at `0600e8b271c4a8954bedd4fccc92b448feab9f3a`, formatting checkpoint `8210bc432b076ad104f3f7226ba62531c54be59c` on `sys-006-proof-state-boundary`.
+**Source snapshot reviewed:** SYS-007 implementation at `d1b0657a0fead9d4e54b75a1a83017536d9ae3b1` on `sys-007-ir-policy-contract`.
 **Documentation/governance snapshot:** reconciled through SYS-007. SYS-001 through SYS-007 have implementation and local verification records for their explicitly bounded scopes; broader logging/telemetry privacy, SYS-008 runtime-retention risks, repository governance, and independent review remain open.
 **Scope:** lexer, parser, AST, structural validation, semantic verification, provenance, semantic model, Cognitive IR, runtime/audit/capability boundaries, project documentation, CI, branches, pull requests, and repository settings.
 
