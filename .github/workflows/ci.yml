@@ -57,12 +57,12 @@ jobs:
         run: |
           if [[ "$EVENT_NAME" == "pull_request" ]]; then
             git fetch --no-tags origin "$PR_BASE_REF"
-            diff_args=("$PR_BASE_SHA...$GITHUB_SHA")
+            diff_args=("$PR_BASE_SHA...HEAD")
           elif [[ "$PUSH_BEFORE" =~ ^0+$ ]]; then
-            base="$(git merge-base origin/main "$GITHUB_SHA")"
-            diff_args=("$base...$GITHUB_SHA")
+            base="$(git merge-base origin/main HEAD)"
+            diff_args=("$base...HEAD")
           else
-            diff_args=("$PUSH_BEFORE" "$GITHUB_SHA")
+            diff_args=("$PUSH_BEFORE" "HEAD")
           fi
 
           mapfile -t rust_files < <(
