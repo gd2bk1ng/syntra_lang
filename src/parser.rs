@@ -996,10 +996,33 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
             operators.push((operator, span));
         }
 
+        let is_min_signed_literal = operators.len() == 1
+            && operators[0].0 == UnaryOp::Negate
+            && matches!(
+                self.current().map(|token| token.kind),
+                Some(TokenKind::IntLiteral(value)) if value == (i64::MAX as u64) + 1
+            );
+
         self.nesting_depth += operators.len();
-        let parsed = self.parse_postfix();
+        let parsed = if is_min_signed_literal {
+            let start_span = operators[0].1;
+            let literal_span = self.current_span().unwrap_or(start_span);
+            self.bump();
+            self.parse_postfix_tail(Expression::Literal(
+                Literal::Integer(i64::MIN),
+                span_from_origin(start_span, literal_span.end),
+            ))
+        } else {
+            self.parse_postfix()
+        };
         self.nesting_depth -= operators.len();
         let mut expression = parsed?;
+
+        let operators = if is_min_signed_literal {
+            Vec::new()
+        } else {
+            operators
+        };
 
         for (operator, start_span) in operators.into_iter().rev() {
             let span = span_from_origin(start_span, expression.span().end);
@@ -1013,7 +1036,14 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
     }
 
     fn parse_postfix(&mut self) -> Result<Expression<'src>, ParseError<'src>> {
-        let mut expression = self.parse_primary()?;
+        let expression = self.parse_primary()?;
+        self.parse_postfix_tail(expression)
+    }
+
+    fn parse_postfix_tail(
+        &mut self,
+        mut expression: Expression<'src>,
+    ) -> Result<Expression<'src>, ParseError<'src>> {
         while self.at(TokenKind::LParen) {
             self.bump();
             let mut arguments = Vec::new();
@@ -1079,9 +1109,11 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
                 Ok(Expression::Identifier(name, span))
             }
             TokenKind::IntLiteral(v) => {
+                let value = i64::try_from(v)
+                    .map_err(|_| ParseError::unexpected("signed 64-bit integer", token))?;
                 let span = token.span;
                 self.bump();
-                Ok(Expression::Literal(Literal::Integer(v), span))
+                Ok(Expression::Literal(Literal::Integer(value), span))
             }
             TokenKind::FloatLiteral(v) => {
                 let span = token.span;
