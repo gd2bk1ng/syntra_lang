@@ -25,7 +25,7 @@ Run file-scoped formatting checks for every Rust file changed by your commit. Fo
 rustfmt --edition 2024 --config skip_children=true --check src/path/to/changed_file.rs
 ~~~
 
-For module declaration files, keep `skip_children=true` so formatting does not cascade into unrelated modules. CI checks Rust files changed by each pushed commit and runs the complete build/test/lint gates on every branch push and on pull requests targeting `main`.
+For module declaration files, keep `skip_children=true` so formatting does not cascade into unrelated modules. CI checks all Rust files changed across the complete pull-request diff, or across the complete pushed commit range, and runs the build/test/lint gates on every branch push and on pull requests targeting `main`.
 
 Then run:
 
