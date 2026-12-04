@@ -268,7 +268,15 @@ pub struct CapabilityLedger {
 }
 
 impl CapabilityLedger {
-    pub(crate) fn new(ledger_id: LedgerId, max_instances: usize, max_transfers: usize) -> Self {
+    pub(crate) fn new(ledger_id: LedgerId) -> Self {
+        Self::new_with_limits(ledger_id, 4_096, 16_384)
+    }
+
+    pub(crate) fn new_with_limits(
+        ledger_id: LedgerId,
+        max_instances: usize,
+        max_transfers: usize,
+    ) -> Self {
         Self {
             ledger_id,
             version: 0,
