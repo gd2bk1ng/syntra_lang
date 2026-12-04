@@ -61,6 +61,10 @@ The current AST/parser subset includes let bindings, return statements, backtrac
 
 The existence of a modify node does not authorize code modification.
 
+## Diagnostics and terminal rendering
+
+Diagnostic byte spans continue to refer to the original UTF-8 source. The terminal renderer visibly escapes control characters, expands tabs at eight-column stops, and aligns carets/highlights using terminal display width, including wide and combining Unicode characters. Unexpected-token messages use token-category labels rather than copying identifier or string-literal contents. This is a rendering safeguard, not a guarantee that every diagnostic consumer or future logging/telemetry path is privacy-safe. The raw `Diagnostic::source_line()` accessor returns original source text and must not be sent directly to a terminal.
+
 ## Lexical rules
 
 - Unicode XID identifiers, with underscore accepted initially.
