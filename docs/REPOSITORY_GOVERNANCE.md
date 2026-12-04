@@ -52,7 +52,7 @@ Recommended `main` protection:
 - Open one current integration PR from the latest consolidated branch when it is ready for review and CI.
 - Older draft PRs must be closed as superseded only after the replacement branch/PR is available and their branch refs are confirmed preserved.
 - On 2026-12-04, PRs #5–#8 were closed as superseded after draft PR #9 was opened. Their branch refs remain present; no branch was deleted or rewritten.
-- Current consolidation candidate: [PR #9](https://github.com/gd2bk1ng/syntra_lang/pull/9), draft against `main`. Its initial CI run #367 passed all four verification stages. A documentation-only follow-up commit triggers a fresh run.
+- Current consolidation candidate: [PR #9](https://github.com/gd2bk1ng/syntra_lang/pull/9), draft against `main`. CI run #391 passed both Rust 1.95.0 and stable lanes on head `d7e20d112c9fec62483e4f7d1bb37dfecfde999d`.
 - Never merge a large consolidation PR solely because it is mergeable. Review the changed-file set, CI, public API compatibility, and docs first.
 
 ## Formatting and local verification
@@ -73,7 +73,7 @@ Record exact commit SHA, toolchain, platform, command, and output. A successful 
 
 - `Cargo.toml` uses Rust edition 2024 and now declares `rust-version = "1.95"`.
 - A Rust 1.85.0 probe passed formatting, check, and tests but Clippy correctly rejected APIs whose stabilization requires Rust 1.87 and Rust 1.95. The highest required stabilization is `AtomicU64::try_update` in `src/provenance.rs`, stabilized in Rust 1.95.
-- `Cargo.toml` therefore declares `rust-version = "1.95"`. The Rust 1.95.0 + stable matrix must pass all four gates before this MSRV is considered verified.
+`Cargo.toml` declares `rust-version = "1.95"`. GitHub Actions run #391 passed all four gates on Rust 1.95.0 and stable at head `d7e20d112c9fec62483e4f7d1bb37dfecfde999d`; the declared MSRV is verified for this checkpoint.
 - CI tests both Rust 1.95.0 and stable on every branch push and pull request to `main`. Keep both matrix contexts required for `main` protection.
 - Keep dependencies minimal and provider-neutral. New dependencies require a concrete need, maintenance/security review, license compatibility review, and offline/local suitability consideration.
 - Do not add provider SDKs, mandatory paid APIs, telemetry collection, or model-specific runtime dependencies to SyntraLang.
