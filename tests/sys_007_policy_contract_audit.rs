@@ -2,12 +2,12 @@
 //!
 //! These tests intentionally document states that the current public data
 //! structures can represent. They do not claim those states are validated or
-//! enforced. The production validation contract is a separate, not-yet-approved
-//! implementation step. Trusted Kernel enforcement remains mandatory.
+//! enforced. The production validation contract is a separate, not-yet-
+//! implemented step. Trusted Kernel enforcement remains mandatory.
 
 use syntra_lang::{
-    CognitiveIrProgram, ExecutionConstraints, ExecutionMechanism, ExecutionPolicy, ModelRequirements,
-    ResourceBudget, SemanticProgram, compile_source,
+    CognitiveIrProgram, ExecutionConstraints, ExecutionMechanism, ExecutionPolicy,
+    ModelRequirements, ResourceBudget, SemanticProgram, compile_source,
 };
 
 fn policy_with(
