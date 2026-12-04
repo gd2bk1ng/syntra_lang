@@ -13,6 +13,7 @@ The lexer recognizes lexical structure, not cognitive meaning. Words such as fn,
 | Identifiers | Unicode XID start/continue; underscore accepted initially |
 | Boolean literals | true and false |
 | Integers | Decimal signed i64 values; lexer tokens retain checked u64 magnitudes so unary minus can represent i64::MIN; parser rejects positive and negative overflow |
+| Numeric separators | Underscores are accepted only between ASCII digits; forms such as `1._2`, `1_.2`, and `1__2` are invalid |
 | Floats | Finite decimal f64 values; exponent notation is not part of the current contract |
 | Numeric separators | Underscores only in supported between-digit positions |
 | Strings | Double-quoted; raw contents are borrowed; supported escapes are validated, not decoded into an owned runtime string |
@@ -24,6 +25,10 @@ The lexer recognizes lexical structure, not cognitive meaning. Words such as fn,
 Representative valid forms: 42, 1_000, 1.0, .5, "hello\\nworld", 東京.
 
 Representative invalid forms: 1., 1__2, 1_.2, 1._2, unterminated strings/comments, unsupported escapes, and unsupported characters.
+
+## Integer token/API boundary
+
+The public lexer token `TokenKind::IntLiteral` carries a checked `u64` magnitude so the parser can recognize `-9223372036854775808` without overflowing before unary negation. The parser admits `i64::MAX + 1` only immediately after exactly one unary minus and emits the AST's `i64::MIN`; ordinary positive literals remain limited to `i64::MAX`. Positive overflow, negative overflow, and double negation of the minimum magnitude are rejected. This is a public Rust API compatibility change for consumers matching integer token payloads; AST and semantic integer values remain `i64`.
 
 ## Source ownership
 
