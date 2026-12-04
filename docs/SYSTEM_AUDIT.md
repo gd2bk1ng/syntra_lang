@@ -141,13 +141,13 @@ Evidence:
 ### SYS-011 — Historical terminal child transfers may block sequential capability reuse
 
 **Severity:** High for the runtime capability contract  
-**Status:** DEFECT REPRODUCED; PRODUCTION FIX COMMITTED; LOCAL VERIFICATION PENDING.
+**Status:** VERIFIED LOCALLY — production fix and full test/check/Clippy gates passed at `9f3018ee2d4f07d2990c3aa6a80c694b31736453` (2026-12-04).
 
 Both sequential-retransfer regressions reproduced the failure: after a Returned or Abandoned child, a second child transfer under the still-Active parent mutated the ledger and then failed the post-mutation debug assertion in `CapabilityLedger::transfer_batch()`.
 
 The approved contract permits sequential reuse after either Returned or Abandoned child termination. The production fix validates that the current in-transit or consumed capability path still descends from the Active parent, rather than requiring historical terminal siblings to match the current leaf transfer directly. This preserves historical records while validating current ownership ancestry.
 
-The fix is committed on R79. Local verification is pending; untrusted execution remains disabled.
+The fix is committed on R79 and locally verified. Both targeted sequential-retransfer regressions passed; all 75 runtime tests and 30 capability-runtime tests passed; `cargo check --all-targets`, Clippy with `-D warnings`, and `cargo test --all-targets` passed. `git diff --check` passed and the working tree was clean apart from the intentionally preserved untracked `Cargo.lock`. The full formatting gate was not run in this verification cycle; the inherited R-A28 formatting issue remains separately tracked. This is local verification, not CI success or independent security review. Untrusted execution remains disabled.
 
 See [R79 Adversarial Runtime Audit](R79_ADVERSARIAL_AUDIT.md), R-A31.
 
