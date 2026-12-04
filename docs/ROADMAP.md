@@ -68,7 +68,7 @@ This roadmap is directional, not a delivery-date promise. A stage is complete on
 - [ ] Complete an independent external adversarial review of runtime authority transitions.
 - [x] Add deterministic generated state-model tests for invocation lifecycle and capability ownership/transfer/consume/return/abandonment, plus generated rejected-operation failure-atomicity checks; see `docs/R79_ADVERSARIAL_AUDIT.md`.
 - [x] Complete R-A29/R-A30 targeted consumed-transfer ancestry and historical-event regressions; 73 runtime tests and Clippy passed at the R-A30 behavior checkpoint.
-- [ ] Run a fresh full all-target suite on the post-R-A30 source checkpoint.
+- [x] Run a fresh full all-target suite after R-A30: **305 tests passed, 0 failed** (168 library and 137 integration tests) on SYS-001 checkpoint `86238a9e837f0114415c2e8e087bb6502c3fc26a`.
 - [ ] Resolve inherited R-A28-era rustfmt differences without broad unrelated reformatting.
 - [ ] Define trusted host bootstrap and audited host-effect adapter contract.
 - [x] Keep untrusted program execution disabled pending independent review of runtime authority, isolation, and host effects.
