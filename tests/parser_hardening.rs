@@ -200,6 +200,21 @@ fn nested_generic_type_arguments_preserve_borrowed_names() {
 }
 
 #[test]
+fn numeric_generic_arguments_remain_supported() {
+    let program = parse("fn f(value: Pair<Int<64>, Float<1.5>>) {}");
+    let Declaration::Function(function) = &program.declarations[0] else {
+        panic!("expected function");
+    };
+
+    let ty = &function.params[0].ty;
+    assert_eq!(ty.name, "Pair");
+    assert_eq!(ty.arguments[0].name, "Int");
+    assert_eq!(ty.arguments[0].arguments[0].name, "64");
+    assert_eq!(ty.arguments[1].name, "Float");
+    assert_eq!(ty.arguments[1].arguments[0].name, "1.5");
+}
+
+#[test]
 fn recovering_parser_collects_distinct_errors_across_multiple_declarations() {
     let source = concat!(
         "fn first() { return ; }\n",
