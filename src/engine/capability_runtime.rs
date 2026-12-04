@@ -136,6 +136,8 @@ impl CapabilityTransferRecord {
 pub enum CapabilityRuntimeError {
     InstanceIdExhausted,
     TransferIdExhausted,
+    InstanceLimitReached { limit: usize },
+    TransferLimitReached { limit: usize },
     VersionExhausted,
     InvalidProvisioningAuthority,
     UnknownCapability(CapabilityInstanceId),
@@ -256,6 +258,8 @@ pub struct CapabilityLedger {
     next_instance_id: Option<u64>,
     next_transfer_id: Option<u64>,
     next_return_sequence: Option<u64>,
+    max_instances: usize,
+    max_transfers: usize,
     #[cfg(test)]
     return_sequence_floor: u64,
     instances: BTreeMap<CapabilityInstanceId, CapabilityInstanceRecord>,
@@ -263,13 +267,15 @@ pub struct CapabilityLedger {
 }
 
 impl CapabilityLedger {
-    pub(crate) fn new(ledger_id: LedgerId) -> Self {
+    pub(crate) fn new(ledger_id: LedgerId, max_instances: usize, max_transfers: usize) -> Self {
         Self {
             ledger_id,
             version: 0,
             next_instance_id: Some(1),
             next_transfer_id: Some(1),
             next_return_sequence: Some(1),
+            max_instances,
+            max_transfers,
             #[cfg(test)]
             return_sequence_floor: 1,
             instances: BTreeMap::new(),
@@ -347,6 +353,11 @@ impl CapabilityLedger {
         kind: CapabilityId,
     ) -> Result<CapabilityInstanceId, CapabilityRuntimeError> {
         self.validate_structure()?;
+        if self.instances.len() >= self.max_instances {
+            return Err(CapabilityRuntimeError::InstanceLimitReached {
+                limit: self.max_instances,
+            });
+        }
 
         let next_version = self.next_version()?;
         let sequence = self
@@ -488,6 +499,18 @@ impl CapabilityLedger {
 
         if requests.is_empty() {
             return Ok(Vec::new());
+        }
+        let resulting_transfer_count = self
+            .transfers
+            .len()
+            .checked_add(requests.len())
+            .ok_or(CapabilityRuntimeError::TransferLimitReached {
+                limit: self.max_transfers,
+            })?;
+        if resulting_transfer_count > self.max_transfers {
+            return Err(CapabilityRuntimeError::TransferLimitReached {
+                limit: self.max_transfers,
+            });
         }
 
         let next_version = self.next_version()?;
