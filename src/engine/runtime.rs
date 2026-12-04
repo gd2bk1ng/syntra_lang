@@ -482,7 +482,7 @@ impl RuntimeCoordinator {
         Ok(Self {
             registry: RuntimeInvocationRegistry::new(limits.max_invocations)?,
             authority: CoordinatorPrivilegeToken::new(),
-            capability_ledger: CapabilityLedger::new(
+            capability_ledger: CapabilityLedger::new_with_limits(
                 ledger_id,
                 limits.max_capability_instances,
                 limits.max_capability_transfers,
