@@ -1,47 +1,88 @@
 name: SyntraLang CI
 
 on:
-  push:
-    branches: ["main", "syntra_lang"]
-  pull_request:
-    branches: ["main", "syntra_lang"]
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["main"]
 
 env:
-  CARGO_TERM_COLOR: always
-  RUSTFLAGS: "-D warnings"
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: "-D warnings"
+  CARGO_BUILD_JOBS: 2
 
 permissions:
-  contents: read
+  contents: read
 
 concurrency:
-  group: syntralang-ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: syntralang-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  verify:
-    name: Format, check, test, clippy
-    runs-on: ubuntu-latest
+  verify:
+    name: SyntraLang CI / Format, check, test, clippy (${{ matrix.toolchain }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        toolchain: ["1.95.0", "stable"]
 
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ matrix.toolchain }}
+          components: rustfmt, clippy
 
-      - name: Cache Cargo
-        uses: Swatinem/rust-cache@v2
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
 
-      - name: Format
-        run: cargo fmt --all -- --check
+      # Check the complete PR diff, or the complete pushed commit range.
+      # This avoids missing Rust files changed in earlier commits of a PR/push.
+      # Legacy formatting debt remains scoped out until a separate cleanup.
+      - name: Format changed Rust files
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            git fetch --no-tags origin "$PR_BASE_REF"
+            diff_args=("$PR_BASE_SHA...HEAD")
+          elif [[ "$PUSH_BEFORE" =~ ^0+$ ]]; then
+            base="$(git merge-base origin/main HEAD)"
+            diff_args=("$base...HEAD")
+          else
+            diff_args=("$PUSH_BEFORE" "HEAD")
+          fi
 
-      - name: Cargo check
-        run: cargo check --all-targets
+          mapfile -t rust_files < <(
+            git diff --name-only --diff-filter=ACMRT "${diff_args[@]}" -- '*.rs' | sort -u
+          )
+          if (( ${#rust_files[@]} == 0 )); then
+            echo "No changed Rust files in this event range."
+          else
+            for file in "${rust_files[@]}"; do
+              echo "::group::rustfmt --check ${file}"
+              rustfmt --edition 2024 --config skip_children=true --check "${file}"
+              echo "::endgroup::"
+            done
+          fi
 
-      - name: Tests
-        run: cargo test --all-targets
+      - name: Cargo check
+        run: cargo check --all-targets
 
-      - name: Clippy
-        run: cargo clippy --all-targets --all-features -- -D warnings
+      - name: Tests
+        run: cargo test --all-targets
+
+      - name: Clippy
+        run: cargo clippy --all-targets --all-features -- -D warnings

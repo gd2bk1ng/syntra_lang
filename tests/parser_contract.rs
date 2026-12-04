@@ -2,9 +2,7 @@ use syntra_lang::{Lexer, Parser};
 
 #[test]
 fn parser_builds_borrowed_function_ast() {
-    let source = String::from(
-        "fn add(x: Int<64>, y: Int<64>) -> Int<64> { return x + y; }",
-    );
+    let source = String::from("fn add(x: Int<64>, y: Int<64>) -> Int<64> { return x + y; }");
     let tokens = Lexer::new(&source).tokenize().expect("lexing succeeds");
     let mut parser = Parser::new(&tokens);
     let program = parser.parse_program().expect("parsing succeeds");
@@ -21,7 +19,10 @@ fn parser_builds_borrowed_function_ast() {
     assert_eq!(function.params[0].ty.name, "Int");
     assert_eq!(function.params[0].ty.arguments[0].name, "64");
 
-    assert!(std::ptr::eq(function.name.as_ptr(), source["fn ".len()..].as_ptr()));
+    assert!(std::ptr::eq(
+        function.name.as_ptr(),
+        source["fn ".len()..].as_ptr()
+    ));
 
     let syntra_lang::Statement::Return { value, .. } = &function.body.statements[0] else {
         panic!("expected return statement");
@@ -32,9 +33,7 @@ fn parser_builds_borrowed_function_ast() {
 
 #[test]
 fn parser_preserves_intent_member_source() {
-    let source = String::from(
-        r#"intent syntra { motive "reason" action "act" }"#,
-    );
+    let source = String::from(r#"intent syntra { motive "reason" action "act" }"#);
     let tokens = Lexer::new(&source).tokenize().expect("lexing succeeds");
     let mut parser = Parser::new(&tokens);
     let program = parser.parse_program().expect("parsing succeeds");
@@ -52,7 +51,10 @@ fn parser_preserves_intent_member_source() {
     };
 
     assert_eq!(value, "reason");
-    assert!(std::ptr::eq(value.as_ptr(), source["intent syntra { motive \"".len()..].as_ptr()));
+    assert!(std::ptr::eq(
+        value.as_ptr(),
+        source["intent syntra { motive \"".len()..].as_ptr()
+    ));
 }
 
 #[test]

@@ -63,12 +63,13 @@ pub struct ContractMetadata<'src> {
     pub transition: Option<EpistemicTransitionContract>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct EpistemicBinding<'src> {
     pub name: &'src str,
     pub ty: EpistemicType<'src>,
     pub epistemic_state: EpistemicState,
     pub contract: ContractMetadata<'src>,
+    confidence: Option<f64>,
     pub span: Span,
 }
 
@@ -79,8 +80,14 @@ impl<'src> EpistemicBinding<'src> {
             ty: EpistemicType::new(type_name, state),
             epistemic_state: state,
             contract: ContractMetadata::default(),
+            confidence: None,
             span,
         }
+    }
+
+    /// Return the confidence currently attached to this binding, if any.
+    pub fn confidence(&self) -> Option<f64> {
+        self.confidence
     }
 
     fn update_state_unchecked(&mut self, state: EpistemicState) {
@@ -98,7 +105,7 @@ pub enum EpistemicTransitionError {
     TargetStateNotAllowed,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct EpistemicEnvironment<'src> {
     scopes: Vec<HashMap<&'src str, EpistemicBinding<'src>>>,
 }
@@ -111,7 +118,9 @@ impl<'src> Default for EpistemicEnvironment<'src> {
 
 impl<'src> EpistemicEnvironment<'src> {
     pub fn new() -> Self {
-        Self { scopes: vec![HashMap::new()] }
+        Self {
+            scopes: vec![HashMap::new()],
+        }
     }
 
     pub fn enter_scope(&mut self) {
@@ -135,7 +144,9 @@ impl<'src> EpistemicEnvironment<'src> {
             .expect("EpistemicEnvironment always contains a root scope");
 
         if scope.contains_key(name) {
-            return Err(format!("binding '{name}' is already declared in the current scope"));
+            return Err(format!(
+                "binding '{name}' is already declared in the current scope"
+            ));
         }
         if binding.name != name {
             return Err(format!(

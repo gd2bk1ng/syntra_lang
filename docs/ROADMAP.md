@@ -1,0 +1,141 @@
+# SyntraLang Roadmap
+
+This roadmap is directional, not a delivery-date promise. A stage is complete only when its contract, implementation, negative/adversarial tests, documentation, and verification evidence are present.
+
+## Stage 0 — Repository and engineering foundation
+
+- [x] Establish SyntraLang identity and canonical main branch.
+- [x] Preserve historical Astra material separately.
+- [x] Establish Rust crate metadata and CI workflow.
+- [x] Include MIT and Apache-2.0 license text files (`LICENSE-MIT.txt`, `LICENSE-APACHE.txt`).
+- [ ] Confirm contribution/release licensing policy.
+- [x] Add a pre-alpha vulnerability disclosure policy in `SECURITY.md`; review and maintain supported reporting/contact paths as the project matures.
+- [ ] Add `.github/CODEOWNERS` for security-sensitive source, CI, and release-policy ownership.
+- [ ] Strengthen `.github/PULL_REQUEST_TEMPLATE.md` with mandatory security, privacy, invariant, provenance, failure-atomicity, and verification checklists.
+- [ ] Publish MSRV, dependency provenance/update, and lockfile policy; decide explicitly whether this library/application repository commits `Cargo.lock`.
+- [ ] Expand CI triggers to cover `main`, pull requests to `main`, and active `r79-*` feature branches.
+- [ ] Pin every third-party GitHub Action to a reviewed full commit SHA; document the upstream version/tag beside each pin.
+- [ ] Keep `GITHUB_TOKEN` permissions read-only by default and grant narrowly scoped job-level permissions only where required.
+- [ ] Add `cargo audit` and `cargo deny` policy checks; document vulnerability/license/advisory exceptions and their expiry/review owner.
+- [ ] Generate a machine-readable SBOM for verified build/release artifacts and retain it with the corresponding commit/release provenance.
+- [ ] Configure `.github/dependabot.yml` for Cargo dependencies and GitHub Actions; review updates through the same CI and invariant gates.
+- [ ] Protect `main` and designated release branches with required CI, review/code-owner approval, and restricted bypass rules.
+- [ ] Treat SOC 2 change-management and ISO/IEC 27001 control mappings as engineering evidence objectives, not a certification or compliance claim.
+
+## Stage 1 — Lexical and source model
+
+- [x] Unicode-aware identifier scanning.
+- [x] Strict malformed-input handling and source spans.
+- [x] Borrowed token lexemes and numeric source preservation.
+- [x] Numeric/string lexical contract and regression fixtures.
+- [ ] Expand property-based/fuzz coverage.
+- [ ] Benchmark throughput and allocations.
+
+## Stage 2 — Parser and AST
+
+- [x] Borrowed token cursor and AST substrate.
+- [x] Initial recursive-descent parser for supported declarations/expressions.
+- [x] Intent, goal, effects, uncertainty, and governance AST forms.
+- [x] Fail-fast and recovering parse modes.
+- [x] Source-aware diagnostics.
+- [x] Initial structural AST validation.
+- [ ] Version and freeze the implemented grammar subset.
+- [ ] Expand malformed-input, invariant, property, and fuzz coverage.
+
+## Stage 3 — Canonical validation and semantic model
+
+- [x] Explicit ValidatedProgram structural proof-state.
+- [x] Canonical source-to-verified pipeline.
+- [x] Semantic verification consumes validated input.
+- [x] VerifiedProgram proof-state boundary.
+- [x] Seal the public `SemanticProgram` / `CognitiveIrProgram` proof-state fields with read-only accessors and canonical constructors. **SYS-006 VERIFIED LOCALLY:** four compile-fail doctests, positive accessor/lowering coverage, check, Clippy, and all-target suite (**327 passed, 0 failed**); see `docs/SYSTEM_AUDIT.md`.
+- [x] Normalized semantic model derived from verified programs.
+- [x] Provider-neutral Cognitive IR contract, including versioned structural policy validation and immutable validated snapshots. **SYS-007 VERIFIED LOCALLY (2026-12-04):** five characterization tests and 16 policy-validation tests pass; all-target check passed before the final one-expression Clippy correction; Clippy (`-D warnings`) and all-target suite (**325 passed, 0 failed**) pass after it; see `docs/SYSTEM_AUDIT.md` and `docs/IMPLEMENTATION_STATUS.md`. Host authorization/enforcement remains downstream and is not implemented here.
+- [ ] Audit semantic soundness and diagnostic completeness.
+- [ ] Expand conformance fixtures for every semantic rule.
+- [ ] Define compatibility/versioning policy for semantic and IR contracts.
+
+## Stage 4 — Runtime authority foundation
+
+- [x] Coordinator-owned invocation lifecycle.
+- [x] Registry-qualified invocation identities.
+- [x] Separate production runtime capability ledger from verifier ledger.
+- [x] Unique capability instances and affine ownership states.
+- [x] Staged transfer/return/abandonment architecture.
+- [x] Complete the integrated branch CI gate: formatting, check, tests, and Clippy.
+- [x] Preserve the historical integrated-baseline verification record (200 tests passed, zero failures) at source checkpoint `de131804545a373378e0f8fab829bd0a65815efb`.
+- [x] Complete a targeted source audit and example-based regression hardening for R79 runtime authority transitions; see `docs/R79_ADVERSARIAL_AUDIT.md`.
+- [x] Record the historical R79 Rust validation gate (213 tests passed, zero failures) at `f1c430e2022b24b641cb221db58644dd7feb62c0`; this is not the latest R-A30 test count.
+- [ ] Complete an independent external adversarial review of runtime authority transitions.
+- [x] Add deterministic generated state-model tests for invocation lifecycle and capability ownership/transfer/consume/return/abandonment, plus generated rejected-operation failure-atomicity checks; see `docs/R79_ADVERSARIAL_AUDIT.md`.
+- [x] Complete R-A29/R-A30 targeted consumed-transfer ancestry and historical-event regressions; 73 runtime tests and Clippy passed at the R-A30 behavior checkpoint.
+- [x] Run a fresh full all-target suite after SYS-004: **319 tests passed, 0 failed** (169 library and 150 integration tests) on checkpoint `1e7795c09fbf0b71ed88605edf3ffb5d6e41e9c2`. The preceding SYS-003 checkpoint recorded 316 passed; this later run includes the SYS-004 coordinate regressions.
+- [ ] Resolve inherited R-A28-era rustfmt differences without broad unrelated reformatting.
+- [ ] Define trusted host bootstrap and audited host-effect adapter contract.
+- [x] Keep untrusted program execution disabled pending independent review of runtime authority, isolation, and host effects.
+
+### Cross-cutting hardening before execution work
+
+- [x] Bound parser, AST validation, provenance indexing, and semantic-verifier nesting depth; return a normal diagnostic on limit exhaustion. **SYS-001 VERIFIED LOCALLY (2026-12-04):** shared `MAX_AST_NESTING_DEPTH = 64`, parser guards, iterative AST preflight, and legacy raw-AST verifier protection. Fourteen depth regressions pass; Clippy and the all-target suite pass (305 tests, zero failures). `cargo check --all-targets` passed on the immediately preceding test checkpoint. The inherited R-A28 rustfmt limitation remains separate; no CI or independent security review is claimed.
+- [x] SYS-002: enforce digit-surrounded numeric separators and preserve the complete signed `i64` boundary; lexer contract 9 tests and parser hardening 15 tests passed at the SYS-002 checkpoint. `TokenKind::IntLiteral` now carries `u64` magnitude while AST/semantic integers remain `i64`.
+- [x] SYS-003: require identifiers for outer type names while preserving numeric generic arguments; parser hardening 19 tests passed, including canonical pipeline rejection and nested numeric generic preservation. Grammar, implementation, and tests synchronized at `75b183503a48027d1a98c352eb808e3cab0fd093`.
+- [x] **SYS-004 VERIFIED LOCALLY:** correct invalid-escape and parser-generated source coordinates; independently validate line/column metadata against byte offsets; reject inconsistent caller-built AST spans. Focused regressions, check, Clippy, all-target tests (319 passed), and `git diff --check` pass at `1e7795c`.
+- [x] **SYS-005 — terminal diagnostic safety (reviewed scope verified locally, 2026-12-04):** `Diagnostic::render` visibly escapes C0/C1 controls, expands tabs to eight-column stops, and aligns carets/highlights using terminal display width for wide and combining Unicode. Unexpected-token messages use safe token-category labels instead of copying identifier/string-literal payloads. Original source and byte spans remain intact; `source_line()` remains a raw accessor and must not be printed directly. 14 diagnostic tests, all-target check, Clippy (`-D warnings`), all-target tests (**326 passed, 0 failed**), file-scoped rustfmt, and `git diff --check` passed at `7c327ca`. Full-repository rustfmt remains unverified due inherited `src/engine/runtime.rs` differences. **Residual scope:** no telemetry/crash-report/logging pipeline was added or globally audited; any future such path requires a separate privacy/data-minimization review. No CI or independent security review is claimed.
+- [ ] Define observer-safe introspection for SL2. Broader logging/telemetry/crash-report data minimization remains unverified and must be addressed before introducing those export paths. Introspection, tracing, and audit views must expose only approved metadata by default; apply field-level redaction and data minimization before data crosses process, model, plugin, telemetry, or support boundaries.
+- [x] **SYS-006 VERIFIED LOCALLY:** protected semantic/IR fields are private and exposed through immutable accessors; canonical construction/lowering paths remain. Four compile-fail doctests and positive integration coverage pass. Downstream Rust field access is an intentional API break; see `docs/LANGUAGE_REFERENCE.md` for migration. This closes the reviewed API-surface gap only, not semantic soundness or runtime authorization.
+- [x] Validate and version the Kernel-facing IR policy contract. **SYS-007 VERIFIED LOCALLY (2026-12-04):** typed structural validation, schema-v1 envelope, immutable validated snapshots, percentage bounds, duplicate/preference checks, and fail-closed handling of contradictory local/network and remote-mechanism settings. Unknown versions are rejected. No permanent wire format or serialization dependency is promised. Syntra Kernel/SMAL and other trusted hosts must enforce the validated policy against actual provider, network, storage, data-residency, and resource boundaries; declarations in SyntraLang are not themselves enforcement. See `docs/SYSTEM_AUDIT.md`.
+- [x] **SYS-008 VERIFIED LOCALLY — runtime lifetime quotas and audit reservations:** host-configurable maxima for invocation records, capability instances, capability transfers, and audit events; failure-atomic rejection before mutation; reservations for accepted invocation and transfer lifecycle events; immutable resource-limit/usage snapshots; no automatic pruning or eviction. The maintainer reported 14 contract tests and the full suite (**362 passed, 0 failed: 176 library + 186 integration**), check, Clippy, scoped rustfmt, and `git diff --check` passing at documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288`. Hosts own archival and coordinator rotation. No durable export API, archival hooks, tamper-evident metadata, or byte-accurate memory ceiling is implemented.
+- [x] R-A31 verified locally: returned-child and abandoned-child sequential re-transfer regressions pass; all 75 runtime tests, 30 capability-runtime tests, `cargo check --all-targets`, Clippy (`-D warnings`), and `cargo test --all-targets` pass. The SYS-003 full-suite run reports 316 tests passed, zero failures; `git diff --check` passes. The inherited R-A28 formatting limitation remains separate; no untrusted execution is enabled.
+- [ ] Resolve the source-level findings in `docs/SYSTEM_AUDIT.md` before any untrusted execution or broad interpreter work.
+
+## Stage 5 — Execution and developer tooling
+
+- [ ] Define minimal interpreter/backend contract.
+- [ ] Establish deterministic execution and resource-limit tests.
+- [ ] Add CLI and source formatter.
+- [ ] Add LSP and editor integrations.
+- [ ] Define standard library and package/distribution story.
+- [ ] Build examples and migration guides.
+
+## Stage 6 — Syntra ecosystem interoperability
+
+- [ ] Define versioned SyntraLang-to-Kernel Cognitive IR contract, including machine-verifiable data-residency, local-only, network/paid-service disablement, audit-required, and privacy/redaction policy fields; Kernel/SMAL enforcement and conformance tests are mandatory.
+- [ ] Keep SyntraLang usable independently of Kernel.
+- [ ] Keep provider adapters in SMAL/Kernel, not the language crate.
+- [ ] Support multiple cloud and local model providers without application rewrites.
+- [ ] Preserve provider-specific capabilities while exposing common capability discovery.
+- [ ] Add cross-process/platform integration tests.
+- [ ] Ensure local/offline mode has no mandatory paid API dependency.
+
+## Stage 7 — Adaptive and resource-aware execution (Kernel responsibility)
+
+- [ ] Deterministic/cache/memory/local/hybrid/remote strategy selection.
+- [ ] CPU, memory, thermal, energy, latency, and cost-aware scheduling.
+- [ ] Fanless-device profiles and safe degradation.
+- [ ] Execution measurement and strategy outcome history.
+- [ ] Learn strategy selection from measured outcomes without unrestricted self-modifying code.
+
+## Completion criteria
+
+A checklist is not proof. Each milestone requires implementation evidence, tests, documentation, review of failure modes, and a recorded verification result for the exact commit.
+
+
+## SL2 execution reliability design
+
+- [x] Document the six proposed reliability patterns in `docs/SL2_EXECUTION_RELIABILITY_DESIGN.md`: resolution-bounded queries; pure operators and uncertainty propagation; causal separability/co-invalidation; bounded perturbative simulation; external boundary sanitization; observer-safe introspection.
+- [x] Define layer ownership, prerequisites, invariants, failure modes, performance evidence, staged acceptance gates, and explicit exclusions.
+- [ ] Freeze and version individual contracts before implementing any of the six patterns.
+- [ ] Implement no broad execution-engine work until R79 property/state-machine coverage and the relevant Kernel-owned prerequisites are reviewed.
+
+The six-pattern design is **DESIGN ONLY**. It does not mark any of the six capabilities as implemented and does not authorize untrusted execution, autonomous actions, or a general-purpose interpreter.
+
+## Security, privacy, and open-source assurance alignment
+
+These controls are intended to improve engineering evidence and prepare for independent assessment against relevant SOC 2, ISO/IEC 27001, HIPAA privacy/security obligations where legally applicable, and OpenSSF best practices. **A roadmap checklist is not certification, attestation, legal advice, or proof of HIPAA applicability/compliance.** A qualified compliance/privacy review is required before making any such claim.
+
+- **Change management / supply chain (Stage 0; SYS-009/SYS-010):** active default-branch ruleset and dual-toolchain PR CI are verified. Remaining work includes code ownership, pinned CI actions, dependency/advisory automation, Dependabot review, and SBOM provenance.
+- **Privacy / zero-egress (SYS-005/SYS-006):** terminal diagnostic rendering and unexpected-token payload reduction are implemented for the reviewed SYS-005 scope. Broader data minimization for future logs, telemetry, crash reports, and observer-safe introspection remains open. Preserve no implicit network/provider access, explicit machine-verifiable local-only/network-disabled/paid-services-disabled/audit-required policy, and downstream enforcement by Kernel/SMAL. SyntraLang itself must not collect, transmit, or persist sensitive payloads merely to produce diagnostics or telemetry.
+- **Audit integrity (SYS-008):** lifetime-bounded record counts, failure-atomic capacity checks, and audit reservations are implemented. Historical events remain in memory for the coordinator lifetime; hosts own archival and rotation. Durable export, verifiable archive metadata, tamper evidence, and archival failure semantics remain future work.
+- **Scope boundary:** implement language-level declarations, validation, and conformance tests without provider SDKs, mandatory network access, paid services, or runtime bloat. Host enforcement, secure storage, data residency, and operational compliance controls belong to Syntra Kernel/SMAL and deployment infrastructure.
+
+The compliance alignment work must remain staged, measurable, and compatible with offline operation on constrained devices.

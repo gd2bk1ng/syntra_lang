@@ -4,6 +4,35 @@
 //! identifiers are minted by the engine's bootstrap/registry paths; callers may
 //! inspect stable numeric values but cannot manufacture an identity by casting.
 
+/// Identity of one runtime capability ledger.
+///
+/// Ledger identities are process-local and prevent accidental cross-coordinator
+/// identity aliasing. They are not persistent or globally unique across restarts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct LedgerId(u64);
+
+impl LedgerId {
+    pub(super) fn mint() -> Option<Self> {
+        static NEXT_LEDGER_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        let mut next = NEXT_LEDGER_ID.load(std::sync::atomic::Ordering::Relaxed);
+        loop {
+            let following = next.checked_add(1)?;
+            match NEXT_LEDGER_ID.compare_exchange_weak(
+                next,
+                following,
+                std::sync::atomic::Ordering::Relaxed,
+                std::sync::atomic::Ordering::Relaxed,
+            ) {
+                Ok(_) => return Some(Self(next)),
+                Err(actual) => next = actual,
+            }
+        }
+    }
+    pub const fn value(self) -> u64 {
+        self.0
+    }
+}
+
 /// Semantic kind of authority carried by a runtime capability instance.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum CapabilityId {
@@ -34,6 +63,33 @@ impl CapabilityId {
 pub struct CapabilityOwnerId(u64);
 
 impl CapabilityOwnerId {
+    /// Mint an authority identity inside the engine's trusted bootstrap path.
+    ///
+    /// This constructor is intentionally restricted to the engine module tree;
+    /// callers outside the engine cannot manufacture an owner from an integer.
+    pub(super) fn mint() -> Option<Self> {
+        static NEXT_OWNER_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+        let mut next = NEXT_OWNER_ID.load(std::sync::atomic::Ordering::Relaxed);
+        loop {
+            let following = next.checked_add(1)?;
+            match NEXT_OWNER_ID.compare_exchange_weak(
+                next,
+                following,
+                std::sync::atomic::Ordering::Relaxed,
+                std::sync::atomic::Ordering::Relaxed,
+            ) {
+                Ok(_) => return Some(Self(next)),
+                Err(actual) => next = actual,
+            }
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) const fn new_for_test(value: u64) -> Self {
+        Self(value)
+    }
+
     /// Return the stable numeric representation without exposing construction.
     pub const fn value(self) -> u64 {
         self.0

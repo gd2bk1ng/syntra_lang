@@ -1,6 +1,6 @@
 use syntra_lang::{
-    validate_program_invariants, AstInvariantKind, Block, Declaration, Function, Lexer, Literal,
-    Program, Span, Statement,
+    AstArtifactKind, AstInvariantKind, Block, Declaration, Function, Lexer, Literal, Program,
+    ProvenanceId, Span, Statement, validate_program_invariants, validate_source,
 };
 
 fn parse(source: &str) -> Program<'_> {
@@ -11,6 +11,116 @@ fn parse(source: &str) -> Program<'_> {
 
 fn kinds(report: &syntra_lang::AstInvariantReport<'_>) -> Vec<AstInvariantKind> {
     report.errors.iter().map(|error| error.kind).collect()
+}
+
+#[test]
+fn validated_program_owns_context_scoped_ast_provenance() {
+    let source = "fn compute() {}";
+    let first = validate_source(source).expect("first source validation succeeds");
+    let second = validate_source(source).expect("second source validation succeeds");
+
+    let index = first.provenance();
+    assert_ne!(index.context(), second.provenance().context());
+    assert_eq!(index.records().len(), 3);
+
+    let program_record = &index.records()[0];
+    assert_eq!(program_record.kind(), syntra_lang::AstArtifactKind::Program);
+    assert_eq!(
+        program_record.node().id(),
+        ProvenanceId::new(index.context(), 0)
+    );
+    assert_eq!(program_record.node().origin().span(), first.program().span);
+    assert_eq!(
+        program_record.node().trust().level(),
+        syntra_lang::ProvenanceTrustLevel::Asserted
+    );
+
+    let declaration_record = &index.records()[1];
+    assert_eq!(
+        declaration_record.kind(),
+        syntra_lang::AstArtifactKind::Function
+    );
+    assert_eq!(
+        declaration_record.node().id(),
+        ProvenanceId::new(index.context(), 1)
+    );
+    assert_eq!(
+        declaration_record.node().origin().span(),
+        match &first.program().declarations[0] {
+            syntra_lang::Declaration::Function(function) => function.span,
+            _ => panic!("expected function declaration"),
+        }
+    );
+    assert!(index.get(declaration_record.node().id()).is_some());
+
+    let foreign_id = ProvenanceId::new(second.provenance().context(), 1);
+    assert!(index.get(foreign_id).is_none());
+}
+
+#[test]
+fn recursive_ast_provenance_indexes_nested_nodes_in_preorder() {
+    let source = concat!(
+        "fn f(value: Map<String, Vec<Int<64>>>) -> Result {\n",
+        "  let x = 1 + 2 * 3;\n",
+        "  backtrack { return x; }\n",
+        "  return x;\n",
+        "}\n",
+        "intent mission {\n",
+        "  goal deploy {\n",
+        "    description \"controlled deployment\"\n",
+        "    priority 1\n",
+        "    condition assert_confidence(signal)\n",
+        "    target dispatch_network_command(resolve(signal))\n",
+        "  }\n",
+        "  effects { DispatchNetworkCommand }\n",
+        "  uncertainty { confidence 0.95; assumption \"telemetry\"; evidence signal }\n",
+        "  governance { requires operator; constraint risk <= 0.8 }\n",
+        "}\n",
+    );
+
+    let validated = validate_source(source).expect("nested source validation succeeds");
+    let index = validated.provenance();
+
+    assert!(index.records().len() > 20);
+    assert_eq!(index.records()[0].kind(), AstArtifactKind::Program);
+    assert_eq!(index.records()[1].kind(), AstArtifactKind::Function);
+    assert_eq!(index.records()[2].kind(), AstArtifactKind::Parameter);
+    assert_eq!(index.records()[3].kind(), AstArtifactKind::TypeRef);
+
+    let kinds = index
+        .records()
+        .iter()
+        .map(|record| record.kind())
+        .collect::<Vec<_>>();
+    let position = |kind| {
+        kinds
+            .iter()
+            .position(|candidate| *candidate == kind)
+            .expect("artifact kind is indexed")
+    };
+
+    assert!(position(AstArtifactKind::TypeRef) < position(AstArtifactKind::Block));
+    assert!(position(AstArtifactKind::Block) < position(AstArtifactKind::Statement));
+    assert!(position(AstArtifactKind::Statement) < position(AstArtifactKind::Expression));
+    assert!(position(AstArtifactKind::Intent) < position(AstArtifactKind::IntentMember));
+    assert!(position(AstArtifactKind::IntentMember) < position(AstArtifactKind::Goal));
+    assert!(position(AstArtifactKind::Goal) < position(AstArtifactKind::GoalMember));
+    assert!(position(AstArtifactKind::Effects) < position(AstArtifactKind::EffectItem));
+    assert!(position(AstArtifactKind::Uncertainty) < position(AstArtifactKind::UncertaintyMember));
+    assert!(position(AstArtifactKind::Governance) < position(AstArtifactKind::GovernanceMember));
+
+    for (local, record) in index.records().iter().enumerate() {
+        assert_eq!(
+            record.node().id(),
+            ProvenanceId::new(index.context(), local as u64)
+        );
+        assert_eq!(record.node().origin().context(), index.context());
+        assert_eq!(
+            record.node().trust().level(),
+            syntra_lang::ProvenanceTrustLevel::Asserted
+        );
+        assert_eq!(index.get(record.node().id()), Some(record));
+    }
 }
 
 #[test]
@@ -35,7 +145,7 @@ fn valid_ast_passes_invariant_validation() {
     );
 
     let program = parse(source);
-    assert!(validate_program_invariants(&program, source).is_ok());
+    assert!(validate_program_invariants(program, source).is_ok());
 }
 
 #[test]
@@ -46,7 +156,7 @@ fn catches_inverted_and_out_of_bounds_spans() {
         span: Span::new(20, 10),
     };
 
-    let report = validate_program_invariants(&program, source).expect_err("invalid span must fail");
+    let report = validate_program_invariants(program, source).expect_err("invalid span must fail");
     assert_eq!(report.errors.len(), 1);
     assert_eq!(report.errors[0].kind, AstInvariantKind::InvalidSpanBounds);
 
@@ -55,7 +165,8 @@ fn catches_inverted_and_out_of_bounds_spans() {
         span: Span::new(0, source.len() + 1),
     };
 
-    let report = validate_program_invariants(&program, source).expect_err("out-of-bounds span must fail");
+    let report =
+        validate_program_invariants(program, source).expect_err("out-of-bounds span must fail");
     assert_eq!(report.errors.len(), 1);
     assert_eq!(report.errors[0].kind, AstInvariantKind::InvalidSpanBounds);
 }
@@ -68,9 +179,13 @@ fn catches_utf8_mid_character_spans() {
         span: Span::new(0, 1),
     };
 
-    let report = validate_program_invariants(&program, source).expect_err("mid-character span must fail");
+    let report =
+        validate_program_invariants(program, source).expect_err("mid-character span must fail");
     assert_eq!(report.errors.len(), 1);
-    assert_eq!(report.errors[0].kind, AstInvariantKind::Utf8BoundaryViolation);
+    assert_eq!(
+        report.errors[0].kind,
+        AstInvariantKind::Utf8BoundaryViolation
+    );
 }
 
 #[test]
@@ -93,7 +208,8 @@ fn catches_child_containment_violation() {
         span: Span::new(0, source.len()),
     };
 
-    let report = validate_program_invariants(&program, source).expect_err("child outside parent must fail");
+    let report =
+        validate_program_invariants(program, source).expect_err("child outside parent must fail");
     assert!(kinds(&report).contains(&AstInvariantKind::ContainmentViolation));
 }
 
@@ -104,7 +220,10 @@ fn catches_overlapping_declarations() {
         name: "a",
         params: vec![],
         return_type: None,
-        body: Block { statements: vec![], span: Span::new(8, 10) },
+        body: Block {
+            statements: vec![],
+            span: Span::new(8, 10),
+        },
         span: Span::new(0, 10),
         grad: false,
     };
@@ -112,7 +231,10 @@ fn catches_overlapping_declarations() {
         name: "b",
         params: vec![],
         return_type: None,
-        body: Block { statements: vec![], span: Span::new(18, 20) },
+        body: Block {
+            statements: vec![],
+            span: Span::new(18, 20),
+        },
         span: Span::new(9, 20),
         grad: false,
     };
@@ -121,7 +243,7 @@ fn catches_overlapping_declarations() {
         span: Span::new(0, source.len()),
     };
 
-    let report = validate_program_invariants(&program, source).expect_err("overlap must fail");
+    let report = validate_program_invariants(program, source).expect_err("overlap must fail");
     assert!(kinds(&report).contains(&AstInvariantKind::SiblingOrderViolation));
 }
 
@@ -132,7 +254,10 @@ fn catches_empty_non_empty_construct_span() {
         name: "f",
         params: vec![],
         return_type: None,
-        body: Block { statements: vec![], span: Span::new(7, 9) },
+        body: Block {
+            statements: vec![],
+            span: Span::new(7, 9),
+        },
         span: Span::new(0, 0),
         grad: false,
     };
@@ -141,7 +266,8 @@ fn catches_empty_non_empty_construct_span() {
         span: Span::new(0, source.len()),
     };
 
-    let report = validate_program_invariants(&program, source).expect_err("empty function span must fail");
+    let report =
+        validate_program_invariants(program, source).expect_err("empty function span must fail");
     assert!(kinds(&report).contains(&AstInvariantKind::EmptyNodeSpan));
 }
 
@@ -149,23 +275,35 @@ fn catches_empty_non_empty_construct_span() {
 fn catches_nested_statement_ordering() {
     let source = "fn f() { return 1; return 2; }";
     let statements = vec![
-        Statement::Return { value: syntra_lang::Expression::Literal(Literal::Integer(1), Span::new(17, 18)), span: Span::new(10, 19) },
-        Statement::Return { value: syntra_lang::Expression::Literal(Literal::Integer(2), Span::new(27, 28)), span: Span::new(18, 29) },
+        Statement::Return {
+            value: syntra_lang::Expression::Literal(Literal::Integer(1), Span::new(17, 18)),
+            span: Span::new(10, 19),
+        },
+        Statement::Return {
+            value: syntra_lang::Expression::Literal(Literal::Integer(2), Span::new(27, 28)),
+            span: Span::new(18, 29),
+        },
     ];
     let function = Function {
         name: "f",
         params: vec![],
         return_type: None,
-        body: Block { statements, span: Span::new(8, 31) },
+        body: Block {
+            statements,
+            span: Span::new(8, 31),
+        },
         span: Span::new(0, source.len()),
         grad: false,
     };
-    let program = Program { declarations: vec![Declaration::Function(function)], span: Span::new(0, source.len()) };
+    let program = Program {
+        declarations: vec![Declaration::Function(function)],
+        span: Span::new(0, source.len()),
+    };
 
-    let report = validate_program_invariants(&program, source).expect_err("overlapping statements must fail");
+    let report =
+        validate_program_invariants(program, source).expect_err("overlapping statements must fail");
     assert!(kinds(&report).contains(&AstInvariantKind::SiblingOrderViolation));
 }
-
 
 #[test]
 fn catches_borrowed_text_from_another_source_buffer() {
@@ -175,7 +313,10 @@ fn catches_borrowed_text_from_another_source_buffer() {
         name: foreign_source.as_str(),
         params: vec![],
         return_type: None,
-        body: Block { statements: vec![], span: Span::new(8, 10) },
+        body: Block {
+            statements: vec![],
+            span: Span::new(8, 10),
+        },
         span: Span::new(0, source.len()),
         grad: false,
     };
@@ -184,7 +325,7 @@ fn catches_borrowed_text_from_another_source_buffer() {
         span: Span::new(0, source.len()),
     };
 
-    let report = validate_program_invariants(&program, source)
+    let report = validate_program_invariants(program, source)
         .expect_err("foreign borrowed text must fail provenance validation");
     assert!(kinds(&report).contains(&AstInvariantKind::SourceProvenanceViolation));
 }
@@ -197,7 +338,10 @@ fn catches_borrowed_text_outside_its_enclosing_node() {
         name: foreign_name,
         params: vec![],
         return_type: None,
-        body: Block { statements: vec![], span: Span::new(11, 13) },
+        body: Block {
+            statements: vec![],
+            span: Span::new(11, 13),
+        },
         span: Span::new(0, 13),
         grad: false,
     };
@@ -206,7 +350,25 @@ fn catches_borrowed_text_outside_its_enclosing_node() {
         span: Span::new(0, 13),
     };
 
-    let report = validate_program_invariants(&program, source)
+    let report = validate_program_invariants(program, source)
         .expect_err("borrowed text outside its node span must fail provenance validation");
     assert!(kinds(&report).contains(&AstInvariantKind::SourceProvenanceViolation));
+}
+
+#[test]
+fn rejects_ast_spans_with_line_and_column_inconsistent_with_byte_offsets() {
+    let source = "fn f() { return 1; }";
+    let mut program = parse(source);
+    let Declaration::Function(function) = &mut program.declarations[0] else {
+        panic!("expected function");
+    };
+    let Statement::Return { span, .. } = &mut function.body.statements[0] else {
+        panic!("expected return statement");
+    };
+    span.line = 7;
+    span.column = 12;
+
+    let report = validate_program_invariants(program, source)
+        .expect_err("inconsistent source coordinates must fail validation");
+    assert_eq!(report.errors.len(), 1);
 }

@@ -1,6 +1,7 @@
 use crate::parser::ParseError;
-use crate::tokens::Span;
+use crate::tokens::{Span, TokenKind};
 use std::fmt;
+use unicode_width::UnicodeWidthChar;
 
 /// Diagnostic severity emitted by the SyntraLang parser infrastructure.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -21,6 +22,7 @@ pub struct Diagnostic<'a> {
 }
 
 impl<'a> Diagnostic<'a> {
+    /// Return the original, unescaped source line. Prefer \`render\` for terminal output.
     pub fn source_line(&self) -> &'a str {
         let offset = safe_offset(self.source, self.span.start);
         let start = line_start(self.source, offset);
@@ -34,36 +36,38 @@ impl<'a> Diagnostic<'a> {
 
     pub fn render(&self) -> String {
         let safe_start = safe_offset(self.source, self.span.start);
-        let line = self.source_line();
+        let line_start_offset = line_start(self.source, safe_start);
+        let line_end_offset = line_end(self.source, safe_start);
+        let line = &self.source[line_start_offset..line_end_offset];
+        let rendered_line = render_source_segment(line, 0).0;
+        let prefix_end = safe_start.saturating_sub(line_start_offset).min(line.len());
+        let prefix = line.get(..prefix_end).unwrap_or("");
+        let caret_column = render_source_segment(prefix, 0).1;
+
         let valid_range = self.span.start <= self.span.end
             && self.span.end <= self.source.len()
             && self.source.is_char_boundary(self.span.start)
             && self.source.is_char_boundary(self.span.end);
         let width = if valid_range {
-            self.source
-                .get(self.span.start..self.span.end)
-                .map(|slice| slice.chars().count().max(1))
-                .unwrap_or(1)
+            let highlight_end = self.span.end.min(line_end_offset).max(safe_start);
+            let highlight = self.source.get(safe_start..highlight_end).unwrap_or("");
+            let highlight_end_column = render_source_segment(highlight, caret_column).1;
+            highlight_end_column.saturating_sub(caret_column).max(1)
         } else {
             1
         };
 
-        let caret_column = self
-            .source
-            .get(line_start(self.source, safe_start)..safe_start)
-            .map(|prefix| prefix.chars().count())
-            .unwrap_or(0);
-
+        let safe_message = render_source_segment(&self.message, 0).0;
         format!(
             "{}[{}]: {}\n --> {}:{} (bytes {}..{})\n  | {}\n  | {}{}",
             self.severity,
             self.code,
-            self.message,
+            safe_message,
             self.span.line,
             self.span.column,
             self.span.start,
             self.span.end,
-            line,
+            rendered_line,
             " ".repeat(caret_column),
             "^".repeat(width),
         )
@@ -93,12 +97,20 @@ impl DiagnosticEngine {
             ),
             ParseError::UnexpectedToken {
                 expected, found, ..
-            } => ("SYN1002", format!("expected {expected}, found {found:?}")),
+            } => (
+                "SYN1002",
+                format!("expected {expected}, found {}", token_kind_label(found)),
+            ),
+            ParseError::NestingLimitExceeded { limit, .. } => (
+                "SYN1003",
+                format!("maximum syntax nesting depth of {limit} was exceeded"),
+            ),
         };
 
         let span = match error {
             ParseError::UnexpectedEof { span, .. }
-            | ParseError::UnexpectedToken { span, .. } => span,
+            | ParseError::UnexpectedToken { span, .. }
+            | ParseError::NestingLimitExceeded { span, .. } => span,
         };
 
         Diagnostic {
@@ -134,6 +146,79 @@ impl DiagnosticEngine {
             span,
             source,
         }
+    }
+}
+
+/// Render source text without allowing terminal control characters to execute.
+/// Tabs are expanded at eight-column stops; printable Unicode is retained.
+fn render_source_segment(source: &str, initial_column: usize) -> (String, usize) {
+    const TAB_WIDTH: usize = 8;
+
+    let mut rendered = String::with_capacity(source.len());
+    let mut column = initial_column;
+    for character in source.chars() {
+        if character == '\t' {
+            let spaces = TAB_WIDTH - (column % TAB_WIDTH);
+            rendered.push_str(&" ".repeat(spaces));
+            column += spaces;
+        } else if character.is_control() {
+            let escaped = match character {
+                '\0' => String::from("\\0"),
+                '\n' => String::from("\\n"),
+                '\r' => String::from("\\r"),
+                '\x1b' => String::from("\\x1b"),
+                value if (value as u32) <= 0xff => format!("\\x{:02x}", value as u32),
+                value => format!("\\u{{{:x}}}", value as u32),
+            };
+            column += escaped.len();
+            rendered.push_str(&escaped);
+        } else {
+            rendered.push(character);
+            column += UnicodeWidthChar::width(character).unwrap_or(0);
+        }
+    }
+    (rendered, column)
+}
+
+/// Return a token category without copying identifier or literal contents into
+/// diagnostics. Source payloads remain available through the original span.
+fn token_kind_label(kind: &TokenKind<'_>) -> &'static str {
+    match kind {
+        TokenKind::Identifier(_) => "identifier",
+        TokenKind::IntLiteral(_) => "integer literal",
+        TokenKind::FloatLiteral(_) => "float literal",
+        TokenKind::StringLiteral { .. } => "string literal",
+        TokenKind::BoolLiteral(_) => "boolean literal",
+        TokenKind::LBrace => "{",
+        TokenKind::RBrace => "}",
+        TokenKind::LParen => "(",
+        TokenKind::RParen => ")",
+        TokenKind::LBracket => "[",
+        TokenKind::RBracket => "]",
+        TokenKind::Comma => ",",
+        TokenKind::Colon => ":",
+        TokenKind::Semicolon => ";",
+        TokenKind::Pipe => "|",
+        TokenKind::DoubleColon => "::",
+        TokenKind::At => "@",
+        TokenKind::Arrow => "->",
+        TokenKind::ArrowFat => "=>",
+        TokenKind::Equal => "=",
+        TokenKind::EqualEqual => "==",
+        TokenKind::NotEqual => "!=",
+        TokenKind::LessThan => "<",
+        TokenKind::LessEqual => "<=",
+        TokenKind::GreaterThan => ">",
+        TokenKind::GreaterEqual => ">=",
+        TokenKind::Plus => "+",
+        TokenKind::Minus => "-",
+        TokenKind::Star => "*",
+        TokenKind::Slash => "/",
+        TokenKind::Bang => "!",
+        TokenKind::AndAnd => "&&",
+        TokenKind::OrOr => "||",
+        TokenKind::Underscore => "_",
+        TokenKind::Eof => "end of input",
     }
 }
 
@@ -175,6 +260,21 @@ mod tests {
     }
 
     #[test]
+    fn nesting_limit_parse_error_uses_stable_diagnostic_code() {
+        let source = "";
+        let diagnostic = DiagnosticEngine::parse_error(
+            source,
+            ParseError::NestingLimitExceeded {
+                span: Span::new(0, 0),
+                limit: crate::ast::MAX_AST_NESTING_DEPTH,
+            },
+        );
+
+        assert_eq!(diagnostic.code, "SYN1003");
+        assert!(diagnostic.message.contains("maximum syntax nesting depth"));
+    }
+
+    #[test]
     fn rendering_is_panic_free_for_malformed_span_boundaries() {
         let source = "aé🙂\nnext";
         let malformed_spans = [
@@ -182,7 +282,7 @@ mod tests {
             (2, 4), // start is inside the two-byte encoding of é
             (0, 2), // end is inside the two-byte encoding of é
             (0, source.len() + 1),
-            (5, 2), // reversed range
+            (5, 2),            // reversed range
             (source.len(), 0), // reversed range at end of source
         ];
 
@@ -249,7 +349,7 @@ mod tests {
         assert_eq!(diagnostic.source_line(), "é🙂x");
         assert_eq!(
             diagnostic.render(),
-            "error[SYNTEST]: valid unicode span\n --> 2:1 (bytes 7..13)\n  | é🙂x\n  | ^^"
+            "error[SYNTEST]: valid unicode span\n --> 2:1 (bytes 7..13)\n  | é🙂x\n  | ^^^"
         );
     }
 
@@ -266,5 +366,115 @@ mod tests {
         assert_eq!(diagnostic.byte_range(), 21..22);
         assert!(diagnostic.render().contains(" --> 2:10 (bytes 21..22)"));
         assert!(diagnostic.render().contains("return ;"));
+    }
+    #[test]
+    fn terminal_rendering_makes_control_characters_visible() {
+        let source = "safe\x1b[31mRED\x1b[0m\x07\r\x08\x7f";
+        let diagnostic = DiagnosticEngine::semantic_error(
+            source,
+            "SYNTEST",
+            "control characters",
+            Span::with_pos(0, source.len(), 1, 1),
+        );
+
+        let rendered = diagnostic.render();
+        assert!(!rendered.contains('\x1b'));
+        assert!(!rendered.contains('\x07'));
+        assert!(!rendered.contains('\r'));
+        assert!(!rendered.contains('\x08'));
+        assert!(!rendered.contains('\x7f'));
+        assert!(rendered.contains("\\x1b[31m"));
+        assert!(rendered.contains("\\x07"));
+        assert!(rendered.contains("\\r"));
+        assert!(rendered.contains("\\x08"));
+        assert!(rendered.contains("\\x7f"));
+    }
+
+    #[test]
+    fn caret_alignment_expands_tabs_to_eight_column_stops() {
+        let source = "\tvalue";
+        let diagnostic = DiagnosticEngine::semantic_error(
+            source,
+            "SYNTEST",
+            "tab alignment",
+            Span::with_pos(1, 2, 1, 9),
+        );
+        assert!(diagnostic.render().ends_with("  |         ^"));
+    }
+
+    #[test]
+    fn caret_alignment_uses_wide_unicode_display_columns() {
+        let source = "界x";
+        let diagnostic = DiagnosticEngine::semantic_error(
+            source,
+            "SYNTEST",
+            "wide character alignment",
+            Span::with_pos("界".len(), source.len(), 1, 2),
+        );
+        assert!(diagnostic.render().ends_with("  |   ^"));
+
+        let wide = DiagnosticEngine::semantic_error(
+            "界",
+            "SYNTEST",
+            "wide character highlight",
+            Span::with_pos(0, "界".len(), 1, 1),
+        );
+        assert!(wide.render().ends_with("  | ^^"));
+    }
+
+    #[test]
+    fn caret_alignment_ignores_combining_mark_display_width() {
+        let source = "e\u{301}x";
+        let diagnostic = DiagnosticEngine::semantic_error(
+            source,
+            "SYNTEST",
+            "combining mark alignment",
+            Span::with_pos("e\u{301}".len(), source.len(), 1, 3),
+        );
+        assert!(diagnostic.render().ends_with("  |  ^"));
+    }
+
+    #[test]
+    fn terminal_rendering_escapes_c1_controls_and_sanitizes_messages() {
+        let source = "left\u{85}right";
+        let diagnostic = DiagnosticEngine::semantic_error(
+            source,
+            "SYNTEST",
+            "message\u{9b}control",
+            Span::with_pos(4, 6, 1, 5),
+        );
+        let rendered = diagnostic.render();
+        assert!(!rendered.contains('\u{85}'));
+        assert!(!rendered.contains('\u{9b}'));
+        assert!(rendered.contains("\\x85"));
+        assert!(rendered.contains("\\x9b"));
+    }
+
+    #[test]
+    fn parser_diagnostics_do_not_copy_identifier_or_literal_payloads() {
+        let source = "private_identifier";
+        let error = ParseError::UnexpectedToken {
+            expected: "expression",
+            found: TokenKind::StringLiteral {
+                raw: "private_literal",
+            },
+            span: Span::new(0, source.len()),
+        };
+        let diagnostic = DiagnosticEngine::parse_error(source, error);
+        assert!(diagnostic.message.contains("string literal"));
+        assert!(!diagnostic.message.contains("private_literal"));
+        assert!(!diagnostic.message.contains("private_identifier"));
+    }
+
+    #[test]
+    fn empty_highlight_uses_one_caret_after_tab_expansion() {
+        let source = "\tvalue";
+        let diagnostic = DiagnosticEngine::semantic_error(
+            source,
+            "SYNTEST",
+            "empty span",
+            Span::with_pos(1, 1, 1, 9),
+        );
+        assert!(diagnostic.render().ends_with("  |         ^"));
     }
 }

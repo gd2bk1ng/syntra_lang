@@ -45,7 +45,7 @@ impl Span {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub enum TokenKind<'a> {
     Identifier(&'a str),
-    IntLiteral(i64),
+    IntLiteral(u64),
     FloatLiteral(f64),
     StringLiteral { raw: &'a str },
     BoolLiteral(bool),

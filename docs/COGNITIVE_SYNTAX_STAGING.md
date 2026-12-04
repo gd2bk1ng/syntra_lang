@@ -1,166 +1,69 @@
-# SyntraLang Cognitive Syntax Staging
+# SyntraLang Cognitive Syntax
 
-Status: **borrowed cognitive AST substrate implemented — parser integration staged**
+Status: **initial cognitive syntax forms implemented; semantics remain partial**
 
-This document defines the first cognitive-syntax extension points that sit on top of
-the hardened ordinary syntax substrate. It does not claim that the semantic model,
-verifier, runtime, or governance system exists yet.
+This document describes cognitive-oriented syntax represented in the borrowed AST and recognized by the parser. It does not claim a complete cognitive runtime, planner, authorization system, or probabilistic type system.
 
-## 1. Design boundary
+## Design boundary
 
-Cognitive syntax is ordinary SyntraLang syntax with domain-specific structural
-forms. The lexer remains keyword-light. The parser recognizes the structural
-forms and produces source-borrowing AST nodes. Semantic verification remains a
-separate phase.
+The lexer remains keyword-light. Cognitive words are identifiers at the lexical layer. The parser recognizes selected structural forms and produces borrowed AST nodes. Structural validation and semantic verification are separate phases.
 
-The first staged concepts are:
+The implemented forms include intent, goal, effects, uncertainty, and governance.
 
-- `intent`
-- `goal`
-- `effects`
-- `uncertainty`
-- `governance`
+## Intent and goals
 
-These are deliberately introduced as composable blocks rather than as a second
-language embedded beside the ordinary grammar.
-
-## 2. Intent
-
-The existing declaration remains the outer cognitive container:
-
-~~~ebnf
-IntentDecl ::= "intent" Identifier "{" { IntentMember } "}"
+~~~syntra
+intent mission {
+    motive "deliver safely"
+    goal deploy {
+        description "production release"
+        priority 10
+        condition ready
+        target deploy()
+    }
+}
 ~~~
 
-The staged member grammar is:
+An intent is a named declaration with generic identifier/string or identifier/block members and structured cognitive blocks. Goal nodes preserve description, priority, condition, and target expressions. Parsing does not prove that a goal is achievable.
 
-~~~ebnf
-IntentMember ::= IntentField
-               | GoalBlock
-               | EffectsBlock
-               | UncertaintyBlock
-               | GovernanceBlock
+## Effects
 
-IntentField ::= "motive" StringLiteral
-              | "action" StringLiteral
-              | Identifier StringLiteral
-              | Identifier Block
+~~~syntra
+effects { Pure, Network, IO }
 ~~~
 
-The borrowed AST now reserves dedicated variants for the four cognitive blocks
-while retaining the existing generic string/block forms for ordinary intent fields.
+The parser stores effect names. This syntax is not a runtime permission grant; effect semantics and runtime enforcement remain separate.
 
-## 3. Goal
+## Uncertainty
 
-Goals describe an intended outcome without assigning semantic truth to the
-parser.
-
-~~~ebnf
-GoalBlock ::= "goal" Identifier "{" { GoalMember } "}"
-GoalMember ::= "description" StringLiteral
-             | "priority" Expression
-             | "condition" Expression
-             | "target" Expression
+~~~syntra
+uncertainty {
+    confidence 0.95
+    assumption "staging matches production"
+    evidence assess()
+    source "telemetry"
+}
 ~~~
 
-The borrowed AST substrate now provides `Goal<'src>` and `GoalMember<'src>`.
-Priority, condition, and target semantics belong to later verification.
+The AST distinguishes confidence, assumption, evidence, and source. Calibration, evidence quality, and a complete probabilistic type system remain future work.
 
-## 4. Effects
+## Governance
 
-Effects declare the capabilities or side-effect classes associated with a
-cognitive construct.
-
-~~~ebnf
-EffectsBlock ::= "effects" "{" EffectItem { "," EffectItem } "}"
-EffectItem ::= Identifier
-             | "Pure"
-             | "IO"
-             | "Network"
-             | "SelfModify"
+~~~syntra
+governance {
+    requires operator
+    approval reviewer
+    policy "production-change"
+    constraint risk <= 0.2
+}
 ~~~
 
-The AST provides borrowed `Effects<'src>` and `EffectItem<'src>` nodes.
-Semantic effect checking remains a later phase.
+Governance nodes preserve requirements, approval labels, policy strings, and constraint expressions. A parsed approval label is not evidence that an authorized human or service approved an operation.
 
-## 5. Uncertainty
+## Safety boundary
 
-Uncertainty is represented structurally first. It must not be treated as a
-boolean confidence flag by the parser.
+The parser does not authenticate an operator, issue or validate approval credentials, grant runtime capabilities, enforce host permissions, execute actions, or prove a policy safe. Those guarantees require separately verified semantic and runtime components.
 
-~~~ebnf
-UncertaintyBlock ::= "uncertainty" "{" { UncertaintyMember } "}"
-UncertaintyMember ::= "confidence" Expression
-                    | "assumption" StringLiteral
-                    | "evidence" Expression
-                    | "source" StringLiteral
-~~~
+## Remaining work
 
-The AST provides dedicated borrowed uncertainty members. Numerical meaning,
-calibration, evidence quality, and epistemic rules belong to the semantic layer.
-
-## 6. Governance
-
-Governance provides a syntax boundary for authority and approval metadata.
-
-~~~ebnf
-GovernanceBlock ::= "governance" "{" { GovernanceMember } "}"
-GovernanceMember ::= "requires" Identifier
-                   | "approval" Identifier
-                   | "policy" StringLiteral
-                   | "constraint" Expression
-~~~
-
-The AST provides dedicated governance members. The parser must never interpret
-an `approval` field as proof that approval was actually granted. Verification
-and runtime policy must establish that boundary.
-
-## 7. Borrowed AST boundary
-
-The implemented substrate is conceptually:
-
-~~~text
-Program<'src>
-  -> Declaration<'src>
-      -> Intent<'src>
-          -> IntentMember<'src>
-              -> Goal<'src>
-              -> Effects<'src>
-              -> Uncertainty<'src>
-              -> Governance<'src>
-~~~
-
-All source-bearing names, strings, and expressions continue to borrow from the
-original source buffer. Structural containers such as `Vec` and `Box` remain
-owned because they represent tree topology rather than duplicated source text.
-
-## 8. Implementation gate
-
-Before these forms are enabled in the production parser, the base parser must
-satisfy:
-
-1. precedence fixtures pass;
-2. nested-block fixtures pass;
-3. invalid-control-flow fixtures pass;
-4. recovery terminates at defined synchronization boundaries;
-5. diagnostics report exact byte ranges and line/column positions;
-6. malformed input cannot cause parser panics or no-progress loops;
-7. grammar conformance fixtures are established;
-8. CI verifies the implementation.
-
-The cognitive AST milestone establishes the source-borrowing data model. Parser
-recognition and fixture coverage remain the next implementation step.
-
-## 9. Semantic separation
-
-The parser establishes **what was written**.
-
-The semantic verifier will establish:
-
-- what the cognitive construct means;
-- whether its types and effects are valid;
-- whether uncertainty claims are well-formed;
-- whether governance constraints are satisfied;
-- whether an action is authorized.
-
-This separation is a core SyntraLang architectural invariant.
+Broader grammar conformance, stronger AST invariants, semantic rule completeness, calibration/evidence contracts, fuzz/property testing, and compatibility policy remain future work.

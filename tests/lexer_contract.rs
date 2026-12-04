@@ -2,11 +2,9 @@ use syntra_lang::{Lexer, TokenKind};
 
 #[test]
 fn public_lexer_api_handles_intent_source() {
-    let tokens = Lexer::new(
-        r#"intent syntra { motive "reason" action "understand" }"#,
-    )
-    .tokenize()
-    .expect("source should lex");
+    let tokens = Lexer::new(r#"intent syntra { motive "reason" action "understand" }"#)
+        .tokenize()
+        .expect("source should lex");
 
     assert!(matches!(
         tokens.first().map(|token| &token.kind),
@@ -34,6 +32,19 @@ fn public_tokens_preserve_source_spelling() {
 }
 
 #[test]
+fn public_lexer_preserves_u64_magnitude_for_signed_boundary_parsing() {
+    let tokens = Lexer::new("18446744073709551615")
+        .tokenize()
+        .expect("u64::MAX should be a valid unsigned token magnitude");
+
+    assert_eq!(tokens[0].kind, TokenKind::IntLiteral(u64::MAX));
+    assert!(matches!(
+        Lexer::new("18446744073709551616").tokenize(),
+        Err(syntra_lang::LexError::InvalidNumber { .. })
+    ));
+}
+
+#[test]
 fn public_lexer_rejects_unknown_characters() {
     let error = Lexer::new("intent $").tokenize().unwrap_err();
 
@@ -54,8 +65,21 @@ fn public_numeric_contract_accepts_decimal_floats() {
 }
 
 #[test]
+fn public_numeric_contract_accepts_separators_between_fraction_digits() {
+    let tokens = Lexer::new("1.2_3")
+        .tokenize()
+        .expect("underscores between fractional digits should lex");
+
+    let TokenKind::FloatLiteral(value) = tokens[0].kind else {
+        panic!("expected a float literal");
+    };
+    assert!((value - 1.23).abs() < f64::EPSILON);
+    assert_eq!(tokens[0].lexeme, "1.2_3");
+}
+
+#[test]
 fn public_numeric_contract_rejects_malformed_decimal_floats() {
-    for source in ["1.", "1_.2", "1__2", "1.2.3"] {
+    for source in ["1.", "1_.2", "1._2", "1__2", "1.2.3"] {
         assert!(
             matches!(
                 Lexer::new(source).tokenize(),
@@ -69,9 +93,7 @@ fn public_numeric_contract_rejects_malformed_decimal_floats() {
 #[test]
 fn public_tokens_borrow_original_source() {
     let source = String::from("intent syntra");
-    let tokens = Lexer::new(&source)
-        .tokenize()
-        .expect("source should lex");
+    let tokens = Lexer::new(&source).tokenize().expect("source should lex");
 
     assert!(std::ptr::eq(tokens[0].lexeme.as_ptr(), source.as_ptr()));
     assert_eq!(tokens[0].lexeme, "intent");
@@ -84,19 +106,14 @@ fn public_tokens_borrow_original_source() {
 
 #[test]
 fn public_string_tokens_preserve_raw_source_without_decoding() {
-    let source = String::from(r#"value "a\nb""#);
-    let tokens = Lexer::new(&source)
-        .tokenize()
-        .expect("source should lex");
+    let source = String::from(r#"value "a\\nb""#);
+    let tokens = Lexer::new(&source).tokenize().expect("source should lex");
 
     let string = tokens
         .iter()
         .find(|token| matches!(token.kind, TokenKind::StringLiteral { .. }))
         .expect("string token");
 
-    assert_eq!(
-        string.kind,
-        TokenKind::StringLiteral { raw: r#"a\nb"# }
-    );
-    assert_eq!(string.lexeme, r#""a\nb""#);
+    assert_eq!(string.kind, TokenKind::StringLiteral { raw: r#"a\\nb"# });
+    assert_eq!(string.lexeme, r#""a\\nb""#);
 }

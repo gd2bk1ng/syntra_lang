@@ -1,12 +1,19 @@
 use syntra_lang::{
-    Declaration, DiagnosticEngine, Expression, Lexer, Parser, SemanticVerifier, Statement,
+    Declaration, DiagnosticEngine, Expression, Lexer, Parser, SemanticReport, SemanticVerifier,
+    Statement, validate_program_invariants,
 };
 
-fn verify(source: &str) -> syntra_lang::SemanticReport<'_> {
+fn verify(source: &str) -> SemanticReport<'_> {
     let tokens = Lexer::new(source).tokenize().expect("lexing succeeds");
     let mut parser = Parser::new(&tokens);
     let program = parser.parse_program().expect("parsing succeeds");
-    SemanticVerifier::new(source).verify_program(&program)
+    let validated =
+        validate_program_invariants(program, source).expect("parsed fixture satisfies invariants");
+
+    match SemanticVerifier::new(source).verify(validated) {
+        Ok(verified) => verified.report().clone(),
+        Err(diagnostics) => SemanticReport { diagnostics },
+    }
 }
 
 #[test]
@@ -37,10 +44,8 @@ fn valid_epistemic_resolution_and_declared_effects_pass() {
     );
 }
 
-
-
 #[test]
-fn epistemic_downgrade_into_deterministic_gate_is_rejected() {
+fn unbound_confidence_metadata_does_not_leak_into_unrelated_identifiers() {
     let source = concat!(
         "intent mission {\n",
         "  uncertainty { confidence 0.95 }\n",
@@ -52,14 +57,11 @@ fn epistemic_downgrade_into_deterministic_gate_is_rejected() {
 
     let report = verify(source);
 
-    let diagnostic = report
-        .diagnostics
-        .iter()
-        .find(|diagnostic| diagnostic.code == "SYN2002")
-        .expect("missing epistemic gate diagnostic");
-
-    assert!(diagnostic.message.contains("confidence 0.950"));
-    assert!(diagnostic.message.contains("control_gate"));
+    assert!(
+        report.is_success(),
+        "unassociated confidence metadata must not become verifier-global state: {:?}",
+        report.diagnostics
+    );
 }
 
 #[test]
@@ -166,15 +168,19 @@ fn verifier_preserves_borrowed_ast_source_provenance() {
     let mut parser = Parser::new(&tokens);
     let program = parser.parse_program().expect("parsing succeeds");
 
-    let Declaration::Intent(intent) = &program.declarations[0] else {
-        panic!("expected intent");
+    let intent_span = match &program.declarations[0] {
+        Declaration::Intent(intent) => intent.span,
+        _ => panic!("expected intent"),
     };
 
-    let report = SemanticVerifier::new(source).verify_program(&program);
-    assert!(report.is_success());
-    assert_eq!(&source[intent.span.start..intent.span.end], source);
+    let validated =
+        validate_program_invariants(program, source).expect("parsed fixture satisfies invariants");
+    let report = SemanticVerifier::new(source)
+        .verify(validated)
+        .expect("valid fixture should produce a verified program");
+    assert!(report.report().is_success());
+    assert_eq!(&source[intent_span.start..intent_span.end], source);
 }
-
 
 #[test]
 fn duplicate_local_bindings_are_rejected_with_the_declaration_span() {
@@ -250,7 +256,6 @@ fn parser_nests_backtrack_local_inside_backtrack_body() {
     assert_eq!(*inner_name, "signal");
 }
 
-
 #[test]
 fn nested_backtrack_scope_allows_local_shadowing() {
     let source = concat!(
@@ -313,7 +318,10 @@ fn type_compatibility_rejects_non_boolean_logical_operands() {
         .find(|diagnostic| diagnostic.code == "SYN2301")
         .expect("logical operand mismatch must be diagnosed");
 
-    assert_eq!(&source[diagnostic.span.start..diagnostic.span.end], "true && 1");
+    assert_eq!(
+        &source[diagnostic.span.start..diagnostic.span.end],
+        "true && 1"
+    );
     assert!(diagnostic.message.contains("Boolean"));
     assert!(diagnostic.message.contains("Integer"));
 }
@@ -324,7 +332,10 @@ fn type_compatibility_rejects_non_numeric_relational_operands() {
     let report = verify(source);
 
     assert!(
-        report.diagnostics.iter().any(|diagnostic| diagnostic.code == "SYN2301"),
+        report
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "SYN2301"),
         "relational comparison with a string must be rejected: {:?}",
         report.diagnostics
     );
@@ -356,7 +367,10 @@ fn type_compatibility_suppresses_cascades_for_unknown_operands() {
     let report = verify(source);
 
     assert!(
-        !report.diagnostics.iter().any(|diagnostic| diagnostic.code == "SYN2301"),
+        !report
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "SYN2301"),
         "unknown operands must suppress compatibility cascades: {:?}",
         report.diagnostics
     );
@@ -373,7 +387,11 @@ fn type_compatibility_checks_unary_not_and_negation() {
     let report = verify(source);
 
     assert_eq!(
-        report.diagnostics.iter().filter(|diagnostic| diagnostic.code == "SYN2301").count(),
+        report
+            .diagnostics
+            .iter()
+            .filter(|diagnostic| diagnostic.code == "SYN2301")
+            .count(),
         2
     );
 }
@@ -389,7 +407,11 @@ fn type_compatibility_rejects_incompatible_arithmetic_and_equality() {
     let report = verify(source);
 
     assert_eq!(
-        report.diagnostics.iter().filter(|diagnostic| diagnostic.code == "SYN2301").count(),
+        report
+            .diagnostics
+            .iter()
+            .filter(|diagnostic| diagnostic.code == "SYN2301")
+            .count(),
         2,
         "each known incompatible operation should produce one diagnostic: {:?}",
         report.diagnostics
@@ -398,12 +420,7 @@ fn type_compatibility_rejects_incompatible_arithmetic_and_equality() {
 
 #[test]
 fn multiline_binary_type_diagnostic_preserves_expression_origin() {
-    let source = concat!(
-        "fn sample() {\n",
-        "  return true &&\n",
-        "    1;\n",
-        "}\n",
-    );
+    let source = concat!("fn sample() {\n", "  return true &&\n", "    1;\n", "}\n",);
     let report = verify(source);
     let diagnostic = report
         .diagnostics
@@ -423,12 +440,7 @@ fn multiline_binary_type_diagnostic_preserves_expression_origin() {
 
 #[test]
 fn multiline_unary_type_diagnostic_preserves_operator_origin() {
-    let source = concat!(
-        "fn sample() {\n",
-        "  return\n",
-        "    -true;\n",
-        "}\n",
-    );
+    let source = concat!("fn sample() {\n", "  return\n", "    -true;\n", "}\n",);
     let report = verify(source);
     let diagnostic = report
         .diagnostics
@@ -519,7 +531,11 @@ fn nested_call_diagnostics_are_unique_stable_and_source_bounded() {
         .iter()
         .filter(|diagnostic| diagnostic.code == "SYN2301")
         .collect();
-    assert_eq!(mismatches.len(), 1, "nested operator should be diagnosed once");
+    assert_eq!(
+        mismatches.len(),
+        1,
+        "nested operator should be diagnosed once"
+    );
 
     let span = mismatches[0].span;
     assert!(span.start <= span.end);
@@ -530,7 +546,6 @@ fn nested_call_diagnostics_are_unique_stable_and_source_bounded() {
     assert_eq!(span.column, 5);
     assert_eq!(source.get(span.start..span.end), Some("true && 1"));
 }
-
 
 #[test]
 fn intent_owned_blocks_validate_operator_compatibility() {
@@ -658,7 +673,6 @@ fn intent_owned_blocks_inherit_declared_effects() {
     );
 }
 
-
 #[test]
 fn callable_registry_resolves_forward_function_references_and_return_types() {
     let source = concat!(
@@ -705,7 +719,11 @@ fn callable_registry_rejects_duplicate_function_and_rule_names() {
         .filter(|diagnostic| diagnostic.code == "SYN2401")
         .collect();
 
-    assert_eq!(duplicates.len(), 1, "cross-kind duplicate must be reported once");
+    assert_eq!(
+        duplicates.len(),
+        1,
+        "cross-kind duplicate must be reported once"
+    );
     assert_eq!(
         source.get(duplicates[0].span.start..duplicates[0].span.end),
         Some("rule shared(value: Float) { }")
@@ -808,7 +826,6 @@ fn callable_return_type_unknown_when_omitted_or_user_defined() {
     );
 }
 
-
 #[test]
 fn callable_arity_mismatch_rejects_extra_arguments() {
     let source = concat!(
@@ -871,11 +888,7 @@ fn return_contract_rejects_rule_value_type_mismatch() {
 
 #[test]
 fn return_contract_allows_existing_numeric_compatibility() {
-    let source = concat!(
-        "fn calculate() -> Float {\n",
-        "  return 1;\n",
-        "}\n",
-    );
+    let source = concat!("fn calculate() -> Float {\n", "  return 1;\n", "}\n",);
     let report = verify(source);
 
     assert!(
@@ -891,7 +904,10 @@ fn return_contract_suppresses_unknown_type_cascades() {
     let report = verify(source);
 
     assert!(
-        !report.diagnostics.iter().any(|diagnostic| diagnostic.code == "SYN2501"),
+        !report
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "SYN2501"),
         "unknown return types must suppress speculative mismatch diagnostics: {:?}",
         report.diagnostics
     );
@@ -961,7 +977,10 @@ fn return_path_analysis_accepts_guaranteed_function_return() {
     let report = verify(source);
 
     assert!(
-        !report.diagnostics.iter().any(|diagnostic| diagnostic.code == "SYN2502"),
+        !report
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "SYN2502"),
         "a concrete callable with an explicit return must not be reported as falling through: {:?}",
         report.diagnostics
     );
@@ -989,7 +1008,10 @@ fn return_path_analysis_rejects_rule_fallthrough_for_concrete_types() {
     let report = verify(source);
 
     assert!(
-        report.diagnostics.iter().any(|diagnostic| diagnostic.code == "SYN2502"),
+        report
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "SYN2502"),
         "concrete non-Unit rules must satisfy the return-path contract: {:?}",
         report.diagnostics
     );
@@ -1006,7 +1028,10 @@ fn return_path_analysis_allows_unit_omitted_and_unknown_return_types() {
     for source in sources {
         let report = verify(source);
         assert!(
-            !report.diagnostics.iter().any(|diagnostic| diagnostic.code == "SYN2502"),
+            !report
+                .diagnostics
+                .iter()
+                .any(|diagnostic| diagnostic.code == "SYN2502"),
             "Unit, omitted, and unsupported return types must not require an explicit return: {source}: {:?}",
             report.diagnostics
         );
@@ -1019,7 +1044,10 @@ fn return_path_analysis_propagates_nonlocal_return_through_nested_expression_blo
     let report = verify(source);
 
     assert!(
-        !report.diagnostics.iter().any(|diagnostic| diagnostic.code == "SYN2502"),
+        !report
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "SYN2502"),
         "a return inside a nested expression block exits the callable: {:?}",
         report.diagnostics
     );
@@ -1031,7 +1059,10 @@ fn return_path_analysis_treats_backtrack_conservatively_as_fallthrough() {
     let report = verify(source);
 
     assert!(
-        report.diagnostics.iter().any(|diagnostic| diagnostic.code == "SYN2502"),
+        report
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "SYN2502"),
         "a return inside Backtrack cannot guarantee that the callable returns: {:?}",
         report.diagnostics
     );
@@ -1043,7 +1074,10 @@ fn return_path_analysis_rejects_empty_concrete_callable_body() {
     let report = verify(source);
 
     assert!(
-        report.diagnostics.iter().any(|diagnostic| diagnostic.code == "SYN2502"),
+        report
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "SYN2502"),
         "an empty concrete non-Unit callable must be diagnosed"
     );
 }
@@ -1054,7 +1088,10 @@ fn return_path_analysis_accepts_return_after_sequential_statements() {
     let report = verify(source);
 
     assert!(
-        !report.diagnostics.iter().any(|diagnostic| diagnostic.code == "SYN2502"),
+        !report
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "SYN2502"),
         "sequential statements preceding a return must not imply fallthrough: {:?}",
         report.diagnostics
     );
@@ -1066,9 +1103,11 @@ fn return_path_analysis_rejects_fallthrough_from_nested_expression_block() {
     let report = verify(source);
 
     assert!(
-        report.diagnostics.iter().any(|diagnostic| diagnostic.code == "SYN2502"),
+        report
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "SYN2502"),
         "a nested expression block that falls through does not satisfy the callable return contract: {:?}",
         report.diagnostics
     );
 }
-

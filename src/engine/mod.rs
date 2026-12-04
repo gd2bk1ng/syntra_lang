@@ -4,11 +4,23 @@
 //! submodules own runtime identities, invocation lifecycle, and capability
 //! ledger transitions.
 
+pub mod audit;
+pub mod capability_runtime;
 pub mod identity;
-
 pub mod runtime;
 
+pub use audit::{
+    RuntimeAuditBinding, RuntimeAuditError, RuntimeAuditEvent, RuntimeAuditEventKind,
+    RuntimeAuditLog, RuntimeProgramBinding,
+};
+pub use identity::LedgerId;
+
+pub use capability_runtime::{
+    CapabilityInstanceId, CapabilityInstanceRecord, CapabilityInstanceState, CapabilityLedger,
+    CapabilityReturn, CapabilityRuntimeError, CapabilityTransferRecord, CapabilityTransferRequest,
+    CapabilityTransferState, TransferId,
+};
 pub use runtime::{
-    InvocationId, InvocationState, RegistryId, RuntimeCoordinator,
-    RuntimeError, RuntimeInvocationRecord,
+    HostProvisionManager, InvocationId, InvocationState, RegistryId, RuntimeCoordinator,
+    RuntimeError, RuntimeInvocationRecord, RuntimeResourceLimits, RuntimeResourceUsage,
 };

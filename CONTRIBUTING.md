@@ -1,36 +1,78 @@
-# Contributing to Astra Language (astra_lang)
+# Contributing to SyntraLang
 
-Thank you for your interest in contributing to **Astra Language**, the intent-driven, AGI-ready programming language core!
+Thank you for helping improve SyntraLang. This is a pre-alpha language and compiler-foundation project. Careful review of contracts, edge cases, and documentation is especially valuable.
 
-Your contributions help build a powerful language that empowers artificial general intelligence with motive and intent.
+## Before starting
 
----
+Read the [README](README.md), [Architecture](docs/ARCHITECTURE.md), and [Implementation Status](docs/IMPLEMENTATION_STATUS.md). Search existing issues and pull requests. Discuss substantial language or architecture changes before implementation.
 
-## How to Contribute
+## Development workflow
 
-### Reporting Issues
+- Base new work on the current main branch.
+- Use a focused branch for each coherent change.
+- Inspect the current implementation and latest verified checkpoint before editing.
+- Preserve working behavior; avoid unrelated refactors and broad formatting changes.
+- Do not rewrite shared history or force-push without explicit coordination.
+- Include positive, negative, boundary, and adversarial tests as appropriate.
+- Update documentation whenever behavior, syntax, public API, or project status changes.
+- Distinguish committed code from compiled, tested, and verified code.
 
-- Please use the [GitHub Issues](https://github.com/gd2bk1ng/astra_lang/issues) to report bugs, suggest features, or request enhancements.
-- Provide clear, concise descriptions and steps to reproduce issues.
+## Required checks
 
-### Development Setup
+Run file-scoped formatting checks for every Rust file changed by your commit. For example:
 
-1. **Clone the repository:**
+~~~bash
+rustfmt --edition 2024 --config skip_children=true --check src/path/to/changed_file.rs
+~~~
 
-```bash
+For module declaration files, keep `skip_children=true` so formatting does not cascade into unrelated modules. CI checks all Rust files changed across the complete pull-request diff, or across the complete pushed commit range, and runs the build/test/lint gates on every branch push and on pull requests targeting `main`.
 
-git clone https://github.com/gd2bk1ng/astra_lang.git
-cd astra_lang
+Then run:
 
-```
+~~~bash
+CARGO_BUILD_JOBS=2 cargo check --all-targets
+CARGO_BUILD_JOBS=2 cargo test --all-targets
+CARGO_BUILD_JOBS=2 cargo clippy --all-targets --all-features -- -D warnings
+git diff --check
+~~~
 
-Build and test:
+A full-repository `cargo fmt --all -- --check` is not currently a clean baseline because of inherited formatting differences. Do not run broad formatting as part of an unrelated change. A dedicated formatting-only cleanup will restore the full-repository gate once reviewed.
 
+Report the exact commands, Rust version, operating system, commit SHA, and relevant output. Never claim a check passed unless it was actually run against that commit.
 
-```bash
+## Testing expectations
 
-cargo build
-cargo test
+- Lexer changes: valid/invalid fixtures, malformed numbers/strings, exact spans, Unicode cases.
+- Parser changes: grammar conformance, malformed input, recovery progress, nesting, and source-span coverage.
+- Validation/verifier changes: positive and negative semantic fixtures, invariant preservation, diagnostic stability.
+- Runtime authority changes: foreign identities, invalid transitions, failed-preflight atomicity, transfer ancestry, descendant-first termination, irreversible consumption, and adversarial state-machine tests.
+- Public API changes: integration tests and updated examples.
 
-```
-Make your changes on a new branch named descriptively, e.g., feature/parser-enhancement.
+## Architecture and security rules
+
+- Keep lexer, parser, structural validation, semantic verification, and runtime execution responsibilities separate.
+- The semantic verifier's capability bookkeeping is not the runtime authority ledger.
+- Source-level governance or approval labels must never grant authority.
+- Keep runtime identity and capability minting behind explicit trusted engine boundaries.
+- Do not expose host effects or execute untrusted source without a separately reviewed runtime enforcement boundary.
+- Keep provider SDKs, inference engines, persistent memory, adaptive planning, and hardware telemetry in Syntra Kernel/SMAL, not the SyntraLang crate.
+- Preserve model-provider freedom and local/offline operation as architectural requirements.
+
+## Documentation
+
+Update the language reference, architecture, implementation status, roadmap, and changelog when relevant. Examples must be accepted by the current parser and public API. Mark planned features as planned. Do not advertise aspiration as implementation.
+
+## Pull request checklist
+
+- [ ] The change has one clear purpose and limited scope.
+- [ ] Existing implementation and contracts were inspected first.
+- [ ] Invariants and trust boundaries are documented.
+- [ ] Positive, negative, and adversarial tests were added or updated.
+- [ ] All required checks were run and results recorded.
+- [ ] Public docs and examples match the implementation.
+- [ ] No secrets, credentials, or private data are included.
+- [ ] Compatibility and migration impact are described.
+
+## Questions
+
+For design discussions and feature proposals, open an issue before undertaking a large implementation. See [Support](SUPPORT.md) and [Security](SECURITY.md).
