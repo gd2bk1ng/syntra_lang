@@ -1,7 +1,7 @@
 # SyntraLang System Audit
 
 **Status:** IN PROGRESS — first-pass source, architecture, documentation, and repository-governance review  
-**Source snapshot reviewed:** `r79-adversarial-ledger-identity` at `9bd5ec438a08059146cdd5b75b0708de1cf73a19`  
+**Source snapshot reviewed:** `r79-adversarial-ledger-identity` at `86238a9e837f0114415c2e8e087bb6502c3fc26a`  
 **Documentation/governance snapshot:** audit documentation and reconciliation committed on this branch through the current audit-doc sequence (branch head is recorded in GitHub; source files remain unchanged from `9bd5ec4`).  
 **Scope:** lexer, parser, AST, structural validation, semantic verification, provenance, semantic model, Cognitive IR, runtime/audit/capability boundaries, project documentation, CI, branches, pull requests, and repository settings.
 
@@ -20,24 +20,27 @@ The most important remaining risks are not a reason to expand syntax or start an
 ### SYS-001 — Unbounded recursive processing of nested source
 
 **Severity:** High  
-**Status:** IMPLEMENTATION PUSHED; LOCAL VERIFICATION PENDING (2026-12-04).
+**Status:** CLOSED FOR THE REVIEWED FRONT-END/AST PATHS — VERIFIED LOCALLY (2026-12-04); broader system audit remains in progress.
 
-The initial source audit confirmed unbounded recursive paths in parsing, structural validation, provenance indexing, and semantic verification. A test-only reproduction subsequently caused a stack-overflow abort, confirming the practical risk. The approved fix is now implemented on R79 at `07d13d524cc88ed5100015cbb265c1af6e5345d1` (followed by diagnostic/test refinements through `5fbcb424e0a70325ccb1b15f7515a6bb185c64b8`).
+The initial source audit confirmed unbounded recursive paths in parsing, structural validation, provenance indexing, and semantic verification. A test-only reproduction caused a stack-overflow abort, confirming the practical risk. The approved fix is implemented on R79; the final test-coverage checkpoint is `86238a9e837f0114415c2e8e087bb6502c3fc26a`.
 
-The implementation defines `MAX_AST_NESTING_DEPTH = 64`, adds parser recursion guards and iterative unary parsing, and runs a shared non-recursive AST preflight before parser success, structural/source-provenance validation, provenance indexing, and the deprecated raw-AST semantic verifier. The limit is provisional pending local boundary/regression tests and full verification.
+The implementation defines `MAX_AST_NESTING_DEPTH = 64`, adds parser nesting guards and iterative unary parsing, and runs a shared non-recursive AST preflight before recursive structural/source-provenance validation and provenance indexing. The legacy raw-AST `SemanticVerifier::verify_program(&Program)` entry point independently preflights caller-built ASTs before recursive semantic verification. Excessive nesting returns deterministic diagnostic `SYN1003` rather than truncating input or proceeding into recursive processing.
 
 Evidence:
-- `src/parser.rs`: guarded recursive type, block, and expression parsing; unary prefixes are collected iteratively; both parser entry points report excess depth.
+- `src/parser.rs`: guarded recursive type, block, and expression parsing; unary prefixes are collected iteratively; ordinary and recovering parser entry points report excess depth.
 - `src/nesting.rs`: iterative traversal over recursive type, block, and expression syntax.
 - `src/invariants.rs`: preflight occurs before recursive invariant/source-provenance validation and provenance indexing.
 - `src/verify.rs`: legacy `verify_program(&Program)` rejects over-depth caller-built ASTs before recursive verification.
-- `src/diagnostics.rs`: deterministic parser diagnostic code `SYN1003`.
-- `src/provenance.rs`: recursive AST provenance indexing.
-- `src/verify.rs`: recursive expression inference and type analysis.
+- `src/diagnostics.rs`: deterministic diagnostic code `SYN1003`.
+- `tests/depth_limits.rs`: 14 regression tests cover the boundary, over-limit inputs, mixed nesting, both parser entry points, caller-constructed expression/type/block ASTs, and the legacy verifier.
 
-Sufficiently deep untrusted input may exhaust the process stack during parsing, structural validation, provenance indexing, or semantic verification. Do not test this by deliberately crashing the maintainer's main development process.
+Local verification reported by the maintainer on the synchronized `86238a9` branch:
+- `cargo test --test depth_limits` — **14 passed, 0 failed**.
+- `cargo clippy --all-targets --all-features -- -D warnings` — **PASS**.
+- `cargo test --all-targets` — **305 passed, 0 failed** (168 library tests and 137 integration tests).
+- `cargo check --all-targets` — **PASS** on the immediately preceding implementation/test checkpoint, before the final two test-only caller-AST cases were added.
 
-**Recommended response:** define one explicit front-end nesting budget and enforce it before recursive descent can exceed it; ensure validation/provenance/verification share compatible bounds. Add deterministic tests just below and above the limit and require a normal diagnostic rather than a process abort.
+The full `cargo fmt --all -- --check` gate was not rerun; inherited R-A28-era formatting differences in `src/engine/runtime.rs` remain a separate known limitation. No CI success or independent external security review is claimed. The result closes the reproduced SYS-001 nesting risk within the reviewed syntax/AST processing paths; it is not a general proof against all resource exhaustion and does not authorize untrusted execution.
 
 ### SYS-002 — Malformed numeric separator accepted despite the documented contract
 
