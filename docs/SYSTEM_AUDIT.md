@@ -230,10 +230,10 @@ See [R79 Adversarial Runtime Audit](R79_ADVERSARIAL_AUDIT.md), R-A31.
 ### SYS-010 — Build and release policy remains incomplete
 
 **Severity:** Medium  
-**Status:** PARTIALLY RESOLVED — dual-license and lockfile policies documented; Rust 1.95 MSRV declared and CI-tested (2026-12-04).
+**Status:** VERIFIED IN CI — dual-license and lockfile policies documented; Rust 1.95 MSRV declared and tested (2026-12-04).
 
 - `Cargo.toml` declares `MIT OR Apache-2.0`; both `LICENSE-MIT.txt` and `LICENSE-APACHE.txt` exist. The earlier claim that license text files were missing was stale.
-- The crate uses Rust edition 2024 and now declares `rust-version = "1.95"`. A Rust 1.85.0 probe passed formatting, `cargo check`, and tests, but Clippy correctly rejected `Vec::len`/`is_empty` in const contexts (stabilized in 1.87) and `AtomicU64::try_update` (stabilized in 1.95). Rust 1.95 is therefore the minimum supported compiler candidate; the 1.95.0 + stable matrix must pass on the current manifest head before closure.
+- The crate uses Rust edition 2024 and now declares `rust-version = "1.95"`. A Rust 1.85.0 probe passed formatting, `cargo check`, and tests, but Clippy correctly rejected `Vec::len`/`is_empty` in const contexts (stabilized in 1.87) and `AtomicU64::try_update` (stabilized in 1.95). Rust 1.95 is therefore the minimum supported compiler. GitHub Actions run #388 passed the complete Rust 1.95.0 + stable matrix on manifest head `0454566bb6dbb84dfa070854ec930b348e148a37`: changed-file rustfmt, `cargo check --all-targets`, `cargo test --all-targets`, and Clippy with `-D warnings` passed in both lanes.
 - The package currently has no application binary target and is a library crate. The documented policy is not to commit `Cargo.lock`; downstream applications own their lockfiles. The maintainer's local untracked `Cargo.lock` is preserved and must not be staged or deleted.
 - Dependency additions remain subject to need, maintenance/security, license compatibility, and local/offline suitability review.
 - The dual-license contribution model is documented; no CLA/DCO requirement is introduced.
