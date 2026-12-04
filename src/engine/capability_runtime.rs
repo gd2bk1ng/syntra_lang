@@ -1156,12 +1156,11 @@ impl CapabilityLedger {
                                 .ok_or(CapabilityRuntimeError::InvalidTerminationAncestry(*id))?;
                             match parent.state {
                                 CapabilityTransferState::Active => {
-                                    if instance.state
-                                        != (CapabilityInstanceState::InTransit {
-                                            transfer: parent_id,
-                                        })
-                                        || instance.owner != parent.destination_owner
-                                    {
+                                    if !self.instance_remains_within_active_transfer(
+                                        parent_id,
+                                        transfer.capability,
+                                        instance,
+                                    )? {
                                         return Err(
                                             CapabilityRuntimeError::RegistryInvariantViolation,
                                         );
@@ -1219,12 +1218,11 @@ impl CapabilityLedger {
                                 .ok_or(CapabilityRuntimeError::InvalidTerminationAncestry(*id))?;
                             match parent.state {
                                 CapabilityTransferState::Active => {
-                                    if instance.state
-                                        != (CapabilityInstanceState::InTransit {
-                                            transfer: parent_id,
-                                        })
-                                        || instance.owner != parent.destination_owner
-                                    {
+                                    if !self.instance_remains_within_active_transfer(
+                                        parent_id,
+                                        transfer.capability,
+                                        instance,
+                                    )? {
                                         return Err(
                                             CapabilityRuntimeError::RegistryInvariantViolation,
                                         );
@@ -1312,6 +1310,73 @@ impl CapabilityLedger {
         }
 
         Ok(())
+    }
+
+    /// Check that the current capability state still descends from an
+    /// active transfer. Historical returned/abandoned siblings must not
+    /// require the instance to remain directly attached to their parent.
+    fn instance_remains_within_active_transfer(
+        &self,
+        ancestor: TransferId,
+        capability: CapabilityInstanceId,
+        instance: &CapabilityInstanceRecord,
+    ) -> Result<bool, CapabilityRuntimeError> {
+        match instance.state {
+            CapabilityInstanceState::InTransit { transfer: current } => {
+                let current_record = self
+                    .transfers
+                    .get(&current)
+                    .ok_or(CapabilityRuntimeError::RegistryInvariantViolation)?;
+                if current_record.capability != capability
+                    || current_record.state != CapabilityTransferState::Active
+                    || instance.owner != current_record.destination_owner
+                {
+                    return Ok(false);
+                }
+
+                let mut cursor = Some(current);
+                while let Some(transfer_id) = cursor {
+                    let record = self
+                        .transfers
+                        .get(&transfer_id)
+                        .ok_or(CapabilityRuntimeError::RegistryInvariantViolation)?;
+                    if record.capability != capability {
+                        return Err(CapabilityRuntimeError::RegistryInvariantViolation);
+                    }
+                    if transfer_id == ancestor {
+                        return Ok(true);
+                    }
+                    cursor = record.parent_transfer;
+                }
+                Ok(false)
+            }
+            CapabilityInstanceState::Consumed => {
+                for candidate in self.transfers.values() {
+                    if candidate.capability != capability
+                        || candidate.state != CapabilityTransferState::Consumed
+                    {
+                        continue;
+                    }
+
+                    let mut cursor = candidate.parent_transfer;
+                    while let Some(parent_id) = cursor {
+                        let parent = self
+                            .transfers
+                            .get(&parent_id)
+                            .ok_or(CapabilityRuntimeError::RegistryInvariantViolation)?;
+                        if parent.capability != capability {
+                            return Err(CapabilityRuntimeError::RegistryInvariantViolation);
+                        }
+                        if parent_id == ancestor {
+                            return Ok(true);
+                        }
+                        cursor = parent.parent_transfer;
+                    }
+                }
+                Ok(false)
+            }
+            CapabilityInstanceState::Available => Ok(false),
+        }
     }
 
     fn next_version(&self) -> Result<u64, CapabilityRuntimeError> {
