@@ -16,7 +16,8 @@ GradFunctionDecl ::= "@" "grad" FunctionDecl
 RuleDecl         ::= "rule" Identifier "(" [ ParameterList ] ")" [ "->" TypeRef ] Block
 ParameterList    ::= Parameter { "," Parameter }
 Parameter        ::= Identifier ":" TypeRef
-TypeRef          ::= Identifier [ "<" TypeRef { "," TypeRef } ">" ]
+TypeRef          ::= Identifier [ "<" GenericArgument { "," GenericArgument } ">" ]
+GenericArgument  ::= TypeRef | IntegerLiteral | FloatLiteral
 ~~~
 
 ## Cognitive declarations
