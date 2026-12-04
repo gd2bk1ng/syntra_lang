@@ -125,6 +125,24 @@ impl Default for ExecutionPolicy {
 }
 
 /// A provider-neutral Cognitive IR program.
+///
+/// Its semantic input and matching provenance must remain one immutable
+/// lowering result. External callers must not be able to replace either half:
+///
+/// ```compile_fail
+/// use syntra_lang::{CognitiveIrProgram, SemanticProgram, compile_source};
+///
+/// let first = compile_source(
+///     "intent first { goal deploy { description \"ship\" } }",
+/// ).unwrap();
+/// let second = compile_source(
+///     "intent second { goal deploy { description \"release\" } }",
+/// ).unwrap();
+/// let semantic = SemanticProgram::from_verified(&first);
+/// let replacement = SemanticProgram::from_verified(&second);
+/// let mut ir = CognitiveIrProgram::from_semantic(semantic);
+/// ir.semantic = replacement;
+/// ```
 #[derive(Debug, PartialEq)]
 pub struct CognitiveIrProgram<'src> {
     /// Provenance of the semantic program root carried into the IR boundary.
