@@ -12,7 +12,7 @@ The lexer recognizes lexical structure, not cognitive meaning. Words such as fn,
 |---|---|
 | Identifiers | Unicode XID start/continue; underscore accepted initially |
 | Boolean literals | true and false |
-| Integers | Decimal i64 values; overflow is rejected |
+| Integers | Decimal signed i64 values; lexer tokens retain checked u64 magnitudes so unary minus can represent i64::MIN; parser rejects positive and negative overflow |
 | Floats | Finite decimal f64 values; exponent notation is not part of the current contract |
 | Numeric separators | Underscores only in supported between-digit positions |
 | Strings | Double-quoted; raw contents are borrowed; supported escapes are validated, not decoded into an owned runtime string |
