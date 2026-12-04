@@ -5,7 +5,7 @@
 ~~~bash
 git clone https://github.com/gd2bk1ng/syntra_lang.git
 cd syntra_lang
- # Formatting is file-scoped; see CONTRIBUTING.md for the required command.
+# Formatting is file-scoped; see CONTRIBUTING.md for the required command.
 cargo check --all-targets
 cargo test --all-targets
 cargo clippy --all-targets --all-features -- -D warnings
