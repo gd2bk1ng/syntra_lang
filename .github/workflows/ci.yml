@@ -20,9 +20,13 @@ concurrency:
 
 jobs:
   verify:
-    name: Format, check, test, clippy
+    name: Format, check, test, clippy (${{ matrix.toolchain }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        toolchain: ["1.85.0", "stable"]
 
     steps:
       - name: Checkout
@@ -34,6 +38,7 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
         with:
+          toolchain: ${{ matrix.toolchain }}
           components: rustfmt, clippy
 
       - name: Cache Cargo
