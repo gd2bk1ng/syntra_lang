@@ -3,6 +3,7 @@ name = "syntra_lang"
 version = "0.1.0"
 authors = ["Alex Roussinov <gd2bk1ng@proton.me>"]
 edition = "2024"
+rust-version = "1.85"
 description = """
 SyntraLang: an intent-oriented language core for AI, symbolic reasoning,
 cognitive systems, and future Syntra Kernel tooling.
