@@ -211,7 +211,7 @@ See [R79 Adversarial Runtime Audit](R79_ADVERSARIAL_AUDIT.md), R-A31.
 - No repository rulesets are configured.
 - Before this remediation, `.github/workflows/ci.yml` ran only for pushes to `main` and pull requests targeting `main`; active feature-branch pushes received no CI run.
 - Draft PRs #5–#8 all target `main` from older snapshots. PR #5 is unmergeable/dirty. PRs #7 and #8 are ancestors of the current SYS-008 line; PRs #5 and #6 are divergent older branches. None represents the current SYS-008 checkpoint.
-- The current SYS-008 head is `10cc7bef726e4d943012a5f339997dd835aa2288`. The current working tree on the maintainer's machine contains preserved formatting-only modifications and an untracked `Cargo.lock`; these are not part of the remote branch.
+- The current SYS-008 baseline is `10cc7bef726e4d943012a5f339997dd835aa2288`. The current working tree on the maintainer's machine contains preserved formatting-only modifications and an untracked `Cargo.lock`; these are not part of the remote branch.
 
 **Remediation staged on `sys-009-repository-governance`:**
 - CI now triggers on pushes to every branch and pull requests targeting `main`.
@@ -233,7 +233,7 @@ See [R79 Adversarial Runtime Audit](R79_ADVERSARIAL_AUDIT.md), R-A31.
 **Status:** VERIFIED IN CI — dual-license and lockfile policies documented; Rust 1.95 MSRV declared and tested (2026-12-04).
 
 - `Cargo.toml` declares `MIT OR Apache-2.0`; both `LICENSE-MIT.txt` and `LICENSE-APACHE.txt` exist. The earlier claim that license text files were missing was stale.
-- The crate uses Rust edition 2024 and now declares `rust-version = "1.95"`. A Rust 1.85.0 probe passed formatting, `cargo check`, and tests, but Clippy correctly rejected `Vec::len`/`is_empty` in const contexts (stabilized in 1.87) and `AtomicU64::try_update` (stabilized in 1.95). Rust 1.95 is therefore the minimum supported compiler. GitHub Actions run #388 passed the complete Rust 1.95.0 + stable matrix on manifest head `0454566bb6dbb84dfa070854ec930b348e148a37`: changed-file rustfmt, `cargo check --all-targets`, `cargo test --all-targets`, and Clippy with `-D warnings` passed in both lanes.
+- The crate uses Rust edition 2024 and now declares `rust-version = "1.95"`. A Rust 1.85.0 probe passed formatting, `cargo check`, and tests, but Clippy correctly rejected `Vec::len`/`is_empty` in const contexts (stabilized in 1.87) and `AtomicU64::try_update` (stabilized in 1.95). Rust 1.95 is therefore the minimum supported compiler. GitHub Actions run #391 passed the complete Rust 1.95.0 + stable matrix on governance head `d7e20d112c9fec62483e4f7d1bb37dfecfde999d`: changed-file rustfmt, `cargo check --all-targets`, `cargo test --all-targets`, and Clippy with `-D warnings` passed in both lanes.
 - The package currently has no application binary target and is a library crate. The documented policy is not to commit `Cargo.lock`; downstream applications own their lockfiles. The maintainer's local untracked `Cargo.lock` is preserved and must not be staged or deleted.
 - Dependency additions remain subject to need, maintenance/security, license compatibility, and local/offline suitability review.
 - The dual-license contribution model is documented; no CLA/DCO requirement is introduced.
