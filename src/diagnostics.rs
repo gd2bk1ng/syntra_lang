@@ -97,7 +97,10 @@ impl DiagnosticEngine {
             ),
             ParseError::UnexpectedToken {
                 expected, found, ..
-            } => ("SYN1002", format!("expected {expected}, found {}", token_kind_label(found))),
+            } => (
+                "SYN1002",
+                format!("expected {expected}, found {}", token_kind_label(found)),
+            ),
             ParseError::NestingLimitExceeded { limit, .. } => (
                 "SYN1003",
                 format!("maximum syntax nesting depth of {limit} was exceeded"),
@@ -145,7 +148,6 @@ impl DiagnosticEngine {
         }
     }
 }
-
 
 /// Render source text without allowing terminal control characters to execute.
 /// Tabs are expanded at eight-column stops; printable Unicode is retained.
@@ -453,7 +455,9 @@ mod tests {
         let source = "private_identifier";
         let error = ParseError::UnexpectedToken {
             expected: "expression",
-            found: TokenKind::StringLiteral { raw: "private_literal" },
+            found: TokenKind::StringLiteral {
+                raw: "private_literal",
+            },
             span: Span::new(0, source.len()),
         };
         let diagnostic = DiagnosticEngine::parse_error(source, error);
@@ -473,5 +477,4 @@ mod tests {
         );
         assert!(diagnostic.render().ends_with("  |         ^"));
     }
-
 }
