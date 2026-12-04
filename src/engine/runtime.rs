@@ -3730,6 +3730,132 @@ mod tests {
     }
 
     #[test]
+    fn sequential_child_transfer_after_return_preserves_ledger_structure() {
+        let mut coordinator = RuntimeCoordinator::new().unwrap();
+        let root = executing_root(&mut coordinator);
+        let child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(child).unwrap();
+        coordinator.begin_execution(child).unwrap();
+        let first_grandchild = coordinator.prepare_child(child).unwrap();
+        coordinator.commit(first_grandchild).unwrap();
+        coordinator.begin_execution(first_grandchild).unwrap();
+
+        let capability = coordinator
+            .grant_capability_internal(root, super::super::identity::CapabilityId::ReadFile)
+            .unwrap();
+        let parent_transfer = coordinator
+            .transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)])
+            .unwrap()[0];
+        let first_child_transfer = coordinator
+            .transfer_batch(
+                child,
+                &[CapabilityTransferRequest::new(capability, first_grandchild)],
+            )
+            .unwrap()[0];
+
+        coordinator.return_invocation(first_grandchild).unwrap();
+        assert_eq!(
+            coordinator.capability_transfer(first_child_transfer).unwrap().state(),
+            super::super::capability_runtime::CapabilityTransferState::Returned
+        );
+        assert_eq!(
+            coordinator.capability_instance(capability).unwrap().state(),
+            super::super::capability_runtime::CapabilityInstanceState::InTransit {
+                transfer: parent_transfer
+            }
+        );
+
+        let second_grandchild = coordinator.prepare_child(child).unwrap();
+        coordinator.commit(second_grandchild).unwrap();
+        coordinator.begin_execution(second_grandchild).unwrap();
+
+        let retransfer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            coordinator.transfer_batch(
+                child,
+                &[CapabilityTransferRequest::new(capability, second_grandchild)],
+            )
+        }));
+        assert!(
+            retransfer.is_ok(),
+            "sequential re-transfer after child return must not panic after mutating the ledger"
+        );
+        let second_child_transfer = retransfer.unwrap().unwrap()[0];
+        assert_ne!(first_child_transfer, second_child_transfer);
+        assert_eq!(
+            coordinator.capability_transfer(first_child_transfer).unwrap().state(),
+            super::super::capability_runtime::CapabilityTransferState::Returned
+        );
+        assert_eq!(
+            coordinator.capability_transfer(second_child_transfer).unwrap().state(),
+            super::super::capability_runtime::CapabilityTransferState::Active
+        );
+        assert!(coordinator.capability_ledger.validate_structure().is_ok());
+    }
+
+    #[test]
+    fn sequential_child_transfer_after_abandonment_preserves_ledger_structure() {
+        let mut coordinator = RuntimeCoordinator::new().unwrap();
+        let root = executing_root(&mut coordinator);
+        let child = coordinator.prepare_child(root).unwrap();
+        coordinator.commit(child).unwrap();
+        coordinator.begin_execution(child).unwrap();
+        let first_grandchild = coordinator.prepare_child(child).unwrap();
+        coordinator.commit(first_grandchild).unwrap();
+        coordinator.begin_execution(first_grandchild).unwrap();
+
+        let capability = coordinator
+            .grant_capability_internal(root, super::super::identity::CapabilityId::ReadFile)
+            .unwrap();
+        let parent_transfer = coordinator
+            .transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)])
+            .unwrap()[0];
+        let first_child_transfer = coordinator
+            .transfer_batch(
+                child,
+                &[CapabilityTransferRequest::new(capability, first_grandchild)],
+            )
+            .unwrap()[0];
+
+        coordinator.abandon_invocation(first_grandchild).unwrap();
+        assert_eq!(
+            coordinator.capability_transfer(first_child_transfer).unwrap().state(),
+            super::super::capability_runtime::CapabilityTransferState::Abandoned
+        );
+        assert_eq!(
+            coordinator.capability_instance(capability).unwrap().state(),
+            super::super::capability_runtime::CapabilityInstanceState::InTransit {
+                transfer: parent_transfer
+            }
+        );
+
+        let second_grandchild = coordinator.prepare_child(child).unwrap();
+        coordinator.commit(second_grandchild).unwrap();
+        coordinator.begin_execution(second_grandchild).unwrap();
+
+        let retransfer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            coordinator.transfer_batch(
+                child,
+                &[CapabilityTransferRequest::new(capability, second_grandchild)],
+            )
+        }));
+        assert!(
+            retransfer.is_ok(),
+            "sequential re-transfer after child abandonment must not panic after mutating the ledger"
+        );
+        let second_child_transfer = retransfer.unwrap().unwrap()[0];
+        assert_ne!(first_child_transfer, second_child_transfer);
+        assert_eq!(
+            coordinator.capability_transfer(first_child_transfer).unwrap().state(),
+            super::super::capability_runtime::CapabilityTransferState::Abandoned
+        );
+        assert_eq!(
+            coordinator.capability_transfer(second_child_transfer).unwrap().state(),
+            super::super::capability_runtime::CapabilityTransferState::Active
+        );
+        assert!(coordinator.capability_ledger.validate_structure().is_ok());
+    }
+
+    #[test]
     fn lifecycle_emits_only_successful_invocation_audit_events() {
         let mut coordinator = RuntimeCoordinator::new().unwrap();
         assert!(coordinator.audit_events().is_empty());
