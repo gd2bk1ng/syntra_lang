@@ -800,7 +800,8 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
             return Ok(params);
         }
         loop {
-            let start = self.current_span().map(|s| s.start).unwrap_or(0);
+            let name_span = self.current_span().unwrap_or(Span::new(0, 0));
+            let start = name_span.start;
             let name = self.expect_identifier()?;
             self.expect(TokenKind::Colon, ":")?;
             let ty = self.parse_type()?;
@@ -808,7 +809,7 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
             params.push(Parameter {
                 name,
                 ty,
-                span: Span::with_pos(start, end, 1, 1),
+                span: span_from_origin(name_span, end),
             });
             if self.at(TokenKind::Comma) {
                 self.bump();
@@ -834,7 +835,8 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
         &mut self,
         allow_numeric_name: bool,
     ) -> Result<TypeRef<'src>, ParseError<'src>> {
-        let start = self.current_span().map(|s| s.start).unwrap_or(0);
+        let origin = self.current_span().unwrap_or(Span::new(0, 0));
+        let start = origin.start;
         let name = match self.current() {
             Some(token) => match token.kind {
                 TokenKind::Identifier(name) => {
@@ -874,7 +876,7 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
         Ok(TypeRef {
             name,
             arguments,
-            span: Span::with_pos(start, end, 1, 1),
+            span: span_from_origin(origin, end),
         })
     }
 
@@ -908,7 +910,8 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
 
     fn parse_statement(&mut self) -> Result<Statement<'src>, ParseError<'src>> {
         if self.at_word("let") {
-            let start = self.expect_word("let")?.span.start;
+            let start_token = *self.expect_word("let")?;
+            let start = start_token.span.start;
             let name = self.expect_identifier()?;
             let value = if self.at(TokenKind::Equal) {
                 self.bump();
@@ -920,32 +923,35 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
             return Ok(Statement::Let {
                 name,
                 value,
-                span: Span::with_pos(start, semi.span.end, 1, 1),
+                span: span_from_origin(start_token.span, semi.span.end),
             });
         }
         if self.at_word("return") {
-            let start = self.expect_word("return")?.span.start;
+            let start_token = *self.expect_word("return")?;
+            let start = start_token.span.start;
             let value = self.parse_expression()?;
             let semi = self.expect(TokenKind::Semicolon, ";")?;
             return Ok(Statement::Return {
                 value,
-                span: Span::with_pos(start, semi.span.end, 1, 1),
+                span: span_from_origin(start_token.span, semi.span.end),
             });
         }
         if self.at_word("backtrack") {
-            let start = self.expect_word("backtrack")?.span.start;
+            let start_token = *self.expect_word("backtrack")?;
+            let start = start_token.span.start;
             let body = self.parse_block()?;
             return Ok(Statement::Backtrack {
-                span: Span::with_pos(start, body.span.end, 1, 1),
+                span: span_from_origin(start_token.span, body.span.end),
                 body,
             });
         }
-        let start = self.current_span().map(|s| s.start).unwrap_or(0);
+        let start_token_span = self.current_span().unwrap_or(Span::new(0, 0));
+        let start = start_token_span.start;
         let expression = self.parse_expression()?;
         let semi = self.expect(TokenKind::Semicolon, ";")?;
         Ok(Statement::Expression {
             expression,
-            span: Span::with_pos(start, semi.span.end, 1, 1),
+            span: span_from_origin(start_token_span, semi.span.end),
         })
     }
 
@@ -1079,20 +1085,22 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
             TokenKind::Identifier(name)
                 if name == "symbolic" && self.peek_kind(1) == Some(TokenKind::LParen) =>
             {
-                let start = token.span.start;
+                let origin = token.span;
+                let start = origin.start;
                 self.bump();
                 self.expect(TokenKind::LParen, "(")?;
                 let id = self.expect_identifier()?;
                 let close = self.expect(TokenKind::RParen, ")")?;
                 Ok(Expression::Symbolic {
                     identifier: id,
-                    span: Span::with_pos(start, close.span.end, 1, 1),
+                    span: span_from_origin(origin, close.span.end),
                 })
             }
             TokenKind::Identifier(name)
                 if name == "modify" && self.peek_kind(1) == Some(TokenKind::LParen) =>
             {
-                let start = token.span.start;
+                let origin = token.span;
+                let start = origin.start;
                 self.bump();
                 self.expect(TokenKind::LParen, "(")?;
                 let target = self.expect_identifier()?;
@@ -1102,7 +1110,7 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
                 Ok(Expression::SelfModify {
                     target,
                     patch: Box::new(patch),
-                    span: Span::with_pos(start, close.span.end, 1, 1),
+                    span: span_from_origin(origin, close.span.end),
                 })
             }
             TokenKind::Identifier(name) => {
