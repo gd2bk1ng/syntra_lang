@@ -1,8 +1,8 @@
 # R79 Adversarial Runtime Audit
 
-**Status:** Targeted source audit and generated state-machine/failure-atomicity regression hardening through R-A30; targeted local verification passed. Independent external review remains open. The full formatting gate is still blocked by inherited R-A28-era formatting differences.  
+**Status:** Runtime authority regression hardening through R-A31, plus linked SYS-001/SYS-002/SYS-003 front-end findings; maintainer-reported local verification passed at the checkpoints recorded below. Independent external review remains open. The full formatting gate is still blocked by inherited R-A28-era formatting differences.  
 **Branch:** `r79-adversarial-ledger-identity`  
-**Published checkpoint:** `9bd5ec438a08059146cdd5b75b0708de1cf73a19` (R-A30 formatting checkpoint; R-A30 behavior fix `0b84b4960492a835b08c6f5f2dc431c5edea569e`).  
+**Latest reviewed checkpoint:** `75b183503a48027d1a98c352eb808e3cab0fd093` (SYS-003 parser/grammar correction; R-A31 and earlier source checkpoints remain individually recorded below).  
 **Audit scope:** runtime identity, capability ownership, lifecycle transitions, failure atomicity, and trusted-host provisioning.
 
 ## Scope
@@ -571,4 +571,26 @@ The maintainer reported on the synchronized branch at `86238a9`:
 - `cargo check --all-targets` — **PASS** on the immediately preceding implementation/test checkpoint, before the final two test-only caller-AST cases were added;
 - no failure or process abort in the final reported run.
 
-The full `cargo fmt --all -- --check` gate was not rerun; inherited R-A28-era formatting differences in `src/engine/runtime.rs` remain a separate known limitation. No CI success or independent external security review is claimed. This closes the reproduced SYS-001 nesting risk within the documented syntax/AST processing boundary; it is not a general proof against all resource exhaustion or a claim that untrusted execution is safe. Untrusted program execution remains disabled.
+The full `cargo fmt --all -- --check` gate was not rerun; inherited R-A28-era formatting differences in `src/engine/runtime.rs` remain a separate known limitation. No CI success or independent external security review is claimed. This closes the reproduced SYS-001 nesting risk within the documented syntax/AST processing boundary; it is not a general proof against all resource exhaustion or a claim that untrusted execution is safe. 
+## SYS-002 — Numeric separator and signed integer boundary correction
+
+**Status: VERIFIED LOCALLY — production checkpoint `dad90df97d6d1140cd6186fe57d29f51745d9b1e` (2026-12-04).**
+
+The lexer now accepts numeric separators only between ASCII digits. Integer token payloads preserve checked `u64` magnitudes so the parser can represent `i64::MIN` after exactly one unary minus. Positive overflow, negative overflow, and double negation of the minimum magnitude are rejected. The public `TokenKind::IntLiteral` payload changed from `i64` to `u64`; AST/semantic integer values remain `i64`.
+
+Test-only regressions reproduced acceptance of `1._2` and failure to parse `-9223372036854775808`. The maintainer subsequently reported lexer contract **9 passed**, parser hardening **15 passed** at the SYS-002 checkpoint, all-target check and Clippy passing. The latest SYS-003 checkpoint below provides a fresh all-target verification record.
+
+## SYS-003 — Numeric outer type names rejected
+
+**Status: VERIFIED LOCALLY — source, test, and grammar checkpoint `75b183503a48027d1a98c352eb808e3cab0fd093` (2026-12-04).**
+
+The parser now requires an identifier for an outer type name while retaining numeric generic arguments. The grammar distinguishes `TypeRef` from `GenericArgument`, where generic arguments may be nested type references, integer literals, or float literals. The AST representation and public API were unchanged.
+
+Three test-only regressions first reproduced numeric parameter/return type acceptance, including acceptance through `compile_source`. The production checkpoint adds an explicit numeric generic-argument preservation test. Maintainer-reported local results:
+- `cargo test --test parser_hardening`: **19 passed, 0 failed**.
+- `cargo check --all-targets`: **PASS**.
+- `cargo clippy --all-targets --all-features -- -D warnings`: **PASS**.
+- `cargo test --all-targets`: **311 passed, 0 failed** (168 library, 143 integration).
+- `git diff --check`: **PASS**.
+
+The full rustfmt check was not run in this cycle; inherited R-A28-era formatting differences remain documented. No CI success or independent external security review is claimed.
