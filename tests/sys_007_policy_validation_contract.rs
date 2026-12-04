@@ -147,6 +147,26 @@ fn sys_007_allows_remote_mechanism_when_network_is_allowed_without_implying_paid
 }
 
 #[test]
+fn sys_007_treats_hybrid_as_a_strategy_not_implicit_network_permission() {
+    let mut policy = local_policy();
+    policy.mechanisms = vec![ExecutionMechanism::Hybrid];
+    policy.model.preferred_mechanisms = vec![ExecutionMechanism::Hybrid];
+
+    let validated = policy
+        .validate()
+        .expect("Hybrid alone does not imply network access");
+    assert_eq!(
+        validated.policy().mechanisms,
+        vec![ExecutionMechanism::Hybrid]
+    );
+    assert!(validated.policy().constraints.local_only);
+    assert!(!validated.policy().constraints.allow_network);
+
+    // The trusted host must still inspect the concrete hybrid plan and
+    // enforce every component against the validated constraints.
+}
+
+#[test]
 fn sys_007_rejects_preference_not_in_permitted_mechanisms() {
     let policy = policy_with(
         vec![ExecutionMechanism::Deterministic, ExecutionMechanism::LocalModel],
