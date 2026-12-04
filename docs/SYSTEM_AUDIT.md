@@ -1,8 +1,8 @@
 # SyntraLang System Audit
 
 **Status:** IN PROGRESS — first-pass source, architecture, documentation, and repository-governance review  
-**Source snapshot reviewed:** `r79-adversarial-ledger-identity` at `75b183503a48027d1a98c352eb808e3cab0fd093`  
-**Documentation/governance snapshot:** this file is being reconciled to the locally verified SYS-003 checkpoint `75b183503a48027d1a98c352eb808e3cab0fd093`. SYS-001, SYS-002, and SYS-003 have implementation and maintainer-reported local verification records; individual findings retain their own evidence and limitations.  
+**Source snapshot reviewed:** `r79-adversarial-ledger-identity` at `1e7795c09fbf0b71ed88605edf3ffb5d6e41e9c2`  
+**Documentation/governance snapshot:** reconciled to the maintainer-reported locally verified SYS-004 checkpoint `1e7795c09fbf0b71ed88605edf3ffb5d6e41e9c2`. SYS-001 through SYS-004 have implementation and maintainer-reported local verification records; individual findings retain their own evidence and limitations.  
 **Scope:** lexer, parser, AST, structural validation, semantic verification, provenance, semantic model, Cognitive IR, runtime/audit/capability boundaries, project documentation, CI, branches, pull requests, and repository settings.
 
 This is a source-level audit, not a security certification. Findings below are grounded in the reviewed source and repository metadata. Where no safe reproduction was run, that is stated explicitly. The initial system-audit inspection was read-only; finding-specific source changes were made only after explicit approval and are recorded under their respective findings.
@@ -93,20 +93,24 @@ This closes the demonstrated parser/grammar mismatch. It does not claim a comple
 ### SYS-004 — Source coordinates are not consistently preserved
 
 **Severity:** Medium  
-**Status:** CONFIRMED BY SOURCE INSPECTION.
+**Status: CLOSED FOR THE REVIEWED LEXER/PARSER/AST-INVARIANT PATHS — VERIFIED LOCALLY (2026-12-04).** Production checkpoint `1e7795c09fbf0b71ed88605edf3ffb5d6e41e9c2`.
 
-Two coordinate problems remain:
-- Invalid escape spans use the opening string's line and column even though the byte range begins at the escape sequence. A multiline string or an escape later on the same line can therefore report the wrong location.
-- Several parser-created spans use hard-coded line/column values of `1, 1`, including type references, statements, symbolic expressions, and self-modification expressions.
+The original finding had three parts: invalid escape spans used the opening string's coordinates; several parser-created spans used hard-coded `(1, 1)` coordinates; and structural validation did not recompute line/column metadata from byte offsets.
 
-Structural validation checks byte bounds, UTF-8 boundaries, containment, and ordering, but does not recompute and verify line/column coordinates against the source.
+**Correction:**
+- `lex_string` captures the escape's one-based line and Unicode-character column before advancing, so the reported span identifies the actual invalid escape, including in multiline strings.
+- Parser-created parameter, type-reference, statement, symbolic-expression, and self-modification spans preserve the originating token coordinates while retaining their byte ranges.
+- Structural validation derives line starts from the source, recomputes one-based line and Unicode-character column from each valid byte offset, and reports `SourcePositionMismatch` when caller-built AST metadata disagrees.
+- The public `Span` representation is unchanged.
 
-Evidence:
-- `src/lexer.rs`, `lex_string`.
-- `src/parser.rs`, `parse_type`, `parse_statement`, and relevant `parse_primary` branches.
-- `src/invariants.rs`, span validation.
+**Regression evidence:**
+- `invalid_escape_reports_its_own_multiline_source_position` reproduced and now verifies the exact invalid-escape source position and slice.
+- `parser_generated_parameter_type_statement_and_special_expression_spans_keep_coordinates` checks multiline parameters, nested generic types, let/return/modify statements, `symbolic`, and `modify`; it also runs the generated AST through `validate_program_invariants`.
+- `rejects_ast_spans_with_line_and_column_inconsistent_with_byte_offsets` verifies that caller-built coordinates are rejected.
 
-**Recommended response:** derive every span's line/column from the token/source position and add multiline exact-coordinate tests for invalid escapes and parser-created nodes.
+**Local verification on `1e7795c`:** all three focused regressions passed; parser hardening **20 passed**; invariant hardening **12 passed**; `cargo check --all-targets`, Clippy with all targets/features and `-D warnings`, and `cargo test --all-targets` **319 passed, 0 failed** (169 library and 150 integration tests) passed; `git diff --check` passed. The full rustfmt check was not run; inherited R-A28-era differences in `src/engine/runtime.rs` remain a separate limitation. This is maintainer-reported local verification, not CI success or independent external security review.
+
+The finding is closed only for the reviewed lexer/parser/AST-invariant source-coordinate paths. It does not establish correctness of every diagnostic's terminal display width or sanitize terminal control characters; those remain SYS-005.
 
 ### SYS-005 — Diagnostic rendering emits raw source lines to terminals
 
@@ -223,13 +227,13 @@ See [R79 Adversarial Runtime Audit](R79_ADVERSARIAL_AUDIT.md), R-A31.
 
 ## Recommended next stages
 
-1. **Front-end hardening:** SYS-001 nesting limits, SYS-002 numeric separator/signed-boundary handling, and SYS-003 outer type-token conformance are closed for their reviewed scopes; exact source coordinates (SYS-004) and safe terminal diagnostics (SYS-005) remain open.
+1. **Front-end hardening:** SYS-001 nesting limits, SYS-002 numeric separator/signed-boundary handling, SYS-003 outer type-token conformance, and SYS-004 source-coordinate integrity are closed for their reviewed scopes; safe terminal diagnostics (SYS-005) remain open.
 2. **IR trust and contract:** seal the semantic/IR proof-state boundary, validate policy values, and version the Kernel-facing contract.
 3. **Runtime resource policy:** define quotas, audit retention, and capacity-exhaustion semantics.
 4. **Repository governance:** CI coverage for active branches, branch protection, MSRV/dependency/lockfile policy, and an integration plan for the four draft PRs and the 444-commit R79 branch.
 
 ## Verification still required
 
-The system audit is a source-level review; the maintainer's latest local verification on synchronized R79 checkpoint `75b1835` reports parser hardening 19/19, `cargo check --all-targets` passing, Clippy with all targets/features and `-D warnings` passing, `cargo test --all-targets` at **316 passed, 0 failed**, and `git diff --check` passing. The full `cargo fmt --all -- --check` gate was not run in this cycle; the previously documented inherited R-A28-era formatting differences in `src/engine/runtime.rs` remain a separate limitation. No CI success or independent external security review is claimed.
+The system audit is a source-level review; the maintainer's latest local verification on synchronized R79 checkpoint `1e7795c` reports `cargo check --all-targets` passing, Clippy with all targets/features and `-D warnings` passing, `cargo test --all-targets` at **319 passed, 0 failed** (169 library and 150 integration tests), and `git diff --check` passing. The full `cargo fmt --all -- --check` gate was not run in this cycle; the previously documented inherited R-A28-era formatting differences in `src/engine/runtime.rs` remain a separate limitation. No CI success or independent external security review is claimed.
 
 The next implementation step must begin with a minimal regression test or compile-fail test for the selected finding, be reviewed before production edits, and be verified on the exact resulting commit by the maintainer.
