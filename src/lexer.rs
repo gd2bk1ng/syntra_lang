@@ -328,12 +328,7 @@ impl<'a> Lexer<'a> {
         let end = self.offset();
         let raw = &self.input[start..end];
 
-        if !has_digits
-            || raw.ends_with('_')
-            || raw.ends_with('.')
-            || raw.contains("__")
-            || raw.contains("_.")
-        {
+        if !has_digits || raw.ends_with('.') || !numeric_separators_are_valid(raw) {
             return Err(LexError::InvalidNumber {
                 lexeme: raw,
                 span: self.make_span(start, end, line, column),
@@ -369,7 +364,7 @@ impl<'a> Lexer<'a> {
                 }
             }
         } else {
-            match parse_decimal_i64(raw) {
+            match parse_decimal_u64(raw) {
                 Some(value) => TokenKind::IntLiteral(value),
                 None => {
                     return Err(LexError::InvalidNumber {
@@ -495,8 +490,20 @@ fn is_ident_continue(c: char) -> bool {
     is_xid_continue(c)
 }
 
-fn parse_decimal_i64(raw: &str) -> Option<i64> {
-    let mut value = 0i64;
+fn numeric_separators_are_valid(raw: &str) -> bool {
+    let bytes = raw.as_bytes();
+
+    bytes.iter().enumerate().all(|(index, byte)| {
+        *byte != b'_'
+            || (index > 0
+                && index + 1 < bytes.len()
+                && bytes[index - 1].is_ascii_digit()
+                && bytes[index + 1].is_ascii_digit())
+    })
+}
+
+fn parse_decimal_u64(raw: &str) -> Option<u64> {
+    let mut value = 0u64;
     let mut digits = 0usize;
 
     for byte in raw.bytes() {
@@ -509,7 +516,7 @@ fn parse_decimal_i64(raw: &str) -> Option<i64> {
         }
 
         digits += 1;
-        value = value.checked_mul(10)?.checked_add(i64::from(byte - b'0'))?;
+        value = value.checked_mul(10)?.checked_add(u64::from(byte - b'0'))?;
     }
 
     (digits > 0).then_some(value)
