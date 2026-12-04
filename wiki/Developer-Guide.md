@@ -13,7 +13,7 @@ cargo clippy --all-targets --all-features -- -D warnings
 
 Use canonical main for public development. For experimental work, follow the relevant pull request branch and record the exact commit SHA.
 
-The current R79 adversarial-hardening checkpoint is `75b183503a48027d1a98c352eb808e3cab0fd093`. Maintainer-reported local verification at this checkpoint: parser hardening 19/19, `cargo check --all-targets`, Clippy with warnings denied, and `cargo test --all-targets` (316 passed, 0 failed), plus `git diff --check`. The full rustfmt check was not run in this cycle; inherited R-A28-era differences remain documented. These results are not a CI or independent security-review claim.
+The current R79 adversarial-hardening checkpoint is `1e7795c09fbf0b71ed88605edf3ffb5d6e41e9c2`. SYS-004 source-coordinate regressions pass: invalid escapes report their own source position, parser-generated spans preserve token coordinates, and AST invariant validation rejects inconsistent line/column metadata. Maintainer-reported local verification at this checkpoint: `cargo check --all-targets`, Clippy with warnings denied, and `cargo test --all-targets` (319 passed, 0 failed: 169 library and 150 integration), plus `git diff --check`. The full rustfmt check was not run in this cycle; inherited R-A28-era differences remain documented. These results are not a CI or independent security-review claim.
 
 ## Current code layers
 
