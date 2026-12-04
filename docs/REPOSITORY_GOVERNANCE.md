@@ -1,6 +1,6 @@
 # Repository Governance
 
-**Status:** VERIFIED — SYS-009 governance controls are active on the repository (2026-12-04). The current PR formatting-gate correction is awaiting fresh CI.
+**Status:** VERIFIED — SYS-009 governance controls and complete-range PR CI are active and passing (2026-12-04).
 **Baseline:** `sys-008-runtime-retention` at `10cc7bef726e4d943012a5f339997dd835aa2288`.
 **Scope:** CI coverage, branch protection, integration hygiene, formatting policy, MSRV, lockfile handling, dependencies, and licensing.
 
@@ -51,7 +51,7 @@ The legacy branch-protection endpoint is separate from repository rulesets; the 
 - Preserve verified audit branches as historical checkpoints. Do not rewrite or delete them as part of PR cleanup.
 - Older draft PRs #5–#8 were closed as superseded after PR #9 was opened; their branch refs remain present.
 - Current consolidation candidate: [PR #9](https://github.com/gd2bk1ng/syntra_lang/pull/9), draft against `main`.
-- PR #9 has 68 changed files and a long historical ancestry relative to `main`; that ancestry is not the scope of the governance delta. Relative to the verified SYS-008 documentation checkpoint, the governance branch changes 14 files. Review both the integration diff and the history; never merge solely because GitHub marks a PR mergeable.
+- PR #9 has 68 changed files and a long historical ancestry relative to `main`; that ancestry is not the scope of the governance delta. Relative to the verified SYS-008 documentation checkpoint, the governance delta includes CI and PR-template changes, synchronized project documentation/wiki pages, and formatting-only corrections to previously audited Rust source and test files. Review both the integration diff and the history; never merge solely because GitHub marks a PR mergeable.
 - Never merge a large consolidation PR without checking its exact head, complete file diff, CI, public API compatibility, documentation, and unresolved review threads.
 
 ## Formatting and local verification
@@ -72,7 +72,7 @@ Record exact commit SHA, toolchain, platform, command, and output. A successful 
 
 - `Cargo.toml` uses Rust edition 2024 and declares `rust-version = "1.95"`.
 - A Rust 1.85.0 probe passed formatting, check, and tests but Clippy rejected APIs whose stabilization requires Rust 1.87 and Rust 1.95. The highest required stabilization is `AtomicU64::try_update` in `src/provenance.rs`, stabilized in Rust 1.95.
-- GitHub Actions run #395 passed the complete Rust 1.95.0 + stable matrix on governance head `592da82563c915b1a8231908c39e604084196e64`; the current PR formatting-range correction requires its own fresh CI evidence.
+- GitHub Actions run #471 passed the complete Rust 1.95.0 + stable matrix on PR head `0dd634191ae4a4f8057c755bd26b96dccbbeaa55`, including complete-range formatting, all-target check, tests, and Clippy with warnings denied.
 - Keep dependencies minimal and provider-neutral. New dependencies require a concrete need, maintenance/security review, license compatibility review, and offline/local suitability consideration.
 - Do not add provider SDKs, mandatory paid APIs, telemetry collection, or model-specific runtime dependencies to SyntraLang.
 
