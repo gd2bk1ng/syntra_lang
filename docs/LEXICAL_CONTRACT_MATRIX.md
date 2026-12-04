@@ -18,7 +18,7 @@ The lexer recognizes lexical structure, not cognitive meaning. Words such as fn,
 | Numeric separators | Underscores only in supported between-digit positions |
 | Strings | Double-quoted; raw contents are borrowed; supported escapes are validated, not decoded into an owned runtime string |
 | Comments | // line comments and /* ... */ block comments |
-| Spans | Byte offsets plus line/column coordinates |
+| Spans | Byte offsets plus one-based line and Unicode-character column coordinates; invalid-escape spans point to the escape sequence, and AST invariant validation recomputes coordinates from byte offsets |
 | Unknown characters | Hard lexical errors; input is not silently skipped |
 | EOF | Explicit EOF token |
 
