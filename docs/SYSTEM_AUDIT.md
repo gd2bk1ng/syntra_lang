@@ -168,22 +168,25 @@ The original gap was confirmed: public Cognitive IR policy values had no validat
 ### SYS-008 — Runtime retained state has no explicit quota or retention policy
 
 **Severity:** Medium for long-lived runtimes  
-**Status:** IN PROGRESS — bounded-retention contract tests and initial implementation are committed on `sys-008-runtime-retention`; maintainer-local verification is pending.
+**Status: VERIFIED LOCALLY — CLOSED FOR THE APPROVED LIFETIME-QUOTA, FAILURE-ATOMICITY, AND AUDIT-RESERVATION CONTRACT (2026-12-04).** Implementation checkpoint: `04de02588858edee5f78227615cd85273fc54d16` on `sys-008-runtime-retention`.
 
-The source audit confirmed that invocation records, capability instances, transfer records, and audit events were retained without configured maxima. The approved response introduces finite lifetime quotas, explicit usage snapshots, and fail-closed capacity backpressure. It does not silently prune historical records.
+The source audit confirmed that invocation records, capability instances, transfer records, and audit events were retained without configured maxima. SYS-008 adds finite lifetime count quotas, immutable resource-usage snapshots, and fail-closed audit-capacity backpressure. Historical records are never silently pruned or evicted.
 
-Implementation contract:
+**Implemented contract:**
 - `RuntimeResourceLimits` configures maximum retained invocation records, capability instances, transfer records, and audit events. Zero invocation or audit-event limits are rejected because the coordinator cannot perform an audited lifecycle with either set to zero. Zero capability-instance or transfer limits are valid explicit deny-all settings.
 - `RuntimeCoordinator::new()` uses finite defaults: 4,096 invocations, 4,096 capability instances, 16,384 transfers, and 65,536 audit events. Hosts can supply explicit limits with `new_with_limits()` or `new_with_host_provision_manager_and_limits()`.
 - `resource_limits()` and `resource_usage()` expose immutable configuration and usage snapshots.
-- Invocation, capability-instance, and transfer quotas are lifetime retained-record limits. Terminal records continue to count; no automatic pruning or silent eviction is permitted.
-- Audit capacity is reserved for each accepted invocation's remaining lifecycle events and each active capability transfer's possible terminal event. Grant/transfer/consume operations must preflight audit capacity before mutating authority state. A consumed transfer releases its unused terminal-event reservation.
-- Capacity exhaustion rejects new work before the corresponding state mutation. Existing accepted invocations retain enough audit capacity to commit, start, return, or abandon; active transfers retain capacity for their return/abandon observation.
-- Hosts own archival and coordinator rotation. SyntraLang does not silently delete records or claim that an archive is durable/authenticated.
+- Invocation, capability-instance, and transfer quotas count lifetime retained records. Returned, abandoned, and consumed records continue to count against their respective quotas.
+- Each accepted invocation reserves its remaining lifecycle audit events: three while Prepared, two while Committed, and one while Executing. Each active capability transfer reserves one terminal return/abandonment event.
+- Grant and transfer operations preflight audit capacity before ledger mutation. Consuming an available capability preflights one event; consuming an in-transit capability uses its active transfer reservation for the `CapabilityConsumed` event. The transfer's unused return/abandonment reservation is thereby released.
+- Invocation lifecycle transitions and transfer return/abandonment consume previously reserved capacity. Rejected quota/capacity operations leave the corresponding registry, ledger, and audit state unchanged.
+- Hosts own archival and coordinator rotation. SyntraLang does not silently delete records and does not claim that retained in-memory audit events are durable, authenticated, or tamper-resistant.
 
-Tests: `tests/sys_008_runtime_retention_contract.rs` covers finite defaults, zero-limit rejection, lifetime quota exhaustion, atomic rejection, reserved lifecycle/transfer events, consume, return, and abandonment. Tests are committed but have not yet been run locally.
+**Independent source review:** the coordinator's public mutation paths were traced through invocation preparation/transitions, capability grant/transfer/consume, and staged return/abandonment. The lifetime counters are backed by retained maps/logs with no automatic deletion path. Reservation changes balance the corresponding emitted events across successful lifecycle transitions, transfers, and consumption. No blocking correctness issue was identified in the approved contract.
 
-The audit log remains in-memory and is not tamper-resistant or a durable archive.
+**Maintainer-reported local verification on the SYS-008 branch:** all 14 SYS-008 contract tests passed; `cargo check --all-targets` passed; Clippy with all targets/features and `-D warnings` passed; file-scoped rustfmt checks passed for `src/engine/runtime.rs`, `src/engine/capability_runtime.rs`, `tests/sys_008_runtime_retention_contract.rs`, and `src/engine/mod.rs` with `skip_children=true`; `git diff --check` passed; and `cargo test --all-targets` passed **362 tests, 0 failed** (176 library tests and 186 integration tests). The full-repository `cargo fmt --all -- --check` gate was not used because unrelated inherited formatting differences remain outside this scoped verification. The maintainer's local tree also contained formatting-only changes in SYS-008 files and preserved unrelated SYS-007 formatting changes plus an untracked `Cargo.lock`; those unrelated local files were not included in this documentation update.
+
+**Scope and limitations:** these are lifetime record-count quotas, not byte-accurate memory ceilings. The audit log remains in-memory; no durable archive, serialization format, tamper-evidence, pruning, or archival API is introduced. Hosts must retain the relevant record identifiers/snapshots and own archival, persistence, and coordinator rotation. The quotas are runtime backpressure, not authorization or enforcement of external hardware/provider/network/storage constraints. This is maintainer-reported local verification, not CI success or independent external security certification.
 
 ### SYS-011 — Historical terminal child transfers may block sequential capability reuse
 
