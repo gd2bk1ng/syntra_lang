@@ -823,10 +823,17 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
     }
 
     fn parse_type(&mut self) -> Result<TypeRef<'src>, ParseError<'src>> {
-        self.with_nesting(|parser| parser.parse_type_inner())
+        self.with_nesting(|parser| parser.parse_type_inner(false))
     }
 
-    fn parse_type_inner(&mut self) -> Result<TypeRef<'src>, ParseError<'src>> {
+    fn parse_type_argument(&mut self) -> Result<TypeRef<'src>, ParseError<'src>> {
+        self.with_nesting(|parser| parser.parse_type_inner(true))
+    }
+
+    fn parse_type_inner(
+        &mut self,
+        allow_numeric_name: bool,
+    ) -> Result<TypeRef<'src>, ParseError<'src>> {
         let start = self.current_span().map(|s| s.start).unwrap_or(0);
         let name = match self.current() {
             Some(token) => match token.kind {
@@ -834,17 +841,12 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
                     self.bump();
                     name
                 }
-                TokenKind::IntLiteral(_) => {
+                TokenKind::IntLiteral(_) | TokenKind::FloatLiteral(_) if allow_numeric_name => {
                     let lexeme = token.lexeme;
                     self.bump();
                     lexeme
                 }
-                TokenKind::FloatLiteral(_) => {
-                    let lexeme = token.lexeme;
-                    self.bump();
-                    lexeme
-                }
-                _ => return Err(ParseError::unexpected("type or type argument", token)),
+                _ => return Err(ParseError::unexpected("type identifier", token)),
             },
             None => {
                 return Err(ParseError::UnexpectedEof {
@@ -858,7 +860,7 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
             self.bump();
             if !self.at(TokenKind::GreaterThan) {
                 loop {
-                    arguments.push(self.parse_type()?);
+                    arguments.push(self.parse_type_argument()?);
                     if self.at(TokenKind::Comma) {
                         self.bump();
                         continue;
