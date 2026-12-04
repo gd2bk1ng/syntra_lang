@@ -1041,7 +1041,7 @@ Four external-crate compile-fail doctests cover mutation/direct construction of 
 
 ## SYS-007 — Cognitive IR execution-policy validation and versioning
 
-**Status: VERIFIED LOCALLY — CLOSED FOR THE APPROVED POLICY-STRUCTURE CONTRACT (2026-12-04).** Implementation checkpoint `d1b0657a0fead9d4e54b75a1a83017536d9ae3b1`; branch documentation checkpoint `c29356338f4f1942816f6b4f5d9c381c2a064efb` on `sys-007-ir-policy-contract`.
+**Status: VERIFIED LOCALLY — CLOSED FOR THE APPROVED POLICY-STRUCTURE CONTRACT (2026-12-04).** Implementation checkpoint `d1b0657a0fead9d4e54b75a1a83017536d9ae3b1`; with documentation synchronized on `sys-007-ir-policy-contract`.
 
 SYS-007 adds deterministic structural validation and immutable snapshots for the public Cognitive IR execution-policy configuration:
 
