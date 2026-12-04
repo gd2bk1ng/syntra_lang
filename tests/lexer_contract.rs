@@ -32,6 +32,19 @@ fn public_tokens_preserve_source_spelling() {
 }
 
 #[test]
+fn public_lexer_preserves_u64_magnitude_for_signed_boundary_parsing() {
+    let tokens = Lexer::new("18446744073709551615")
+        .tokenize()
+        .expect("u64::MAX should be a valid unsigned token magnitude");
+
+    assert_eq!(tokens[0].kind, TokenKind::IntLiteral(u64::MAX));
+    assert!(matches!(
+        Lexer::new("18446744073709551616").tokenize(),
+        Err(syntra_lang::LexError::InvalidNumber { .. })
+    ));
+}
+
+#[test]
 fn public_lexer_rejects_unknown_characters() {
     let error = Lexer::new("intent $").tokenize().unwrap_err();
 
