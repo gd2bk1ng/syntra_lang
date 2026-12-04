@@ -19,6 +19,7 @@ The lexer recognizes lexical structure, not cognitive meaning. Words such as fn,
 | Strings | Double-quoted; raw contents are borrowed; supported escapes are validated, not decoded into an owned runtime string |
 | Comments | // line comments and /* ... */ block comments |
 | Spans | Byte offsets plus one-based line and Unicode-character column coordinates; invalid-escape spans point to the escape sequence, and AST invariant validation recomputes coordinates from byte offsets |
+| Diagnostic rendering | Terminal output escapes C0/C1 controls, expands tabs at eight-column stops, and uses terminal display width for caret/highlight alignment; unexpected-token messages use safe token-category labels rather than source payloads. Raw source accessors remain unsanitized. |
 | Unknown characters | Hard lexical errors; input is not silently skipped |
 | EOF | Explicit EOF token |
 
