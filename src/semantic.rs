@@ -555,7 +555,7 @@ mod tests {
         assert_eq!(model.provenance().kind(), AstArtifactKind::Program);
         assert_eq!(model.provenance().node().origin().context(), context);
         assert_eq!(
-            model.provenance.node().origin().span(),
+            model.provenance().node().origin().span(),
             verified.program().span
         );
 
@@ -574,7 +574,7 @@ mod tests {
             AstArtifactKind::TypeRef
         );
 
-        let intent = &model.intents[0];
+        let intent = &model.intents()[0];
         assert_eq!(intent.provenance.kind(), AstArtifactKind::Intent);
 
         let goal = &intent.goals[0];
@@ -723,12 +723,12 @@ mod tests {
 
         assert_record_matches(
             index,
-            model.provenance,
+            *model.provenance(),
             AstArtifactKind::Program,
             verified.program().span,
         );
 
-        for callable in &model.callables {
+        for callable in model.callables() {
             let callable_kind = match callable.kind {
                 CallableKind::Function => AstArtifactKind::Function,
                 CallableKind::Rule => AstArtifactKind::Rule,
@@ -752,7 +752,7 @@ mod tests {
             }
         }
 
-        for intent in &model.intents {
+        for intent in model.intents() {
             assert_record_matches(
                 index,
                 intent.provenance,
