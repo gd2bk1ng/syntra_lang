@@ -972,7 +972,7 @@ Latest locally verified source checkpoint for this sequence: `75b183503a48027d1a
 
 ### SYS-001 — Bounded recursive front-end processing
 
-**Status: VERIFIED LOCALLY — CLOSED FOR REVIEWED FRONT-END/AST PATHS.** Shared `MAX_AST_NESTING_DEPTH = 64`, parser nesting guards, iterative AST preflight before recursive validation/provenance traversal, and protection for the legacy raw-AST verifier are implemented. Fourteen depth-limit regressions cover parser entry points, mixed nesting, and caller-constructed ASTs. At the SYS-001 checkpoint, all-target tests reported 305 passed; the latest SYS-003 checkpoint below reports 311 passed. This is not a general resource-exhaustion proof and does not enable untrusted execution.
+**Status: VERIFIED LOCALLY — CLOSED FOR REVIEWED FRONT-END/AST PATHS.** Shared `MAX_AST_NESTING_DEPTH = 64`, parser nesting guards, iterative AST preflight before recursive validation/provenance traversal, and protection for the legacy raw-AST verifier are implemented. Fourteen depth-limit regressions cover parser entry points, mixed nesting, and caller-constructed ASTs. At the SYS-001 checkpoint, all-target tests reported 305 passed; the latest SYS-003 checkpoint below reports 316 passed. This is not a general resource-exhaustion proof and does not enable untrusted execution.
 
 ### SYS-002 — Numeric separator and signed integer boundary
 
