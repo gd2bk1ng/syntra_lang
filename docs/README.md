@@ -28,7 +28,7 @@ This directory is the maintained technical documentation set. Source code and te
 
 ## Audit and engineering status
 
-- [System Audit](SYSTEM_AUDIT.md) — current source-level findings, repository governance, and recommended engineering order; SYS-005 diagnostic terminal-safety scope is locally verified.
+- [System Audit](SYSTEM_AUDIT.md) — current source-level findings, repository governance, and recommended engineering order; SYS-001–SYS-006 are closed for their explicitly reviewed scopes, with broader system risks still open.
 - [R79 Adversarial Runtime Audit](R79_ADVERSARIAL_AUDIT.md) — runtime authority regression history through R-A31 and linked SYS-001–SYS-005 front-end findings.
 
 ## Wiki source pages
