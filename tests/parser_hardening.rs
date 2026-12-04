@@ -79,7 +79,7 @@ fn malformed_control_flow_reports_without_panicking() {
 
 #[test]
 fn recovery_resynchronizes_at_statement_and_block_boundaries() {
-    let source = concat!("fn broken() { return 1 }\n", "fn good() { return 2; }\n",);
+    let source = concat!("fn broken() { return 1 }\\n", "fn good() { return 2; }\\n",);
     let tokens = Lexer::new(source).tokenize().expect("lexing succeeds");
     let mut parser = Parser::new(&tokens);
 
@@ -194,10 +194,10 @@ fn nested_generic_type_arguments_preserve_borrowed_names() {
 #[test]
 fn recovering_parser_collects_distinct_errors_across_multiple_declarations() {
     let source = concat!(
-        "fn first() { return ; }\n",
-        "fn second() { return ; }\n",
-        "fn third() { return ; }\n",
-        "fn good() { return 4; }\n",
+        "fn first() { return ; }\\n",
+        "fn second() { return ; }\\n",
+        "fn third() { return ; }\\n",
+        "fn good() { return 4; }\\n",
     );
     let tokens = Lexer::new(source).tokenize().expect("lexing succeeds");
     let mut parser = Parser::new(&tokens);
@@ -219,12 +219,12 @@ fn recovering_parser_collects_distinct_errors_across_multiple_declarations() {
 #[test]
 fn diagnostics_remain_source_bounded_for_multiline_recovery() {
     let source = concat!(
-        "fn first() {\n",
-        "  return ;\n",
-        "}\n",
-        "fn second() {\n",
-        "  return 1 + ;\n",
-        "}\n",
+        "fn first() {\\n",
+        "  return ;\\n",
+        "}\\n",
+        "fn second() {\\n",
+        "  return 1 + ;\\n",
+        "}\\n",
     );
     let tokens = Lexer::new(source).tokenize().expect("lexing succeeds");
     let mut parser = Parser::new(&tokens);
@@ -243,4 +243,43 @@ fn diagnostics_remain_source_bounded_for_multiline_recovery() {
             && diagnostic.span.end <= source.len()
             && diagnostic.render().contains("bytes")
     }));
+}
+
+#[test]
+fn parser_represents_the_minimum_signed_i64_literal() {
+    let source = "fn f() { return -9223372036854775808; }";
+    let tokens = Lexer::new(source)
+        .tokenize()
+        .expect("the minimum signed i64 literal should lex");
+    let mut parser = Parser::new(&tokens);
+    let program = parser
+        .parse_program()
+        .expect("the minimum signed i64 literal should parse");
+
+    let Declaration::Function(function) = &program.declarations[0] else {
+        panic!("expected function");
+    };
+    let Statement::Return { value, .. } = &function.body.statements[0] else {
+        panic!("expected return");
+    };
+    assert!(matches!(
+        value,
+        Expression::Literal(Literal::Integer(i64::MIN), _)
+    ));
+}
+
+#[test]
+fn parser_rejects_positive_integer_overflow() {
+    let error = Lexer::new("9223372036854775808")
+        .tokenize()
+        .expect_err("positive i64 overflow must be rejected");
+    assert!(matches!(error, syntra_lang::LexError::InvalidNumber { .. }));
+}
+
+#[test]
+fn parser_rejects_negative_integer_overflow() {
+    let error = Lexer::new("-9223372036854775809")
+        .tokenize()
+        .expect_err("negative i64 overflow must be rejected");
+    assert!(matches!(error, syntra_lang::LexError::InvalidNumber { .. }));
 }
