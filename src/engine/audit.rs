@@ -404,7 +404,10 @@ mod tests {
         let invocation = coordinator.prepare_root().unwrap();
         let prepared = coordinator.audit_events()[0];
         assert_eq!(prepared.kind(), RuntimeAuditEventKind::InvocationPrepared);
-        assert_eq!(prepared.provenance(), Some(program.provenance().node().id()));
+        assert_eq!(
+            prepared.provenance(),
+            Some(program.provenance().node().id())
+        );
         assert_eq!(binding.validate_event(prepared), Ok(()));
 
         coordinator.commit(invocation).unwrap();
