@@ -968,7 +968,7 @@ The final commit `9bd5ec4` contains only formatting corrections to the R-A30 reg
 R-A30 is bounded audit-consistency validation. It does not establish independent security review, production readiness, host authentication, cryptographic integrity, durable persistence, or proof of external effects.
 ## Cross-cutting system-audit milestones — 2026-12-04
 
-Latest locally verified source checkpoint for this sequence: `1e7795c09fbf0b71ed88605edf3ffb5d6e41e9c2` on `r79-adversarial-ledger-identity`. SYS-001 through SYS-004 are closed for their reviewed scopes. These entries supplement the historical implementation matrix above; they do not replace the separate R-A runtime audit history.
+Latest locally verified source checkpoint for this sequence: SYS-005 diagnostic implementation `c8028bdfbafd87a2c8d7c1d1fcf5fc2eb47b3a62`, formatting checkpoint `7c327ca3b94d9a338ac159b4e69aa04231c52207` on `sys-005-diagnostic-regressions`. SYS-001 through SYS-005 are closed for their explicitly reviewed scopes. These entries supplement the historical implementation matrix above; they do not replace the separate R-A runtime audit history.
 
 ### SYS-001 — Bounded recursive front-end processing
 
@@ -990,7 +990,7 @@ Invalid escape spans now retain the escape sequence's own line and column, inclu
 
 Three regression paths first reproduced the defects: multiline invalid-escape coordinates, parser-generated coordinates across multiline/nested syntax, and rejection of a caller-mutated AST span with inconsistent coordinates. The parser regression also validates the complete generated AST through `validate_program_invariants`.
 
-### Latest maintainer-reported verification
+### SYS-004 maintainer-reported verification
 
 On the synchronized R79 branch at `1e7795c`:
 - Focused invalid-escape, parser-span, and caller-AST coordinate regressions: **1 passed each**.
