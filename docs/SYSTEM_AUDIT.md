@@ -235,7 +235,7 @@ See [R79 Adversarial Runtime Audit](R79_ADVERSARIAL_AUDIT.md), R-A31.
 **Integration PR #9:**
 - PR #9 remains open and draft against `main`; it has not been merged.
 - GitHub reports 68 changed files and hundreds of historical commits of ancestry relative to `main`. The commit count reflects historical ancestry, not the scope of the governance delta.
-- Relative to SYS-008 documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288`, the governance delta is 13 files: CI workflow, PR template, Cargo.toml, contributor guidance, README, changelog, architecture and getting-started guides, implementation status, repository governance, system audit, and wiki pages.
+- Relative to SYS-008 documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288`, the governance delta is 14 files: CI workflow, PR template, Cargo.toml, contributor guidance, README, changelog, architecture and getting-started guides, implementation status, repository governance, system audit, and wiki pages.
 - Review must consider the full integration diff and history; do not merge solely because GitHub marks the PR mergeable.
 
 **Formatting limitation:** full-repository `cargo fmt --all -- --check` still has inherited differences. The scoped gate does not prove every historical Rust file is formatted. A formatting-only cleanup remains separate.
