@@ -289,28 +289,28 @@ mod tests {
     }
     #[test]
     fn terminal_rendering_makes_control_characters_visible() {
-        let source = "safe\\x1b[31mRED\\x1b[0m\\x07\\r\\x08\\x7f";
+        let source = "safe\x1b[31mRED\x1b[0m\x07\r\x08\x7f";
         let diagnostic = DiagnosticEngine::semantic_error(
             source, "SYNTEST", "control characters",
             Span::with_pos(0, source.len(), 1, 1),
         );
 
         let rendered = diagnostic.render();
-        assert!(!rendered.contains('\\x1b'));
-        assert!(!rendered.contains('\\x07'));
-        assert!(!rendered.contains('\\r'));
-        assert!(!rendered.contains('\\x08'));
-        assert!(!rendered.contains('\\x7f'));
-        assert!(rendered.contains("\\\\x1b[31m"));
-        assert!(rendered.contains("\\\\x07"));
-        assert!(rendered.contains("\\\\r"));
-        assert!(rendered.contains("\\\\x08"));
-        assert!(rendered.contains("\\\\x7f"));
+        assert!(!rendered.contains('\x1b'));
+        assert!(!rendered.contains('\x07'));
+        assert!(!rendered.contains('\r'));
+        assert!(!rendered.contains('\x08'));
+        assert!(!rendered.contains('\x7f'));
+        assert!(rendered.contains("\\x1b[31m"));
+        assert!(rendered.contains("\\x07"));
+        assert!(rendered.contains("\\r"));
+        assert!(rendered.contains("\\x08"));
+        assert!(rendered.contains("\\x7f"));
     }
 
     #[test]
     fn caret_alignment_expands_tabs_to_eight_column_stops() {
-        let source = "\\tvalue";
+        let source = "\tvalue";
         let diagnostic = DiagnosticEngine::semantic_error(
             source, "SYNTEST", "tab alignment",
             Span::with_pos(1, 2, 1, 9),
@@ -336,10 +336,10 @@ mod tests {
 
     #[test]
     fn caret_alignment_ignores_combining_mark_display_width() {
-        let source = "e\\u{301}x";
+        let source = "e\u{301}x";
         let diagnostic = DiagnosticEngine::semantic_error(
             source, "SYNTEST", "combining mark alignment",
-            Span::with_pos("e\\u{301}".len(), source.len(), 1, 3),
+            Span::with_pos("e\u{301}".len(), source.len(), 1, 3),
         );
         assert!(diagnostic.render().ends_with("  |  ^"));
     }
