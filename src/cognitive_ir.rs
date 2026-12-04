@@ -139,7 +139,6 @@ impl Default for ExecutionPolicy {
     }
 }
 
-
 /// Current schema version for the versioned execution-policy envelope.
 pub const EXECUTION_POLICY_SCHEMA_VERSION: u32 = 1;
 
@@ -195,7 +194,10 @@ impl ExecutionPolicy {
         for (field, value) in [
             ("max_cpu_percent", self.resources.max_cpu_percent),
             ("max_memory_percent", self.resources.max_memory_percent),
-            ("minimum_reliability_percent", self.model.minimum_reliability_percent),
+            (
+                "minimum_reliability_percent",
+                self.model.minimum_reliability_percent,
+            ),
         ] {
             if let Some(value) = value
                 && value > 100
@@ -213,9 +215,8 @@ impl ExecutionPolicy {
                 errors.push(ExecutionPolicyValidationError::RemoteMechanismRequiresNetwork);
             }
             if self.constraints.local_only {
-                errors.push(
-                    ExecutionPolicyValidationError::RemoteMechanismIncompatibleWithLocalOnly,
-                );
+                errors
+                    .push(ExecutionPolicyValidationError::RemoteMechanismIncompatibleWithLocalOnly);
             }
         }
 
@@ -288,7 +289,10 @@ pub struct VersionedExecutionPolicy {
 impl VersionedExecutionPolicy {
     /// Wrap a policy in an explicit schema version.
     pub fn new(schema_version: u32, policy: ExecutionPolicy) -> Self {
-        Self { schema_version, policy }
+        Self {
+            schema_version,
+            policy,
+        }
     }
 
     /// Schema version carried by this envelope.
