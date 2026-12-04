@@ -354,3 +354,21 @@ fn catches_borrowed_text_outside_its_enclosing_node() {
         .expect_err("borrowed text outside its node span must fail provenance validation");
     assert!(kinds(&report).contains(&AstInvariantKind::SourceProvenanceViolation));
 }
+
+#[test]
+fn rejects_ast_spans_with_line_and_column_inconsistent_with_byte_offsets() {
+    let source = "fn f() { return 1; }";
+    let mut program = parse(source);
+    let Declaration::Function(function) = &mut program.declarations[0] else {
+        panic!("expected function");
+    };
+    let Statement::Return { span, .. } = &mut function.body.statements[0] else {
+        panic!("expected return statement");
+    };
+    span.line = 7;
+    span.column = 12;
+
+    let report = validate_program_invariants(program, source)
+        .expect_err("inconsistent source coordinates must fail validation");
+    assert_eq!(report.errors.len(), 1);
+}
