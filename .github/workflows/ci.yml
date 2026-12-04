@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   verify:
-    name: Format, check, test, clippy (${{ matrix.toolchain }})
+    name: SyntraLang CI / Format, check, test, clippy (${{ matrix.toolchain }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
