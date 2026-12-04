@@ -45,8 +45,8 @@ fn default_runtime_limits_are_finite_and_nonzero() {
 
 #[test]
 fn invocation_quota_rejects_before_registry_or_audit_mutation() {
-    let mut coordinator = RuntimeCoordinator::new_with_limits(limits(1, 1, 1, 8))
-        .expect("coordinator with limits");
+    let mut coordinator =
+        RuntimeCoordinator::new_with_limits(limits(1, 1, 1, 8)).expect("coordinator with limits");
 
     let root = coordinator.prepare_root().expect("first invocation");
     let before_usage = coordinator.resource_usage();
@@ -97,7 +97,9 @@ fn capability_transfer_quota_rejects_batch_atomically() {
         .begin_execution(first_child)
         .expect("start first child");
     let second_child = coordinator.prepare_child(root).expect("second child");
-    coordinator.commit(second_child).expect("commit second child");
+    coordinator
+        .commit(second_child)
+        .expect("commit second child");
     coordinator
         .begin_execution(second_child)
         .expect("start second child");
@@ -110,10 +112,7 @@ fn capability_transfer_quota_rejects_batch_atomically() {
         .expect("second capability");
 
     coordinator
-        .transfer_batch(
-            root,
-            &[CapabilityTransferRequest::new(first, first_child)],
-        )
+        .transfer_batch(root, &[CapabilityTransferRequest::new(first, first_child)])
         .expect("first transfer");
 
     let before_version = coordinator.capability_ledger_version();
@@ -174,10 +173,7 @@ fn transfer_completion_capacity_is_reserved_before_handoff() {
         .grant_capability(&manager, root, CapabilityId::ReadFile)
         .expect("grant capability");
     coordinator
-        .transfer_batch(
-            root,
-            &[CapabilityTransferRequest::new(capability, child)],
-        )
+        .transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)])
         .expect("transfer capability");
 
     coordinator
@@ -207,18 +203,19 @@ fn transfer_audit_capacity_rejects_handoff_without_mutation() {
     let before_usage = coordinator.resource_usage();
     let before_events = coordinator.audit_events().to_vec();
     assert!(matches!(
-        coordinator.transfer_batch(
-            root,
-            &[CapabilityTransferRequest::new(capability, child)],
-        ),
+        coordinator.transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)],),
         Err(CapabilityRuntimeError::AuditEventCapacityExhausted { limit: 10 })
     ));
     assert_eq!(coordinator.capability_ledger_version(), before_version);
     assert_eq!(coordinator.resource_usage(), before_usage);
     assert_eq!(coordinator.audit_events(), before_events);
 
-    coordinator.return_invocation(child).expect("child can return");
-    coordinator.return_invocation(root).expect("root can return");
+    coordinator
+        .return_invocation(child)
+        .expect("child can return");
+    coordinator
+        .return_invocation(root)
+        .expect("root can return");
 }
 
 #[test]
@@ -234,10 +231,7 @@ fn consuming_transferred_capability_releases_transfer_event_reservation() {
         .grant_capability(&manager, root, CapabilityId::ReadFile)
         .expect("grant capability");
     coordinator
-        .transfer_batch(
-            root,
-            &[CapabilityTransferRequest::new(capability, child)],
-        )
+        .transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)])
         .expect("transfer capability");
 
     coordinator
@@ -266,10 +260,7 @@ fn abandonment_consumes_reserved_transfer_and_invocation_events() {
         .grant_capability(&manager, root, CapabilityId::ReadFile)
         .expect("grant capability");
     coordinator
-        .transfer_batch(
-            root,
-            &[CapabilityTransferRequest::new(capability, child)],
-        )
+        .transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)])
         .expect("transfer capability");
 
     coordinator
@@ -298,8 +289,8 @@ fn audit_capacity_rejection_does_not_create_an_invocation() {
 
 #[test]
 fn terminal_records_remain_retained_and_count_against_lifetime_quotas() {
-    let mut coordinator = RuntimeCoordinator::new_with_limits(limits(1, 1, 1, 8))
-        .expect("coordinator with limits");
+    let mut coordinator =
+        RuntimeCoordinator::new_with_limits(limits(1, 1, 1, 8)).expect("coordinator with limits");
     let root = start_root(&mut coordinator);
     coordinator.return_invocation(root).expect("return root");
 
@@ -344,10 +335,7 @@ fn zero_transfer_limit_explicitly_disables_handoffs() {
     let before_usage = coordinator.resource_usage();
     let before_events = coordinator.audit_events().to_vec();
     assert!(matches!(
-        coordinator.transfer_batch(
-            root,
-            &[CapabilityTransferRequest::new(capability, child)],
-        ),
+        coordinator.transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)],),
         Err(CapabilityRuntimeError::TransferLimitReached { limit: 0 })
     ));
     assert_eq!(coordinator.capability_ledger_version(), before_version);
