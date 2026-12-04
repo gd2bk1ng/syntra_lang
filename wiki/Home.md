@@ -8,6 +8,8 @@ It is designed to cooperate with existing and future AI providers. SyntraLang do
 
 > The current project includes language, validation, semantic-model, provider-neutral IR, and runtime authority foundations. It is not yet a complete compiler, interpreter, or production execution environment.
 
+**Latest verified development checkpoint:** `r79-adversarial-ledger-identity` at `75b183503a48027d1a98c352eb808e3cab0fd093` (2026-12-04). The maintainer reports 311 all-target tests passing, all-target check and Clippy passing, and `git diff --check` passing. The inherited R-A28 formatting limitation remains documented; this is not CI or independent security-review evidence.
+
 ## Start here
 
 - [Getting Started](https://github.com/gd2bk1ng/syntra_lang/blob/main/docs/GETTING_STARTED.md)
