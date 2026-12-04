@@ -510,7 +510,7 @@ The branch remains `r79-adversarial-ledger-identity`; `main` has not been change
 
 ## R-A31 — Sequential child-transfer reuse under an active parent
 
-**Status: TESTS ADDED; LOCAL EXECUTION PENDING. No production change.**
+**Status: REGRESSIONS REPRODUCED; PRODUCTION FIX COMMITTED; LOCAL VERIFICATION PENDING.**
 
 ### Suspected invariant gap
 
@@ -522,10 +522,12 @@ Relevant source: `src/engine/capability_runtime.rs` — `transfer_batch()` and `
 
 ### Required reproduction
 
-Add test-only regressions for both cases:
-1. return a child transfer, then transfer the same capability again under the still-active parent;
-2. abandon a child transfer, then transfer the same capability again under the still-active parent.
+Two test-only regressions were added and run locally:
+1. `sequential_child_transfer_after_return_preserves_ledger_structure`;
+2. `sequential_child_transfer_after_abandonment_preserves_ledger_structure`.
 
-The expected contract must be decided explicitly. If sequential reuse is supported, the ledger invariant must validate historical terminal siblings independently of the current active transfer path. If it is intentionally forbidden, the public transfer API must reject the second handoff *before mutation* with a specific error; it must not mutate and then trip a debug assertion.
+Both failed at the post-mutation debug assertion in `CapabilityLedger::transfer_batch()`, confirming the defect. The maintainer approved sequential reuse for both Returned and Abandoned children under an Active parent.
 
-Two test-only regressions have now been added to `src/engine/runtime.rs`: `sequential_child_transfer_after_return_preserves_ledger_structure` and `sequential_child_transfer_after_abandonment_preserves_ledger_structure`. Each catches a possible post-mutation panic so the test reports a controlled assertion failure in debug builds; it also validates the final ledger structure, covering release builds where debug assertions are disabled. The tests are committed on R79 but have not yet been run locally. Their intended contract is that a returned or abandoned child transfer is a valid historical sibling under a still-active parent, and the parent may transfer the capability again. No production logic has changed. Await local test results before proposing any production fix.
+The production fix changes the Returned/Abandoned historical-record checks: when their parent remains Active, the current capability state must still descend from that parent, but it need not remain directly attached to that parent. The current in-transit leaf must be an Active transfer for the same capability with matching destination ownership; a consumed instance must have a consumed descendant under that parent. Historical terminal siblings remain independently valid.
+
+The fix is committed on R79. Local verification of the fix is pending. No untrusted execution is enabled.
