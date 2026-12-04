@@ -146,16 +146,24 @@ Four external-crate compile-fail doctests cover direct semantic construction/mut
 
 ### SYS-007 — Cognitive IR policy values lack structural validation and versioning
 
-**Severity:** Medium; integration blocker  
-**Status:** CONFIRMED DESIGN GAP.
+**Severity:** Medium; downstream integration blocker before implementation
+**Status: VERIFIED LOCALLY — CLOSED FOR THE APPROVED POLICY-STRUCTURE CONTRACT (2026-12-04).** Implementation checkpoint `d1b0657a0fead9d4e54b75a1a83017536d9ae3b1`; current branch documentation checkpoint `c29356338f4f1942816f6b4f5d9c381c2a064efb`.
 
-Cognitive IR resource and execution-policy fields are public and currently have no validation method. Percentage fields use `u8` but are not constrained to 0–100; constraints can express contradictory combinations such as local-only with network allowed. The roadmap already leaves a versioned SyntraLang-to-Kernel contract open.
+The original gap was confirmed: public Cognitive IR policy values had no validation method or schema-version boundary. SYS-007 implements the approved contract in `src/cognitive_ir.rs` and exports it from `src/lib.rs`.
 
-Evidence:
-- `src/cognitive_ir.rs`, `ResourceBudget`, `ExecutionConstraints`, `ModelRequirements`, and `ExecutionPolicy`.
-- `docs/ROADMAP.md`, Stage 6 versioned IR contract.
+**Implemented contract:**
+- CPU, memory, and minimum-reliability percentages are bounded to 0–100 inclusive, with typed field-specific errors.
+- `None` remains distinct from `Some(0)`: unspecified policy limit versus explicit zero cap. Host defaults/limits remain applicable when a policy field is unspecified.
+- Permitted mechanisms and capabilities are set-valued; duplicates are rejected and validated snapshots canonicalize these sets. Preferred mechanisms are ordered, unique, and must be a subset of permitted mechanisms.
+- Empty permitted mechanisms is a valid fail-closed policy. Local-only/network contradiction is rejected. Remote mechanisms require network permission and are incompatible with local-only. Paid-service permission remains independent from network permission. Hybrid does not implicitly grant network access; the host must inspect its concrete components.
+- A versioned envelope currently accepts schema v1 and rejects unknown versions. Validated policy wrappers own immutable snapshots with private fields and read-only accessors.
+- Validation does not silently repair invalid input. No serialization dependency or permanent wire format was introduced.
 
-**Recommended response:** define and version the IR contract, specify canonical handling of contradictory policy fields, validate resource ranges, and require the Kernel to enforce policy against actual hardware and provider capabilities. Static declarations are not enforcement.
+**Trusted-host boundary:** SyntraLang validates internal policy consistency only. It does not authorize or enforce external effects, provider selection, paid-service restrictions, network, storage, data residency, audit retention, or hardware resource limits. Syntra Kernel is one trusted host implementation, not a required dependency. Other integrations must supply their own trusted authorization and enforcement layer; a host unable to enforce a restriction must not claim enforcement.
+
+**Regression and verification evidence:** five characterization tests and 16 validation-contract tests pass. On the corrected implementation checkpoint, the maintainer reports file-scoped rustfmt checks, `git diff --check`, `cargo check --all-targets`, Clippy with all targets/features and `-D warnings`, and `cargo test --all-targets` (**325 passed, 0 failed**: 176 library and 149 integration) all passing. The all-target test/Clippy gates were run after the Clippy correction at `d1b0657`; the later `c293563` change only corrected stale test documentation. Full-repository rustfmt, CI success, and independent external security review are not claimed.
+
+**Residual boundary:** this closes the policy value-structure and schema-versioning finding only. It does not implement planner behavior, hardware measurement, authorization, provider/network/storage enforcement, wire serialization, or retention quotas. Untrusted execution remains disabled.
 
 ### SYS-008 — Runtime retained state has no explicit quota or retention policy
 
