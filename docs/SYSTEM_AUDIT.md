@@ -127,7 +127,7 @@ Regression coverage includes C0/C1 control escaping, message sanitization, priva
 
 Evidence: `src/diagnostics.rs`, `Cargo.toml` (`unicode-width` dependency), and the diagnostic regression tests.
 
-**Maintainer-reported local verification:** 14 diagnostic tests; `cargo check --all-targets`; Clippy with all targets/features and `-D warnings`; all-target suite **306 passed, 0 failed** (176 library, 130 integration); `rustfmt --edition 2024 --check src/diagnostics.rs`; and `git diff --check` all passed. The full-repository rustfmt gate was not run; inherited R-A28-era formatting differences remain. No CI success or independent external security review is claimed.
+**Maintainer-reported local verification:** 14 diagnostic tests; `cargo check --all-targets`; Clippy with all targets/features and `-D warnings`; all-target suite **326 passed, 0 failed** (176 library, 150 integration); `rustfmt --edition 2024 --check src/diagnostics.rs`; and `git diff --check` all passed. The full-repository rustfmt gate was not run; inherited R-A28-era formatting differences remain. No CI success or independent external security review is claimed.
 
 ### SYS-006 — SemanticProgram and CognitiveIrProgram do not enforce the claimed proof-state boundary
 
@@ -237,6 +237,6 @@ See [R79 Adversarial Runtime Audit](R79_ADVERSARIAL_AUDIT.md), R-A31.
 
 ## Verification still required
 
-The system audit is a source-level review. The latest SYS-005 maintainer-reported local verification at `7c327ca` reports 14 diagnostic tests passing, `cargo check --all-targets`, Clippy with all targets/features and `-D warnings`, `cargo test --all-targets` at **306 passed, 0 failed** (176 library and 130 integration), file-scoped rustfmt, and `git diff --check` passing. The full `cargo fmt --all -- --check` gate was not run; inherited R-A28-era formatting differences in `src/engine/runtime.rs` remain a separate limitation. No CI success or independent external security review is claimed.
+The system audit is a source-level review. The latest SYS-005 maintainer-reported local verification at `7c327ca` reports 14 diagnostic tests passing, `cargo check --all-targets`, Clippy with all targets/features and `-D warnings`, `cargo test --all-targets` at **326 passed, 0 failed** (176 library and 150 integration), file-scoped rustfmt, and `git diff --check` passing. The full `cargo fmt --all -- --check` gate was not run; inherited R-A28-era formatting differences in `src/engine/runtime.rs` remain a separate limitation. No CI success or independent external security review is claimed.
 
 The next implementation step must begin with a minimal regression test or compile-fail test for the selected finding, be reviewed before production edits, and be verified on the exact resulting commit by the maintainer.
