@@ -101,9 +101,9 @@ impl DiagnosticEngine {
         };
 
         let span = match error {
-            ParseError::UnexpectedEof { span, .. } | ParseError::UnexpectedToken { span, .. } => {
-                span
-            }
+            ParseError::UnexpectedEof { span, .. }
+            | ParseError::UnexpectedToken { span, .. }
+            | ParseError::NestingLimitExceeded { span, .. } => span,
         };
 
         Diagnostic {
@@ -177,6 +177,21 @@ mod tests {
             "malformed span",
             Span::with_pos(start, end, 7, 13),
         )
+    }
+
+    #[test]
+    fn nesting_limit_parse_error_uses_stable_diagnostic_code() {
+        let source = "";
+        let diagnostic = DiagnosticEngine::parse_error(
+            source,
+            ParseError::NestingLimitExceeded {
+                span: Span::new(0, 0),
+                limit: crate::ast::MAX_AST_NESTING_DEPTH,
+            },
+        );
+
+        assert_eq!(diagnostic.code, "SYN1003");
+        assert!(diagnostic.message.contains("maximum syntax nesting depth"));
     }
 
     #[test]
