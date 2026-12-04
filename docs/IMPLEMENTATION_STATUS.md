@@ -1037,3 +1037,27 @@ Four external-crate compile-fail doctests cover mutation/direct construction of 
 **Maintainer-reported local verification:** four compile-fail doctests passed; focused semantic tests (4), Cognitive IR tests (3), and validation-pipeline integration tests (9) passed; `cargo check --all-targets` passed; Clippy with all targets/features and `-D warnings` passed; `cargo test --all-targets` **327 passed, 0 failed** (176 library and 151 integration); file-scoped rustfmt and `git diff --check` passed. The final formatting-only commit changed one blank line; no full test rerun was needed for that whitespace-only change. Full-repository rustfmt, CI success, and independent external security review are not claimed.
 
 **Boundary:** this closes the reviewed Rust API construction/mutation gap. It does not prove semantic soundness, authenticate provenance, authorize runtime execution, validate Cognitive IR policy values, or make the crate a sandbox. Untrusted execution remains disabled.
+
+
+## SYS-007 — Cognitive IR execution-policy validation and versioning
+
+**Status: VERIFIED LOCALLY — CLOSED FOR THE APPROVED POLICY-STRUCTURE CONTRACT (2026-12-04).** Implementation checkpoint `d1b0657a0fead9d4e54b75a1a83017536d9ae3b1`; branch documentation checkpoint `c29356338f4f1942816f6b4f5d9c381c2a064efb` on `sys-007-ir-policy-contract`.
+
+SYS-007 adds deterministic structural validation and immutable snapshots for the public Cognitive IR execution-policy configuration:
+
+- CPU, memory, and minimum-reliability percentages accept the inclusive range 0–100; out-of-range values produce field-specific typed errors.
+- `None` means a limit is unspecified by the policy and leaves host defaults/limits applicable. `Some(0)` is an explicit zero cap. This distinction is preserved for CPU, memory, latency, energy, and cost; zero minimum reliability is a trivially satisfied threshold, not a resource cap.
+- `ExecutionPolicy.mechanisms` is the complete permitted set. Preferred mechanisms are ordered preferences and must be members of that set. Capabilities and permitted mechanisms are set-valued; duplicate entries are rejected. Empty permitted mechanisms is valid and means no mechanism is permitted.
+- Contradictory `local_only` plus `allow_network` is rejected. A permitted `RemoteModel` requires network permission and is incompatible with `local_only`. Network permission does not imply paid-service permission. `Hybrid` is a strategy; its concrete components must still be inspected against host constraints.
+- `ValidatedExecutionPolicy` and `ValidatedVersionedExecutionPolicy` own immutable validated snapshots. Set-valued lists are canonicalized; preferred-mechanism order is retained. The versioned envelope currently accepts schema version 1 and rejects unknown versions.
+- No serialization dependency or permanent wire format was introduced.
+
+The public API is exported from the crate root: `ExecutionPolicy::validate`, `VersionedExecutionPolicy::new/validate`, `EXECUTION_POLICY_SCHEMA_VERSION`, typed validation errors, and validated snapshot accessors.
+
+**Trusted-host boundary:** validation establishes internal policy consistency only. It does not authenticate policy authors, grant authority, measure hardware, select providers, or enforce network, paid-service, storage, residency, audit, or resource restrictions. Syntra Kernel is one trusted host implementation, not a SyntraLang dependency. Any other project integrating SyntraLang must provide its own trusted authorization and enforcement layer. A host unable to enforce a required restriction must not claim that it is enforced. A valid policy snapshot is not an authorization token or proof of real-world enforcement.
+
+**Regression evidence:** five characterization tests reproduce the pre-fix gaps; 16 validation tests cover percentage boundaries/errors, contradictions, remote/network/paid independence, Hybrid behavior, permitted/preferred relationships and order, duplicates, empty fail-closed sets, zero-vs-unspecified limits, snapshot immutability, canonicalization, and schema version rejection.
+
+**Maintainer-reported local verification:** both SYS-007 integration suites passed (5 + 16); `cargo check --all-targets` passed; Clippy with all targets/features and `-D warnings` passed; `cargo test --all-targets` **325 passed, 0 failed** (176 library and 149 integration); file-scoped rustfmt checks and `git diff --check` passed. The all-target test and Clippy runs were performed after the production Clippy correction at `d1b0657`. The subsequent `c293563` change only corrected a stale test-module comment. The full-repository `cargo fmt --all -- --check` gate was not run because of known inherited formatting differences in unrelated runtime/front-end files. No CI success, independent external security review, or production enforcement is claimed.
+
+**Scope boundary:** SYS-007 closes the approved policy-structure validation and version-envelope gap. It does not implement a planner, provider selection, resource measurement, authorization, host effect enforcement, serialization/wire compatibility, or runtime retention quotas. Untrusted execution remains disabled.
