@@ -27,7 +27,7 @@ The long-term design is model-agnostic. OpenAI, Anthropic, Gemini, local models,
 
 ## Current implementation
 
-These statuses describe code present at the verified integration checkpoint. Commit `de131804545a373378e0f8fab829bd0a65815efb` passed the complete local Rust gate on the maintainer's 8 GB fanless Linux rig (rustc/cargo 1.99.1): formatting, all-target compilation, all-target tests (**200 passed, 0 failed**), and Clippy with warnings denied. GitHub Actions run **#350** also passed on that exact commit. This is verification evidence for that source checkpoint, not a claim of production readiness or security assurance.
+The historical integrated baseline `de131804545a373378e0f8fab829bd0a65815efb` passed the complete local Rust gate on the maintainer's 8 GB fanless Linux rig (rustc/cargo 1.99.1): formatting, all-target compilation, all-target tests (**200 passed, 0 failed**), and GitHub Actions run **#350** passed on that exact commit. Runtime authority has since received additional adversarial hardening on `r79-adversarial-ledger-identity`. At checkpoint `9bd5ec438a08059146cdd5b75b0708de1cf73a19`, the maintainer reported 73 runtime unit tests passing, Clippy with warnings denied passing, and `git diff --check` passing. The full all-target suite has not been rerun after R-A30; the full formatting check still reports inherited R-A28-era differences outside the R-A30 tests. These are checkpoint-specific verification records, not production-readiness or security-assurance claims.
 
 | Area | Status | Meaning |
 |---|---|---|
@@ -142,4 +142,4 @@ SyntraLang evolved from earlier Astra language experiments. Historical material 
 
 ## License
 
-Cargo metadata currently declares `MIT OR Apache-2.0`. The corresponding license-text and release-policy gap remains tracked in [Implementation Status](docs/IMPLEMENTATION_STATUS.md).
+Cargo metadata declares `MIT OR Apache-2.0`, and both `LICENSE-MIT.txt` and `LICENSE-APACHE.txt` are present. The release and contribution licensing policy still requires an explicit maintainer decision; see [Implementation Status](docs/IMPLEMENTATION_STATUS.md) and [Roadmap](docs/ROADMAP.md).
