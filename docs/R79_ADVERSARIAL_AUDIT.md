@@ -590,7 +590,7 @@ Three test-only regressions first reproduced numeric parameter/return type accep
 - `cargo test --test parser_hardening`: **19 passed, 0 failed**.
 - `cargo check --all-targets`: **PASS**.
 - `cargo clippy --all-targets --all-features -- -D warnings`: **PASS**.
-- `cargo test --all-targets`: **311 passed, 0 failed** (168 library, 143 integration).
+- `cargo test --all-targets`: **316 passed, 0 failed** (168 library, 148 integration).
 - `git diff --check`: **PASS**.
 
 The full rustfmt check was not run in this cycle; inherited R-A28-era formatting differences remain documented. No CI success or independent external security review is claimed.
