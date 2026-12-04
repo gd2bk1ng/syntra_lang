@@ -8,7 +8,7 @@ It is designed to cooperate with existing and future AI providers. SyntraLang do
 
 > The current project includes language, validation, semantic-model, provider-neutral IR, and runtime authority foundations. It is not yet a complete compiler, interpreter, or production execution environment.
 
-**Latest verified development checkpoint:** SYS-005 diagnostic implementation `c8028bdfbafd87a2c8d7c1d1fcf5fc2eb47b3a62`, formatting checkpoint `7c327ca3b94d9a338ac159b4e69aa04231c52207` on `sys-005-diagnostic-regressions` (2026-12-04). SYS-005 terminal rendering and unexpected-token payload reduction are locally verified for the reviewed paths. The maintainer reports 326 all-target tests passing (176 library and 150 integration), 14 diagnostic tests passing, all-target check and Clippy passing, and file-scoped rustfmt plus `git diff --check` passing. Full-repository rustfmt and independent security review remain unverified. Broader logging/telemetry/crash-report privacy is not claimed.
+**Latest verified development checkpoint:** SYS-006 implementation `0600e8b271c4a8954bedd4fccc92b448feab9f3a`, formatting checkpoint `8210bc432b076ad104f3f7226ba62531c54be59c` on `sys-006-proof-state-boundary` (2026-12-04). SYS-006 seals the public semantic/Cognitive IR proof-state fields behind immutable accessors and canonical construction paths. The maintainer reports 327 all-target tests passing (176 library and 151 integration), four compile-fail doctests and focused API/pipeline tests passing, all-target check and Clippy passing, and file-scoped rustfmt plus `git diff --check` passing. Full-repository rustfmt and independent security review remain unverified; broader logging/telemetry/crash-report privacy is not claimed.
 
 ## Start here
 
