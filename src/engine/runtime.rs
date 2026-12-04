@@ -101,10 +101,18 @@ impl RuntimeResourceLimits {
         })
     }
 
-    pub const fn max_invocations(self) -> usize { self.max_invocations }
-    pub const fn max_capability_instances(self) -> usize { self.max_capability_instances }
-    pub const fn max_capability_transfers(self) -> usize { self.max_capability_transfers }
-    pub const fn max_audit_events(self) -> usize { self.max_audit_events }
+    pub const fn max_invocations(self) -> usize {
+        self.max_invocations
+    }
+    pub const fn max_capability_instances(self) -> usize {
+        self.max_capability_instances
+    }
+    pub const fn max_capability_transfers(self) -> usize {
+        self.max_capability_transfers
+    }
+    pub const fn max_audit_events(self) -> usize {
+        self.max_audit_events
+    }
 }
 
 impl Default for RuntimeResourceLimits {
@@ -129,18 +137,32 @@ pub struct RuntimeResourceUsage {
 }
 
 impl RuntimeResourceUsage {
-    pub const fn invocation_records(self) -> usize { self.invocation_records }
-    pub const fn capability_instances(self) -> usize { self.capability_instances }
-    pub const fn capability_transfers(self) -> usize { self.capability_transfers }
-    pub const fn audit_events(self) -> usize { self.audit_events }
-    pub const fn reserved_audit_events(self) -> usize { self.reserved_audit_events }
+    pub const fn invocation_records(self) -> usize {
+        self.invocation_records
+    }
+    pub const fn capability_instances(self) -> usize {
+        self.capability_instances
+    }
+    pub const fn capability_transfers(self) -> usize {
+        self.capability_transfers
+    }
+    pub const fn audit_events(self) -> usize {
+        self.audit_events
+    }
+    pub const fn reserved_audit_events(self) -> usize {
+        self.reserved_audit_events
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RuntimeError {
     InvalidResourceLimits,
-    InvocationLimitReached { limit: usize },
-    AuditEventCapacityExhausted { limit: usize },
+    InvocationLimitReached {
+        limit: usize,
+    },
+    AuditEventCapacityExhausted {
+        limit: usize,
+    }
     RegistryIdExhausted,
     LedgerIdExhausted,
     InvocationIdExhausted,
@@ -1410,10 +1432,11 @@ impl RuntimeCoordinator {
         {
             return Err(CapabilityRuntimeError::InvalidProvisioningAuthority);
         }
-        self.ensure_audit_capacity(1)
-            .map_err(|_| CapabilityRuntimeError::AuditEventCapacityExhausted {
+        self.ensure_audit_capacity(1).map_err(|_| {
+            CapabilityRuntimeError::AuditEventCapacityExhausted {
                 limit: self.resource_limits.max_audit_events,
-            })?;
+            }
+        })?;
 
         let capability = self.grant_capability_internal(invocation, kind)?;
         self.record_capability_audit_event(
@@ -1466,16 +1489,16 @@ impl RuntimeCoordinator {
             }
         }
 
-        let audit_reservation = requests
-            .len()
-            .checked_mul(2)
-            .ok_or(CapabilityRuntimeError::AuditEventCapacityExhausted {
+        let audit_reservation = requests.len().checked_mul(2).ok_or(
+            CapabilityRuntimeError::AuditEventCapacityExhausted {
                 limit: self.resource_limits.max_audit_events,
-            })?;
-        self.ensure_audit_capacity(audit_reservation)
-            .map_err(|_| CapabilityRuntimeError::AuditEventCapacityExhausted {
+            },
+        )?;
+        self.ensure_audit_capacity(audit_reservation).map_err(|_| {
+            CapabilityRuntimeError::AuditEventCapacityExhausted {
                 limit: self.resource_limits.max_audit_events,
-            })?;
+            }
+        })?;
 
         let snapshot = self
             .registry
@@ -1528,10 +1551,11 @@ impl RuntimeCoordinator {
                 CapabilityInstanceState::Available | CapabilityInstanceState::Consumed => None,
             });
         if active_transfer.is_none() {
-            self.ensure_audit_capacity(1)
-                .map_err(|_| CapabilityRuntimeError::AuditEventCapacityExhausted {
+            self.ensure_audit_capacity(1).map_err(|_| {
+                CapabilityRuntimeError::AuditEventCapacityExhausted {
                     limit: self.resource_limits.max_audit_events,
-                })?;
+                }
+            })?;
         }
 
         self.capability_ledger
@@ -3945,7 +3969,10 @@ mod tests {
         let retransfer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             coordinator.transfer_batch(
                 child,
-                &[CapabilityTransferRequest::new(capability, second_grandchild)],
+                &[CapabilityTransferRequest::new(
+                    capability,
+                    second_grandchild,
+                )],
             )
         }));
         assert!(
@@ -3955,7 +3982,10 @@ mod tests {
         let second_child_transfer = retransfer.unwrap().unwrap()[0];
         assert_ne!(first_child_transfer, second_child_transfer);
         assert_eq!(
-            coordinator.capability_transfer(first_child_transfer).unwrap().state(),
+            coordinator
+                .capability_transfer(first_child_transfer)
+                .unwrap()
+                .state(),
             super::super::capability_runtime::CapabilityTransferState::Returned
         );
         assert_eq!(
@@ -3994,7 +4024,10 @@ mod tests {
 
         coordinator.abandon_invocation(first_grandchild).unwrap();
         assert_eq!(
-            coordinator.capability_transfer(first_child_transfer).unwrap().state(),
+            coordinator
+                .capability_transfer(first_child_transfer)
+                .unwrap()
+                .state(),
             super::super::capability_runtime::CapabilityTransferState::Abandoned
         );
         assert_eq!(
@@ -4011,7 +4044,10 @@ mod tests {
         let retransfer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             coordinator.transfer_batch(
                 child,
-                &[CapabilityTransferRequest::new(capability, second_grandchild)],
+                &[CapabilityTransferRequest::new(
+                    capability,
+                    second_grandchild,
+                )],
             )
         }));
         assert!(
@@ -4021,11 +4057,17 @@ mod tests {
         let second_child_transfer = retransfer.unwrap().unwrap()[0];
         assert_ne!(first_child_transfer, second_child_transfer);
         assert_eq!(
-            coordinator.capability_transfer(first_child_transfer).unwrap().state(),
+            coordinator
+                .capability_transfer(first_child_transfer)
+                .unwrap()
+                .state(),
             super::super::capability_runtime::CapabilityTransferState::Abandoned
         );
         assert_eq!(
-            coordinator.capability_transfer(second_child_transfer).unwrap().state(),
+            coordinator
+                .capability_transfer(second_child_transfer)
+                .unwrap()
+                .state(),
             super::super::capability_runtime::CapabilityTransferState::Active
         );
         assert!(coordinator.capability_ledger.validate_structure().is_ok());
@@ -4845,11 +4887,7 @@ mod tests {
         // identity/owner/invocation chain remains connected.
         coordinator
             .capability_ledger
-            .set_transfer_state_for_test(
-                root_to_child,
-                CapabilityTransferState::Returned,
-                Some(1),
-            )
+            .set_transfer_state_for_test(root_to_child, CapabilityTransferState::Returned, Some(1))
             .unwrap();
 
         let before_events = coordinator.audit_events().to_vec();
@@ -4880,7 +4918,6 @@ mod tests {
             CapabilityTransferState::Active
         );
     }
-
 
     #[test]
     fn state_backed_audit_validation_rejects_transfer_when_source_ancestry_is_malformed() {
@@ -4922,7 +4959,10 @@ mod tests {
         );
         assert_eq!(coordinator.audit_events(), before_events.as_slice());
         assert_eq!(coordinator.registry.version, before_registry_version);
-        assert_eq!(coordinator.capability_ledger.version(), before_ledger_version);
+        assert_eq!(
+            coordinator.capability_ledger.version(),
+            before_ledger_version
+        );
     }
 
     #[test]
@@ -4952,15 +4992,15 @@ mod tests {
         let before_ledger_version = coordinator.capability_ledger.version();
 
         assert_eq!(
-            coordinator.transfer_batch(
-                root,
-                &[CapabilityTransferRequest::new(capability, child)],
-            ),
+            coordinator.transfer_batch(root, &[CapabilityTransferRequest::new(capability, child)],),
             Err(CapabilityRuntimeError::RegistryInvariantViolation)
         );
         assert_eq!(coordinator.audit_events(), before_events.as_slice());
         assert_eq!(coordinator.registry.version, before_registry_version);
-        assert_eq!(coordinator.capability_ledger.version(), before_ledger_version);
+        assert_eq!(
+            coordinator.capability_ledger.version(),
+            before_ledger_version
+        );
         assert_eq!(
             coordinator.capability_instance(capability).unwrap().state(),
             CapabilityInstanceState::Available
@@ -4994,7 +5034,10 @@ mod tests {
         );
         assert_eq!(coordinator.audit_events(), before_events.as_slice());
         assert_eq!(coordinator.registry.version, before_registry_version);
-        assert_eq!(coordinator.capability_ledger.version(), before_ledger_version);
+        assert_eq!(
+            coordinator.capability_ledger.version(),
+            before_ledger_version
+        );
         assert_eq!(
             coordinator.capability_ledger.instances().count(),
             before_instances
@@ -5030,7 +5073,10 @@ mod tests {
         );
         assert_eq!(coordinator.audit_events(), before_events.as_slice());
         assert_eq!(coordinator.registry.version, before_registry_version);
-        assert_eq!(coordinator.capability_ledger.version(), before_ledger_version);
+        assert_eq!(
+            coordinator.capability_ledger.version(),
+            before_ledger_version
+        );
         assert_eq!(
             coordinator.capability_instance(capability).unwrap().state(),
             CapabilityInstanceState::Available
