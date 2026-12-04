@@ -1,27 +1,56 @@
 use syntra_lang::{
-    validate_program_invariants, Declaration, Expression, Lexer, Literal, Parser, Statement,
-    UnaryOp,
+    validate_program_invariants, Declaration, Expression, Lexer, Literal, Parser, Program,
+    SemanticVerifier, Statement, UnaryOp, MAX_AST_NESTING_DEPTH,
 };
 
-const EXCESSIVE_DEPTH: usize = 256;
+const EXCESSIVE_DEPTH: usize = MAX_AST_NESTING_DEPTH + 16;
 
-fn parse_result(source: &str) -> Result<syntra_lang::Program<'_>, syntra_lang::ParseError<'_>> {
+fn parse_result(source: &str) -> Result<Program<'_>, syntra_lang::ParseError<'_>> {
     let tokens = Lexer::new(source).tokenize().expect("test source lexes");
     let mut parser = Parser::new(&tokens);
     parser.parse_program()
 }
 
+fn add_unary_depth(program: &mut Program<'_>, depth: usize) {
+    let Declaration::Function(function) = &mut program.declarations[0] else {
+        panic!("expected function declaration");
+    };
+    let Statement::Return { value, .. } = &mut function.body.statements[0] else {
+        panic!("expected return statement");
+    };
+    let span = value.span();
+    let mut nested = Expression::Literal(Literal::Integer(1), span);
+    for _ in 0..depth {
+        nested = Expression::Unary {
+            operator: UnaryOp::Not,
+            operand: Box::new(nested),
+            span,
+        };
+    }
+    *value = nested;
+}
+
+#[test]
+fn parser_accepts_the_documented_unary_nesting_boundary() {
+    let unary_depth = MAX_AST_NESTING_DEPTH - 2; // function body + return expression
+    let source = format!("fn f() {{ return {}1; }}", "!".repeat(unary_depth));
+    assert!(parse_result(&source).is_ok());
+}
+
+#[test]
+fn parser_rejects_unary_nesting_one_level_over_the_boundary() {
+    let unary_depth = MAX_AST_NESTING_DEPTH - 1;
+    let source = format!("fn f() {{ return {}1; }}", "!".repeat(unary_depth));
+    assert!(matches!(
+        parse_result(&source),
+        Err(syntra_lang::ParseError::NestingLimitExceeded { .. })
+    ));
+}
+
 #[test]
 fn parser_rejects_excessive_unary_expression_nesting() {
-    let source = format!(
-        "fn f() {{ return {}1; }}",
-        "!".repeat(EXCESSIVE_DEPTH)
-    );
-
-    assert!(
-        parse_result(&source).is_err(),
-        "excessive unary nesting must produce a parse error"
-    );
+    let source = format!("fn f() {{ return {}1; }}", "!".repeat(EXCESSIVE_DEPTH));
+    assert!(parse_result(&source).is_err());
 }
 
 #[test]
@@ -31,11 +60,7 @@ fn parser_rejects_excessive_generic_type_nesting() {
         "Vec<".repeat(EXCESSIVE_DEPTH),
         ">".repeat(EXCESSIVE_DEPTH)
     );
-
-    assert!(
-        parse_result(&source).is_err(),
-        "excessive generic type nesting must produce a parse error"
-    );
+    assert!(parse_result(&source).is_err());
 }
 
 #[test]
@@ -45,11 +70,7 @@ fn parser_rejects_excessive_nested_block_expressions() {
         "{ ".repeat(EXCESSIVE_DEPTH),
         " };".repeat(EXCESSIVE_DEPTH)
     );
-
-    assert!(
-        parse_result(&source).is_err(),
-        "excessive block nesting must produce a parse error"
-    );
+    assert!(parse_result(&source).is_err());
 }
 
 #[test]
@@ -59,11 +80,7 @@ fn parser_rejects_excessive_nested_call_arguments() {
         "f(".repeat(EXCESSIVE_DEPTH),
         ")".repeat(EXCESSIVE_DEPTH)
     );
-
-    assert!(
-        parse_result(&source).is_err(),
-        "excessive call nesting must produce a parse error"
-    );
+    assert!(parse_result(&source).is_err());
 }
 
 #[test]
@@ -73,10 +90,37 @@ fn parser_rejects_excessive_nested_self_modify_patches() {
         "modify(target, ".repeat(EXCESSIVE_DEPTH),
         ")".repeat(EXCESSIVE_DEPTH)
     );
+    assert!(parse_result(&source).is_err());
+}
 
+#[test]
+fn parser_rejects_mixed_nesting_before_recursive_descent_overflows() {
+    let call_depth = MAX_AST_NESTING_DEPTH / 2;
+    let unary_depth = MAX_AST_NESTING_DEPTH / 2;
+    let source = format!(
+        "fn f() {{ return {}{}1{}; }}",
+        "f(".repeat(call_depth),
+        "!".repeat(unary_depth),
+        ")".repeat(call_depth)
+    );
+    assert!(parse_result(&source).is_err());
+}
+
+#[test]
+fn recovering_parser_reports_excessive_nesting() {
+    let source = format!(
+        "fn f() {{ return {}1; }} fn g() {{ return 1; }}",
+        "!".repeat(EXCESSIVE_DEPTH)
+    );
+    let tokens = Lexer::new(&source).tokenize().expect("test source lexes");
+    let mut parser = Parser::new(&tokens);
+    let report = parser.parse_program_recovering();
     assert!(
-        parse_result(&source).is_err(),
-        "excessive self-modify patch nesting must produce a parse error"
+        report.errors.iter().any(|error| matches!(
+            error,
+            syntra_lang::ParseError::NestingLimitExceeded { .. }
+        )),
+        "recovery parsing must report the shared nesting limit"
     );
 }
 
@@ -84,31 +128,26 @@ fn parser_rejects_excessive_nested_self_modify_patches() {
 fn structural_validation_rejects_excessively_deep_caller_constructed_ast() {
     let source = "fn f() { return 1; }";
     let mut program = parse_result(source).expect("shallow baseline parses");
-    let Declaration::Function(function) = &mut program.declarations[0] else {
-        panic!("expected function declaration");
-    };
-    let Statement::Return { value, .. } = &mut function.body.statements[0] else {
-        panic!("expected return statement");
-    };
-
-    let span = match value {
-        Expression::Literal(_, span) => *span,
-        _ => panic!("expected baseline literal"),
-    };
-
-    let mut nested = Expression::Literal(Literal::Integer(1), span);
-    for _ in 0..EXCESSIVE_DEPTH {
-        nested = Expression::Unary {
-            operator: UnaryOp::Not,
-            operand: Box::new(nested),
-            span,
-        };
-    }
-    *value = nested;
-
+    add_unary_depth(&mut program, MAX_AST_NESTING_DEPTH);
     let result = validate_program_invariants(program, source);
     assert!(
         result.is_err(),
-        "structural validation must reject an over-depth AST even when callers construct it directly"
+        "structural validation must reject an over-depth caller-built AST before recursive validation"
+    );
+}
+
+#[test]
+#[allow(deprecated)]
+fn legacy_raw_ast_verifier_rejects_excessive_nesting_before_traversal() {
+    let source = "fn f() { return 1; }";
+    let mut program = parse_result(source).expect("shallow baseline parses");
+    add_unary_depth(&mut program, MAX_AST_NESTING_DEPTH);
+    let report = SemanticVerifier::new(source).verify_program(&program);
+    assert!(
+        report
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "SYN1003"),
+        "legacy raw-AST verification must reject excessive nesting"
     );
 }

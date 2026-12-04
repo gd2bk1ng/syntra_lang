@@ -14,6 +14,7 @@ pub enum AstInvariantKind {
     SourceProvenanceViolation,
     DuplicateProvenanceLookupKey,
     ProvenanceContextExhausted,
+    ExcessiveNesting,
 }
 
 /// A single structural invariant violation.
@@ -39,6 +40,19 @@ pub fn validate_program_invariants<'src>(
     program: Program<'src>,
     source: &'src str,
 ) -> Result<ValidatedProgram<'src>, AstInvariantReport<'src>> {
+    if let Some(span) = crate::nesting::excessive_nesting_span(&program) {
+        return Err(AstInvariantReport {
+            errors: vec![AstInvariantError {
+                kind: AstInvariantKind::ExcessiveNesting,
+                span,
+                message: Cow::Owned(format!(
+                    "program exceeds maximum AST nesting depth of {}",
+                    crate::ast::MAX_AST_NESTING_DEPTH
+                )),
+            }],
+        });
+    }
+
     let mut validator = Validator {
         source,
         errors: Vec::new(),

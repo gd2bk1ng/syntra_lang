@@ -11,6 +11,7 @@ pub mod engine;
 pub mod epistemic;
 pub mod invariants;
 pub mod lexer;
+pub(crate) mod nesting;
 pub mod parser;
 pub mod pipeline;
 pub mod provenance;

@@ -1,5 +1,7 @@
 use crate::ast::*;
 use crate::tokens::{Span, Token, TokenKind};
+use crate::nesting::excessive_nesting_span;
+use crate::ast::MAX_AST_NESTING_DEPTH;
 
 #[derive(Debug, Clone, Copy)]
 pub struct TokenCursor<'tokens, 'src> {
@@ -56,6 +58,11 @@ pub enum ParseError<'a> {
         found: TokenKind<'a>,
         span: Span,
     },
+    /// The source exceeds the shared recursive syntax nesting limit.
+    NestingLimitExceeded {
+        span: Span,
+        limit: usize,
+    },
 }
 
 impl<'a> ParseError<'a> {
@@ -82,12 +89,14 @@ impl<'a> ParseReport<'a> {
 
 pub struct Parser<'tokens, 'src> {
     cursor: TokenCursor<'tokens, 'src>,
+    nesting_depth: usize,
 }
 
 impl<'tokens, 'src> Parser<'tokens, 'src> {
     pub fn new(tokens: &'tokens [Token<'src>]) -> Self {
         Self {
             cursor: TokenCursor::new(tokens),
+            nesting_depth: 0,
         }
     }
     pub fn cursor(&self) -> TokenCursor<'tokens, 'src> {
@@ -105,10 +114,17 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
             declarations.push(self.parse_declaration()?);
         }
         let end = self.current_span().map(|s| s.end).unwrap_or(start);
-        Ok(Program {
+        let program = Program {
             declarations,
             span: Span::with_pos(start, end, start_position.0, start_position.1),
-        })
+        };
+        if let Some(span) = excessive_nesting_span(&program) {
+            return Err(ParseError::NestingLimitExceeded {
+                span,
+                limit: MAX_AST_NESTING_DEPTH,
+            });
+        }
+        Ok(program)
     }
 
     /// Parse as much of the program as possible, recovering at stable syntax
@@ -138,13 +154,34 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
         }
 
         let end = self.current_span().map(|s| s.end).unwrap_or(start);
-        ParseReport {
-            program: Program {
-                declarations,
-                span: Span::with_pos(start, end, start_position.0, start_position.1),
-            },
-            errors,
+        let program = Program {
+            declarations,
+            span: Span::with_pos(start, end, start_position.0, start_position.1),
+        };
+        if let Some(span) = excessive_nesting_span(&program) {
+            errors.push(ParseError::NestingLimitExceeded {
+                span,
+                limit: MAX_AST_NESTING_DEPTH,
+            });
         }
+        ParseReport { program, errors }
+    }
+
+    fn with_nesting<T>(
+        &mut self,
+        parse: impl FnOnce(&mut Self) -> Result<T, ParseError<'src>>,
+    ) -> Result<T, ParseError<'src>> {
+        let span = self.current_span().unwrap_or(Span::new(0, 0));
+        if self.nesting_depth >= MAX_AST_NESTING_DEPTH {
+            return Err(ParseError::NestingLimitExceeded {
+                span,
+                limit: MAX_AST_NESTING_DEPTH,
+            });
+        }
+        self.nesting_depth += 1;
+        let result = parse(self);
+        self.nesting_depth -= 1;
+        result
     }
 
     fn synchronize(&mut self, declaration_start: usize) {
@@ -787,6 +824,10 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
     }
 
     fn parse_type(&mut self) -> Result<TypeRef<'src>, ParseError<'src>> {
+        self.with_nesting(|parser| parser.parse_type_inner())
+    }
+
+    fn parse_type_inner(&mut self) -> Result<TypeRef<'src>, ParseError<'src>> {
         let start = self.current_span().map(|s| s.start).unwrap_or(0);
         let name = match self.current() {
             Some(token) => match token.kind {
@@ -837,6 +878,10 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
     }
 
     fn parse_block(&mut self) -> Result<Block<'src>, ParseError<'src>> {
+        self.with_nesting(|parser| parser.parse_block_inner())
+    }
+
+    fn parse_block_inner(&mut self) -> Result<Block<'src>, ParseError<'src>> {
         let open = self.expect(TokenKind::LBrace, "{")?;
         let mut statements = Vec::new();
         while !self.at(TokenKind::RBrace) {
@@ -904,7 +949,7 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
     }
 
     fn parse_expression(&mut self) -> Result<Expression<'src>, ParseError<'src>> {
-        self.parse_binary(0)
+        self.with_nesting(|parser| parser.parse_binary(0))
     }
 
     fn parse_binary(&mut self, min: u8) -> Result<Expression<'src>, ParseError<'src>> {
@@ -929,23 +974,43 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
     }
 
     fn parse_unary(&mut self) -> Result<Expression<'src>, ParseError<'src>> {
-        let op = match self.current().map(|t| t.kind) {
-            Some(TokenKind::Minus) => Some(UnaryOp::Negate),
-            Some(TokenKind::Bang) => Some(UnaryOp::Not),
-            _ => None,
-        };
-        if let Some(operator) = op {
-            let start_span = self.current_span().unwrap();
+        // Collect prefix operators iteratively. Deep unary chains must not
+        // consume one Rust call frame per operator.
+        let mut operators = Vec::new();
+        loop {
+            let operator = match self.current().map(|token| token.kind) {
+                Some(TokenKind::Minus) => Some(UnaryOp::Negate),
+                Some(TokenKind::Bang) => Some(UnaryOp::Not),
+                _ => None,
+            };
+            let Some(operator) = operator else {
+                break;
+            };
+            let span = self.current_span().unwrap_or(Span::new(0, 0));
+            if self.nesting_depth.saturating_add(operators.len()) >= MAX_AST_NESTING_DEPTH {
+                return Err(ParseError::NestingLimitExceeded {
+                    span,
+                    limit: MAX_AST_NESTING_DEPTH,
+                });
+            }
             self.bump();
-            let operand = self.parse_unary()?;
-            let span = span_from_origin(start_span, operand.span().end);
-            return Ok(Expression::Unary {
-                operator,
-                operand: Box::new(operand),
-                span,
-            });
+            operators.push((operator, span));
         }
-        self.parse_postfix()
+
+        self.nesting_depth += operators.len();
+        let parsed = self.parse_postfix();
+        self.nesting_depth -= operators.len();
+        let mut expression = parsed?;
+
+        for (operator, start_span) in operators.into_iter().rev() {
+            let span = span_from_origin(start_span, expression.span().end);
+            expression = Expression::Unary {
+                operator,
+                operand: Box::new(expression),
+                span,
+            };
+        }
+        Ok(expression)
     }
 
     fn parse_postfix(&mut self) -> Result<Expression<'src>, ParseError<'src>> {

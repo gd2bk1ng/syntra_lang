@@ -1,5 +1,12 @@
 use crate::tokens::Span;
 
+/// Maximum recursive nesting depth accepted by parser and AST entry points.
+///
+/// The limit applies to nested type, block, and expression syntax. Structural
+/// preflight uses an iterative traversal so it can reject caller-built ASTs
+/// without consuming the call stack.
+pub const MAX_AST_NESTING_DEPTH: usize = 64;
+
 /// Borrowed syntax tree. Source-bearing fields borrow from the original input.
 #[derive(Debug, PartialEq)]
 pub struct Program<'a> {

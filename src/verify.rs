@@ -271,6 +271,22 @@ impl<'src> SemanticVerifier<'src> {
     pub fn verify_program(mut self, program: &Program<'src>) -> SemanticReport<'src> {
         // Legacy compatibility only. This method intentionally does not create
         // a VerifiedProgram and therefore is not the canonical verification API.
+        // It still accepts caller-constructed ASTs, so it must enforce the same
+        // iterative depth boundary before any recursive verifier traversal.
+        if let Some(span) = crate::nesting::excessive_nesting_span(program) {
+            return SemanticReport {
+                diagnostics: vec![DiagnosticEngine::semantic_error(
+                    self.source,
+                    "SYN1003",
+                    format!(
+                        "maximum AST nesting depth of {} was exceeded",
+                        crate::ast::MAX_AST_NESTING_DEPTH
+                    ),
+                    span,
+                )],
+            };
+        }
+
         self.collect_callable_declarations(program);
 
         for declaration in &program.declarations {

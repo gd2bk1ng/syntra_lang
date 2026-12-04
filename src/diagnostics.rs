@@ -94,6 +94,10 @@ impl DiagnosticEngine {
             ParseError::UnexpectedToken {
                 expected, found, ..
             } => ("SYN1002", format!("expected {expected}, found {found:?}")),
+            ParseError::NestingLimitExceeded { limit, .. } => (
+                "SYN1003",
+                format!("maximum syntax nesting depth of {limit} was exceeded"),
+            ),
         };
 
         let span = match error {
