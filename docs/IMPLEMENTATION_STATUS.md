@@ -968,11 +968,11 @@ The final commit `9bd5ec4` contains only formatting corrections to the R-A30 reg
 R-A30 is bounded audit-consistency validation. It does not establish independent security review, production readiness, host authentication, cryptographic integrity, durable persistence, or proof of external effects.
 ## Cross-cutting system-audit milestones — 2026-12-04
 
-Latest locally verified source checkpoint for this sequence: `75b183503a48027d1a98c352eb808e3cab0fd093` on `r79-adversarial-ledger-identity`. These entries supplement the historical implementation matrix above; they do not replace the separate R-A runtime audit history.
+Latest locally verified source checkpoint for this sequence: `1e7795c09fbf0b71ed88605edf3ffb5d6e41e9c2` on `r79-adversarial-ledger-identity`. SYS-001 through SYS-004 are closed for their reviewed scopes. These entries supplement the historical implementation matrix above; they do not replace the separate R-A runtime audit history.
 
 ### SYS-001 — Bounded recursive front-end processing
 
-**Status: VERIFIED LOCALLY — CLOSED FOR REVIEWED FRONT-END/AST PATHS.** Shared `MAX_AST_NESTING_DEPTH = 64`, parser nesting guards, iterative AST preflight before recursive validation/provenance traversal, and protection for the legacy raw-AST verifier are implemented. Fourteen depth-limit regressions cover parser entry points, mixed nesting, and caller-constructed ASTs. At the SYS-001 checkpoint, all-target tests reported 305 passed; the latest SYS-003 checkpoint below reports 316 passed. This is not a general resource-exhaustion proof and does not enable untrusted execution.
+**Status: VERIFIED LOCALLY — CLOSED FOR REVIEWED FRONT-END/AST PATHS.** Shared `MAX_AST_NESTING_DEPTH = 64`, parser nesting guards, iterative AST preflight before recursive validation/provenance traversal, and protection for the legacy raw-AST verifier are implemented. Fourteen depth-limit regressions cover parser entry points, mixed nesting, and caller-constructed ASTs. At the SYS-001 checkpoint, all-target tests reported 305 passed; the latest SYS-004 checkpoint below reports 319 passed. This is not a general resource-exhaustion proof and does not enable untrusted execution.
 
 ### SYS-002 — Numeric separator and signed integer boundary
 
@@ -982,13 +982,23 @@ Latest locally verified source checkpoint for this sequence: `75b183503a48027d1a
 
 **Status: VERIFIED LOCALLY — CLOSED FOR REVIEWED PARSER/GRAMMAR CONTRACT.** Outer type names require identifiers; numeric generic arguments remain valid, including nested generic forms. No AST/public API redesign was needed. The canonical `compile_source` pipeline rejects malformed numeric outer type names during parsing. Grammar, implementation, and regression tests are synchronized at `75b183503a48027d1a98c352eb808e3cab0fd093`.
 
+### SYS-004 — Source-coordinate integrity
+
+**Status: VERIFIED LOCALLY — CLOSED FOR THE REVIEWED LEXER/PARSER/AST-INVARIANT PATHS.** Production checkpoint `1e7795c09fbf0b71ed88605edf3ffb5d6e41e9c2` (2026-12-04).
+
+Invalid escape spans now retain the escape sequence's own line and column, including in multiline strings. Parser-created parameter, type-reference, statement, symbolic-expression, and self-modification spans derive coordinates from their originating token rather than hard-coded `(1, 1)` values. Structural validation recomputes one-based line and Unicode-character column coordinates from source byte offsets and rejects inconsistent caller-built AST metadata with `SourcePositionMismatch`. The public `Span` representation is unchanged.
+
+Three regression paths first reproduced the defects: multiline invalid-escape coordinates, parser-generated coordinates across multiline/nested syntax, and rejection of a caller-mutated AST span with inconsistent coordinates. The parser regression also validates the complete generated AST through `validate_program_invariants`.
+
 ### Latest maintainer-reported verification
 
-On the synchronized R79 branch at `75b1835`:
-- `cargo test --test parser_hardening`: **19 passed, 0 failed**.
+On the synchronized R79 branch at `1e7795c`:
+- Focused invalid-escape, parser-span, and caller-AST coordinate regressions: **1 passed each**.
+- `cargo test --test parser_hardening`: **20 passed, 0 failed**.
+- `cargo test --test invariant_hardening`: **12 passed, 0 failed**.
 - `cargo check --all-targets`: **PASS**.
-- `cargo clippy --all-targets --all-features -- -D warnings`: **PASS**.
-- `cargo test --all-targets`: **316 passed, 0 failed** (168 library tests and 148 integration tests).
+- `cargo clippy --all-targets --all-features -- -D warnings`: **PASS**, with warnings denied.
+- `cargo test --all-targets`: **319 passed, 0 failed** (169 library tests and 150 integration tests).
 - `git diff --check`: **PASS**.
 - Working tree: no tracked local changes; intentionally untracked `Cargo.lock` preserved.
 
