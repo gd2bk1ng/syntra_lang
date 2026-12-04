@@ -927,7 +927,6 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
         }
         if self.at_word("return") {
             let start_token = *self.expect_word("return")?;
-            let start = start_token.span.start;
             let value = self.parse_expression()?;
             let semi = self.expect(TokenKind::Semicolon, ";")?;
             return Ok(Statement::Return {
@@ -937,7 +936,6 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
         }
         if self.at_word("backtrack") {
             let start_token = *self.expect_word("backtrack")?;
-            let start = start_token.span.start;
             let body = self.parse_block()?;
             return Ok(Statement::Backtrack {
                 span: span_from_origin(start_token.span, body.span.end),
@@ -1097,7 +1095,6 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
                 if name == "modify" && self.peek_kind(1) == Some(TokenKind::LParen) =>
             {
                 let origin = token.span;
-                let start = origin.start;
                 self.bump();
                 self.expect(TokenKind::LParen, "(")?;
                 let target = self.expect_identifier()?;
