@@ -25,9 +25,15 @@ It is designed to remain independently useful and cooperate with the wider Syntr
 
 The long-term design is model-agnostic. OpenAI, Anthropic, Gemini, local models, Ollama, llama.cpp, OpenAI-compatible services, and future providers are possible integrations at the infrastructure layer—not dependencies of the language or its application logic.
 
+## Product interfaces
+
+SyntraLang is **library-first**. Rust projects can consume the canonical crate as a dependency. Python bindings are planned as a thin interface to the same Rust implementation, and an official syntralang CLI is planned as a separate library consumer. Neither the Python package nor a supported standalone CLI is implemented or shipped yet. Syntra Kernel remains optional; other hosts provide their own trusted enforcement. See [Product and Integration Strategy](docs/PRODUCT_AND_INTEGRATION_STRATEGY.md).
+
+The lexer demonstration lives in examples/lexer_demo.rs; it is not a shipped executable. The package disables implicit binary discovery so a future CLI must be explicitly declared and reviewed.
+
 ## Current implementation
 
-The latest verified implementation checkpoints include SYS-007 policy validation and SYS-008 runtime-retention quotas. On `sys-008-runtime-retention`, the maintainer reported **362 tests passed, 0 failed** (176 library + 186 integration), plus `cargo check --all-targets`, Clippy with all targets/features and `-D warnings`, scoped rustfmt checks, and `git diff --check` at the SYS-008 documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288`. SYS-009 adds branch-wide CI, a Rust 1.95 MSRV, and repository governance. The exact governance head `592da82563c915b1a8231908c39e604084196e64` passed GitHub Actions run #394 (push) and #395 (pull request) on both Rust 1.95.0 and stable. The latest complete-range formatting-gate correction passed both required toolchain lanes on exact PR head `0dd634191ae4a4f8057c755bd26b96dccbbeaa55` in GitHub Actions run #471. The repository remains pre-alpha; CI and bounded audit results do not establish production readiness, trusted-host enforcement, or independent security review.
+The latest locally reported implementation checkpoint before SYS-009 integration recorded **362 tests passed, 0 failed** (176 library + 186 integration), plus all-target check, Clippy with warnings denied, scoped rustfmt, and `git diff --check` at SYS-008 documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288`. SYS-009 integrated protected-main governance and dual-toolchain CI. SYS-010 is updating supply-chain controls and product documentation; its CI/security checks must pass on the exact resulting branch head before closure. The repository remains pre-alpha; CI and bounded audits do not establish production readiness, trusted-host enforcement, or independent security review.
 
 | Area | Status | Meaning |
 |---|---|---|
