@@ -92,9 +92,12 @@ This roadmap is directional, not a delivery-date promise. A stage is complete on
 
 - [ ] Define minimal interpreter/backend contract.
 - [ ] Establish deterministic execution and resource-limit tests.
-- [ ] Add CLI and source formatter.
-- [ ] Add LSP and editor integrations.
+- [ ] Maintain the Rust library as the canonical dependency surface; define compatibility/versioning policy before promising API stability.
+- [ ] Design Python bindings as a thin interface to the Rust core, with ownership/error/conformance contracts; do not duplicate language semantics.
+- [ ] Build the official CLI as an explicit binary target consuming the Rust library; define input/output, exit-code, and packaging contracts.
+- [ ] Add source formatter, LSP, and editor integrations.
 - [ ] Define standard library and package/distribution story.
+- [ ] Generate and retain an SBOM for each supported distributable artifact, tied to the exact source commit and artifact.
 - [ ] Build examples and migration guides.
 
 ## Stage 6 — Syntra ecosystem interoperability
