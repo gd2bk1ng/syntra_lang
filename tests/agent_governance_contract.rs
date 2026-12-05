@@ -2,14 +2,13 @@
 
 use syntra_lang::engine::identity::CapabilityId;
 use syntra_lang::engine::{
-    CapabilityRuntimeError, CapabilityInstanceState, RuntimeAuditEventKind, RuntimeCoordinator,
+    CapabilityInstanceState, CapabilityRuntimeError, RuntimeAuditEventKind, RuntimeCoordinator,
 };
 use syntra_lang::{
     CognitiveIrProgram, ExecutionPolicyValidationError, SemanticProgram, compile_source,
 };
 
-const SOURCE: &str =
-    "intent release { goal deploy { description \"ship\" } }";
+const SOURCE: &str = "intent release { goal deploy { description \"ship\" } }";
 
 fn verified_program() -> CognitiveIrProgram<'static> {
     let verified = compile_source(SOURCE).expect("fixture source must verify");
@@ -97,7 +96,10 @@ fn foreign_host_authority_is_rejected_without_runtime_mutation() {
     let capability = runtime
         .grant_capability(&host_authority, invocation, CapabilityId::ReadFile)
         .unwrap();
-    assert_eq!(runtime.capability_ledger_version(), ledger_version_before + 1);
+    assert_eq!(
+        runtime.capability_ledger_version(),
+        ledger_version_before + 1
+    );
     assert_eq!(
         runtime.capability_instance(capability).unwrap().state(),
         CapabilityInstanceState::Available

@@ -5,18 +5,17 @@
 //! runtime audit. It does not execute an agent, invoke a model, or perform
 //! filesystem/network effects.
 
+use syntra_lang::engine::RuntimeCoordinator;
 use syntra_lang::engine::identity::CapabilityId;
-use syntra_lang::engine::{RuntimeAuditEventKind, RuntimeCoordinator};
 use syntra_lang::{CognitiveIrProgram, ExecutionPolicy, SemanticProgram, compile_source};
 
-const SOURCE: &str =
-    "intent release { goal deploy { description \"ship\" } }";
+const SOURCE: &str = "intent release { goal deploy { description \"ship\" } }";
 
 fn main() {
     // 1. Compile source through the canonical verified pipeline.
     let verified = compile_source(SOURCE).expect("reference source must verify");
     let semantic = SemanticProgram::from_verified(&verified);
-    let mut program = CognitiveIrProgram::from_semantic(semantic);
+    let program = CognitiveIrProgram::from_semantic(semantic);
 
     // 2. Validate the declarative policy. This checks internal consistency;
     // it does not enforce restrictions on an external host.
@@ -33,9 +32,8 @@ fn main() {
     println!("Contradictory local/network policy: rejected");
 
     // 4. Bind the verified program's provenance to a fresh runtime coordinator.
-    let (mut runtime, host_authority) =
-        RuntimeCoordinator::new_with_host_provision_manager()
-            .expect("runtime coordinator must initialize");
+    let (mut runtime, host_authority) = RuntimeCoordinator::new_with_host_provision_manager()
+        .expect("runtime coordinator must initialize");
     let binding = runtime
         .bind_cognitive_ir(&program)
         .expect("fresh runtime must accept one program binding");
@@ -68,7 +66,10 @@ fn main() {
     }
 
     println!("Capability instance: {:?}", capability);
-    println!("Audit observations retained: {}", runtime.audit_events().len());
+    println!(
+        "Audit observations retained: {}",
+        runtime.audit_events().len()
+    );
     println!("Reference integration completed; no external effect was performed.");
 
     // Keep the policy type visible as part of the minimal public integration
