@@ -70,3 +70,14 @@ Create a focused branch from current main, state the invariant or behavior being
 ## Verification discipline
 
 Run formatting, check, tests, and Clippy. Record exact commit, toolchain, commands, and results. A command being started is not evidence of success; never claim green status without output from the exact commit.
+
+## Integration and adoption principles
+
+- Integrate the canonical Rust library rather than reimplementing language semantics.
+- Keep provider selection and inference in the application or downstream infrastructure.
+- Supply a trusted host for real authorization and enforcement; static verification is not enforcement.
+- Do not require Syntra Kernel, Syntra OS, hosted accounts, network access, or paid model APIs.
+- Keep examples reproducible and document exact supported contracts.
+- Measure integration time, dependency footprint, resource use, and failure behavior before making comparative claims.
+
+SyntraLang is an independently adoptable open-source foundation. The wider Syntra Kernel, Syntra OS, and Cognitive Cooperation research direction remains optional and separately versioned. See [Commercial and Ecosystem Strategy](../docs/COMMERCIAL_STRATEGY.md).

@@ -33,7 +33,7 @@ The lexer demonstration lives in examples/lexer_demo.rs; it is not a shipped exe
 
 ## Current implementation
 
-The latest locally reported implementation checkpoint before SYS-009 integration recorded **362 tests passed, 0 failed** (176 library + 186 integration), plus all-target check, Clippy with warnings denied, scoped rustfmt, and `git diff --check` at SYS-008 documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288`. SYS-009 integrated protected-main governance and dual-toolchain CI. SYS-010 is updating supply-chain controls and product documentation; its CI/security checks must pass on the exact resulting branch head before closure. The repository remains pre-alpha; CI and bounded audits do not establish production readiness, trusted-host enforcement, or independent security review.
+The latest locally reported implementation checkpoint before SYS-009 integration recorded **362 tests passed, 0 failed** (176 library + 186 integration), plus all-target check, Clippy with warnings denied, scoped rustfmt, and `git diff --check` at SYS-008 documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288`. SYS-009 integrated protected-main governance and dual-toolchain CI. SYS-010 product architecture and supply-chain assurance merged through PR #10 (merge commit 6295e8c8b6144f3ff8a2ef899ec85b29538d087e). SEC-02 CodeQL SAST merged through PR #12 (merge commit `77ff133675e05e4072b0be144c4203e18521ae56`). Exact-head CodeQL analyses for Rust and GitHub Actions, CI, and supply-chain checks passed; the maintainer reviewed the Code Scanning findings view and reported no findings. The repository remains pre-alpha; CI and bounded audits do not establish production readiness, trusted-host enforcement, or independent security review.
 
 | Area | Status | Meaning |
 |---|---|---|
@@ -109,6 +109,12 @@ Existing model providers remain useful and replaceable. **Syntra extends intelli
 
 The IR includes CPU, memory, latency, energy, and cost budgets. These allow a future Kernel planner to evaluate work against actual device constraints, including fanless systems. SyntraLang does not assume every task needs an LLM: deterministic computation, cached results, memory retrieval, local inference, hybrid execution, and remote inference remain distinct strategies for the Kernel to select. The selection engine and hardware measurement are not implemented in this crate.
 
+## Open-source foundation and commercial direction
+
+SyntraLang's language core remains open source and independently adoptable. The project may build paid developer tooling, hosted management, enterprise governance, private deployment, integration, and support offerings around the foundation—but basic language use must not require a paid service, model API, Syntra Kernel, or Syntra OS. The first commercial hypothesis is an AI agent reliability and governance toolkit; it is not an implemented product or a claim of market validation. See [Commercial and Ecosystem Strategy](docs/COMMERCIAL_STRATEGY.md).
+
+SyntraLang should stand on its own while Syntra OS, Syntra Kernel, and the wider Cognitive Cooperation vision remain part of the long-term research ecosystem. Those projects are connected by explicit contracts, not mandatory dependencies.
+
 ## Repository boundaries
 
 - **SyntraLang:** syntax, AST, validation, semantic verification, normalized semantic model, provider-neutral Cognitive IR, language/runtime contracts.
@@ -119,7 +125,7 @@ Kernel integration should use explicit, versioned contracts rather than provider
 
 ## Documentation
 
-Start with the [documentation index](docs/README.md): [Getting Started](docs/GETTING_STARTED.md) · [Language Reference](docs/LANGUAGE_REFERENCE.md) · [Architecture](docs/ARCHITECTURE.md) · [Implementation Status](docs/IMPLEMENTATION_STATUS.md) · [Cognitive Compilation Contract](docs/COGNITIVE_COMPILATION_CONTRACT.md) · [Language Contract](docs/SYNTRALANG_LANGUAGE_CONTRACT.md) · [Roadmap](docs/ROADMAP.md) · [FAQ](docs/FAQ.md).
+Start with the [documentation index](docs/README.md): [Getting Started](docs/GETTING_STARTED.md) · [Language Reference](docs/LANGUAGE_REFERENCE.md) · [Architecture](docs/ARCHITECTURE.md) · [Implementation Status](docs/IMPLEMENTATION_STATUS.md) · [Cognitive Compilation Contract](docs/COGNITIVE_COMPILATION_CONTRACT.md) · [Language Contract](docs/SYNTRALANG_LANGUAGE_CONTRACT.md) · [Roadmap](docs/ROADMAP.md) · [Commercial Strategy](docs/COMMERCIAL_STRATEGY.md) · [FAQ](docs/FAQ.md).
 
 Current engineering review: [System Audit](docs/SYSTEM_AUDIT.md) · [R79 Adversarial Runtime Audit](docs/R79_ADVERSARIAL_AUDIT.md).
 

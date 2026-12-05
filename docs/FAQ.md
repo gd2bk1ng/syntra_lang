@@ -59,3 +59,23 @@ SyntraLang is the independent language and semantic-contract repository. Syntra 
 ## Why is there historical Astra material?
 
 SyntraLang evolved from earlier Astra experiments. Historical source is retained for research and recovery; current SyntraLang contracts define the active project.
+
+## Is SyntraLang open source if the project eventually makes money?
+
+Yes. The strategic commitment is to keep the language core openly available and independently usable. Potential paid offerings would sit around it: developer tooling, hosted management, enterprise administration, deployment assistance, integration, and support. No paid product or service is currently promised or required to use the core.
+
+## Do I need Syntra Kernel or Syntra OS to use SyntraLang?
+
+No. SyntraLang is intended to stand on its own. Syntra Kernel is one optional trusted host; Syntra OS is a wider integrated cognitive operating-environment research direction. Other adopters can integrate SyntraLang with their own applications, models, and trusted host enforcement.
+
+## What is the first commercial product?
+
+The first hypothesis is an AI agent reliability and governance toolkit: integration/conformance tools, policy and execution evidence inspection, and later optional hosted or enterprise workflows. This is a proposal, not an implemented product or validated market demand. The project intends to prove value with independent developers and reproducible benchmarks first.
+
+## Is SyntraLang HIPAA or PHIPA compliant?
+
+No compliance claim is made. Language-level policies and audit foundations do not make a deployment compliant. Healthcare offerings, if pursued, would require jurisdiction-specific legal, privacy, security, vendor, contractual, and operational review. US HIPAA and Ontario PHIPA are distinct regimes.
+
+## What is the Syntra Execution Record?
+
+It is an exploratory proposal for a portable record that could distinguish intent, context provenance, policy evaluation, authorization, capability lifecycle, trusted-host enforcement, human approval, and observed outcome. It is not implemented. Any future format must address privacy, redaction, identity, integrity, retention, and verification semantics before being relied on.

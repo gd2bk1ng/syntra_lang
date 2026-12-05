@@ -17,11 +17,26 @@ This roadmap is directional, not a delivery-date promise. A stage is complete on
 - [x] Pin every third-party GitHub Action currently used by CI and supply-chain workflows to reviewed full commit SHAs; retain upstream version/tag comments and Dependabot updates.
 - [x] Keep `GITHUB_TOKEN` permissions read-only by default; current workflows require no write token.
 - [x] Add scheduled and PR-triggered `cargo audit` and `cargo deny` checks. Advisory exceptions default to none; any future exception requires a scoped rationale, expiry/review date, and maintainer review.
-- [x] SEC-02: add CodeQL SAST for Rust and GitHub Actions workflows. Exact-head CodeQL, CI, and supply-chain workflows passed; the maintainer reviewed the PR's Code Scanning alerts and reported no findings. Uses the no-cost public-repository CodeQL and standard-runner path, without paid add-ons or larger runners.
+- [x] SEC-02: add CodeQL SAST for Rust and GitHub Actions workflows. PR #12 merged as `77ff133675e05e4072b0be144c4203e18521ae56`; exact-head Rust and Actions analyses, CI, and supply-chain checks passed. The maintainer reviewed the Code Scanning findings view and reported no findings. The public-repository workflow uses standard runners without paid add-ons or larger runners.
 - [ ] Generate and retain a machine-readable SBOM for the first supported distributable release. No supported CLI or release artifact exists yet; do not publish an SBOM detached from a defined artifact or imply it is provenance attestation.
 - [x] Configure `.github/dependabot.yml` for Cargo dependencies and GitHub Actions; updates must pass the same CI and supply-chain gates.
 - [x] `main` is protected by the verified `Protect main` ruleset with required dual-toolchain CI, strict up-to-date checks, no bypass actors, and force-push/deletion restrictions. Code-owner approval remains intentionally unrequired while the project has one maintainer; revisit when independent reviewers exist. No release branch currently exists.
 - [ ] Treat SOC 2 change-management and ISO/IEC 27001 control mappings as engineering evidence objectives, not a certification or compliance claim.
+
+## Stage 0.5 — Adoption, integration, and commercial validation
+
+This stage is strategic and does not authorize premature hosted infrastructure or proprietary restrictions. Keep the core open source and validate the developer experience before building commercial services.
+
+- [ ] Publish and maintain an independently usable Rust-library quick start with a minimal end-to-end application integration.
+- [ ] Define the supported integration boundary between SyntraLang, an adopter's model provider, and the adopter's trusted host.
+- [ ] Design a conformance test suite for language contracts and host integration points; distinguish policy evaluation from actual host enforcement.
+- [ ] Establish an integration example using an existing model provider without making that provider a dependency of the language crate.
+- [ ] Measure time-to-first-integration, dependency footprint, resource use, latency, and failure behavior.
+- [ ] Publish benchmark methodology and reproducible baseline results before making comparative performance or safety claims.
+- [ ] Conduct external developer discovery and obtain feedback from independent adopters.
+- [ ] Identify one narrow agent reliability/governance workflow with measurable user value before building hosted services.
+- [ ] Evaluate paid developer tooling, hosted evidence/policy management, enterprise support, and private deployment only after demand is demonstrated.
+- [ ] Preserve the ability to use SyntraLang without Syntra Kernel, Syntra OS, a hosted account, or a paid model API.
 
 ## Stage 1 — Lexical and source model
 
@@ -135,7 +150,7 @@ The six-pattern design is **DESIGN ONLY**. It does not mark any of the six capab
 
 ## Security, privacy, and open-source assurance alignment
 
-SYS-010 supply-chain controls are merged and verified through PR #10; SEC-02 CodeQL SAST for Rust and GitHub Actions is implemented and verified through the exact-head checks and maintainer-reviewed alert triage. These controls are intended to improve engineering evidence and prepare for independent assessment against relevant SOC 2, ISO/IEC 27001, HIPAA privacy/security obligations where legally applicable, and OpenSSF best practices. **A roadmap checklist is not certification, attestation, legal advice, or proof of HIPAA applicability/compliance.** A qualified compliance/privacy review is required before making any such claim.
+SYS-010 supply-chain controls are being implemented and verified on the dedicated branch; do not mark the audit closed until its exact-head checks pass. These controls are intended to improve engineering evidence and prepare for independent assessment against relevant SOC 2, ISO/IEC 27001, HIPAA privacy/security obligations where legally applicable, and OpenSSF best practices. **A roadmap checklist is not certification, attestation, legal advice, or proof of HIPAA applicability/compliance.** A qualified compliance/privacy review is required before making any such claim.
 
 - **Change management / supply chain (Stage 0; SYS-009/SYS-010):** active default-branch ruleset and dual-toolchain PR CI are verified. Remaining work includes code ownership, pinned CI actions, dependency/advisory automation, Dependabot review, and SBOM provenance.
 - **Privacy / zero-egress (SYS-005/SYS-006):** terminal diagnostic rendering and unexpected-token payload reduction are implemented for the reviewed SYS-005 scope. Broader data minimization for future logs, telemetry, crash reports, and observer-safe introspection remains open. Preserve no implicit network/provider access, explicit machine-verifiable local-only/network-disabled/paid-services-disabled/audit-required policy, and downstream enforcement by Kernel/SMAL. SyntraLang itself must not collect, transmit, or persist sensitive payloads merely to produce diagnostics or telemetry.
@@ -143,3 +158,16 @@ SYS-010 supply-chain controls are merged and verified through PR #10; SEC-02 Cod
 - **Scope boundary:** implement language-level declarations, validation, and conformance tests without provider SDKs, mandatory network access, paid services, or runtime bloat. Host enforcement, secure storage, data residency, and operational compliance controls belong to Syntra Kernel/SMAL and deployment infrastructure.
 
 The compliance alignment work must remain staged, measurable, and compatible with offline operation on constrained devices.
+
+## Long-term ecosystem and research direction
+
+These are strategic research directions, not commitments that the corresponding systems exist in this repository.
+
+- [ ] Explore a portable execution-evidence record that distinguishes model assertions, language verification, policy decisions, trusted-host enforcement, and observed outcomes.
+- [ ] Research interoperable AI-agent reliability and governance tooling across model providers and independent host environments.
+- [ ] Evaluate regulated-industry integration requirements only with qualified legal, privacy, security, and operational review; never claim HIPAA/PHIPA compliance from language features alone.
+- [ ] Explore private, on-premises, disconnected, and constrained-hardware deployment patterns without mandatory paid inference services.
+- [ ] Maintain SyntraLang as an independently adoptable foundation while Syntra Kernel and Syntra OS continue as separate, optional parts of the broader Cognitive Cooperation research ecosystem.
+- [ ] Pursue research partnerships, grants, and other funding only with concrete technical evidence, a defined project scope, and sustainable cost controls.
+
+See [Commercial and Ecosystem Strategy](COMMERCIAL_STRATEGY.md).

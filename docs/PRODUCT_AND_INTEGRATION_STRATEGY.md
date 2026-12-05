@@ -53,3 +53,29 @@ When the CLI becomes a supported distributable, evaluate a workspace split or ex
 5. Add further language interfaces only when real consumers justify them.
 
 This is a product direction, not a claim that Python bindings, a production CLI, a stable API, or release packages already exist.
+
+## Open-source and commercial product boundary
+
+SyntraLang remains an open-source foundation. The commercial strategy is to sell operational value around the foundation rather than proprietary access to the language core.
+
+Potential future offerings include developer integration/conformance tooling, hosted policy and evidence management, enterprise administration, private/on-premises deployment assistance, scoped integrations, training, and support. These are proposals, not currently available products, pricing, service commitments, or evidence of product-market fit. Basic SyntraLang adoption must not require a paid model provider, hosted Syntra service, Syntra Kernel, or Syntra OS.
+
+The first commercial hypothesis is an AI agent reliability and governance toolkit. Validate demand with a reproducible end-to-end integration and external users before building a hosted platform.
+
+See [Commercial and Ecosystem Strategy](COMMERCIAL_STRATEGY.md) for customer hypotheses, revenue models, benchmark requirements, funding principles, and staged validation.
+
+## Developer adoption contract
+
+Developer integration is a product requirement:
+- Rust remains the canonical implementation.
+- Python bindings must be a thin bridge to the same Rust core.
+- The CLI remains a separate library consumer.
+- Provider and host integrations are added only for concrete consumers.
+- Examples must preserve the distinction between model output, language verification, policy evaluation, trusted-host authorization/enforcement, and observed outcome.
+- No integration should silently introduce paid APIs, network access, or a dependency on Syntra Kernel/OS.
+
+A future conformance suite should test supported contracts and failure behavior across independent hosts. It must not imply that passing language-level tests proves external host enforcement.
+
+## Ecosystem continuity
+
+SyntraLang must be independently useful. Syntra Kernel is an optional trusted host; Syntra OS is a potential integrated cognitive operating environment; both remain part of the larger Cognitive Cooperation research direction. Neither is a required dependency for customers adopting SyntraLang. Preserve repository boundaries and evolve shared contracts deliberately.
