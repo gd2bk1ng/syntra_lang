@@ -307,7 +307,7 @@ The canonical decision and delivery order are documented in docs/PRODUCT_AND_INT
 ### Supply-chain findings and remediation
 
 1. **Mutable GitHub Action references:** pinned the current CI actions to full immutable commit SHAs. Current reviewed pins:
-   - actions/checkout v4.2.2: 11bd71901bbe5b1630ceea73d27597364c9af683
+   - actions/checkout v7.0.0: 9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
    - dtolnay/rust-toolchain master snapshot (2026-11-15): df2a88e9fe4098bad09cb42c3dec7187f15861fc
    - Swatinem/rust-cache v2.9.3: d1527c8f67ef9af357290475d4af4b0fab8f12e0
    Upstream version/tag comments remain beside each pin. Dependabot monitors GitHub Actions updates.
