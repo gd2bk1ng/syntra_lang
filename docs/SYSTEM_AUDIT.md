@@ -1,6 +1,6 @@
 # SyntraLang System Audit
 
-**Status (updated 2026-12-05):** SYS-001 through SYS-008 are closed for their approved bounded contracts. SYS-009 repository governance is integrated and verified. SYS-010 product architecture and supply-chain assurance is MERGED and VERIFIED through PR #10 (merge commit `6295e8c8b6144f3ff8a2ef899ec85b29538d087e`). SEC-02 static application security testing is IN PROGRESS on `sec-02-codeql-sast`; exact-head CodeQL results and finding triage remain pending. SYS-011 observer-safe introspection/data minimization remains a separate planned audit.
+**Status (updated 2026-12-05):** SYS-001 through SYS-008 are closed for their approved bounded contracts. SYS-009 repository governance is integrated and verified. SYS-010 product architecture and supply-chain assurance is MERGED and VERIFIED through PR #10 (merge commit `6295e8c8b6144f3ff8a2ef899ec85b29538d087e`). SEC-02 static application security testing is VERIFIED on `sec-02-codeql-sast`: exact-head Rust and GitHub Actions CodeQL analyses completed successfully, and the maintainer reviewed the PR's Code Scanning alerts with no findings reported. SYS-011 observer-safe introspection/data minimization remains a separate planned audit.
 **Source snapshot reviewed:** SYS-008 runtime-retention implementation at `04de02588858edee5f78227615cd85273fc54d16` on `sys-008-runtime-retention`, with the exact SYS-008 documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288` used as the comparison baseline.
 **Documentation/governance snapshot:** SYS-009 was merged through PR #9 as `ee247966796f33a3887111e06f15b1c703328d6c`. SYS-010 was merged through PR #10 from exact head `4fa213f07c0839520a3ccead3d62684a6ef1c7ae` as `6295e8c8b6144f3ff8a2ef899ec85b29538d087e`; local verification and all six GitHub checks passed on that PR head. The active `Protect main` ruleset (ID `28747414`) and declared Rust 1.95 MSRV are verified. Full-repository formatting cleanup and independent external review remain separate limitations; this audit is not a security certification.
 **Scope:** lexer, parser, AST, structural validation, semantic verification, provenance, semantic model, Cognitive IR, runtime/audit/capability boundaries, project documentation, CI, branches, pull requests, and repository settings.
@@ -334,7 +334,7 @@ The canonical decision and delivery order are documented in docs/PRODUCT_AND_INT
 
 ## SEC-02 — Static application security testing (SAST)
 
-**Status:** IN PROGRESS — implementation is on branch `sec-02-codeql-sast`. Do not mark complete until the exact branch head passes CodeQL analysis and all findings are triaged.
+**Status:** VERIFIED — implementation is on branch `sec-02-codeql-sast`. Exact-head CI, supply-chain, and CodeQL workflows passed; the maintainer reviewed the PR's Code Scanning alerts and reported no findings.
 
 ### Scope and implementation
 
@@ -347,8 +347,8 @@ The canonical decision and delivery order are documented in docs/PRODUCT_AND_INT
 
 ### Verification and limitations
 
-- The workflow has not yet been run on this branch at the time of this documentation update; exact-head CI and CodeQL results are pending.
-- Initial alerts must be reviewed and classified. Do not suppress findings merely to obtain a green check; document any justified narrow exclusions.
+- Exact-head PR checks completed successfully: CI, supply-chain, and CodeQL workflows all passed on `c754d439831f1f092f0ec9bf4609c1a9d848358b`.
+- The maintainer reviewed the Code Scanning alerts for this pull request and reported no findings. No alert suppressions or exclusions were added.
 - CodeQL is static analysis. It does not replace fuzzing/adversarial tests, DAST when a network-facing service exists, IAST evaluation, trusted-host enforcement, or independent security review.
 - No claim of vulnerability-free software or production readiness is made.
 
