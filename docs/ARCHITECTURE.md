@@ -2,13 +2,19 @@
 
 Status: **integrated foundational architecture — pre-alpha; source checkpoint verified**
 
-Historical integration baseline: `de131804545a373378e0f8fab829bd0a65815efb` passed formatting, check, all-target tests (200 passed), and Clippy on the maintainer's 8 GB fanless Linux rig using rustc/cargo 1.99.1; GitHub Actions run #350 passed on that exact commit. Subsequent runtime and policy audits SYS-001 through SYS-008 are recorded in [Implementation Status](IMPLEMENTATION_STATUS.md) and [System Audit](SYSTEM_AUDIT.md). At the SYS-008 documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288`, the maintainer reported 362 all-target tests passing, plus all-target check, Clippy with warnings denied, scoped rustfmt, and `git diff --check`. The SYS-009 governance branch adds Rust 1.95/stable CI and an active `Protect main` ruleset; its latest complete-range formatting-gate correction is awaiting fresh CI. These records are not production-readiness or security certification. These records are not production-readiness or security certification.
+Historical integration baseline: `de131804545a373378e0f8fab829bd0a65815efb` passed formatting, check, all-target tests (200 passed), and Clippy on the maintainer's 8 GB fanless Linux rig using rustc/cargo 1.99.1; GitHub Actions run #350 passed on that exact commit. Subsequent runtime and policy audits SYS-001 through SYS-008 are recorded in [Implementation Status](IMPLEMENTATION_STATUS.md) and [System Audit](SYSTEM_AUDIT.md). At the SYS-008 documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288`, the maintainer reported 362 all-target tests passing, plus all-target check, Clippy with warnings denied, scoped rustfmt, and `git diff --check`. SYS-009 integrated Rust 1.95/stable CI and the active Protect main ruleset. SYS-010 supply-chain and product-architecture work is tracked on its focused branch; no production-readiness or security certification is implied.
 
 ## Purpose and separation
 
 SyntraLang is the language and semantic-contract layer of the Syntra ecosystem. It describes intent, cognitive requirements, and execution constraints without owning foundation-model inference or provider infrastructure.
 
 The repository is independently useful. It must not require a developer to replace an existing model provider, adopt a paid API, or use Syntra Kernel. Kernel integration is an optional downstream consumer of stable language and IR contracts.
+
+## Product interfaces
+
+The canonical Rust library is the primary product interface. Other Rust projects may import it as a dependency. Planned Python bindings must call the same Rust implementation rather than reproduce language semantics. A first-party syntralang CLI is also planned as a separate consumer of the library; it is not yet implemented or shipped. See [Product and Integration Strategy](PRODUCT_AND_INTEGRATION_STRATEGY.md) for the approved surface boundaries, packaging order, and lockfile decision.
+
+The current lexer demonstration is kept under examples/lexer_demo.rs. The package disables implicit binary discovery; a future supported CLI must be declared as an explicit Cargo binary target and reviewed as a distinct product surface.
 
 ## Canonical source pipeline
 

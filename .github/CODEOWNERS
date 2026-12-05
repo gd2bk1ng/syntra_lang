@@ -1,0 +1,8 @@
+# Current single maintainer owns security-sensitive source and repository policy.
+# CODEOWNERS does not itself require approval; branch rules must enable code-owner review.
+/.github/ @gd2bk1ng
+/Cargo.toml @gd2bk1ng
+/deny.toml @gd2bk1ng
+/src/ @gd2bk1ng
+/docs/ @gd2bk1ng
+/SECURITY.md @gd2bk1ng

@@ -2,6 +2,10 @@
 
 Historical baseline: the general implementation matrix below was last reconciled against `docs-and-publication-integration` at source checkpoint `de131804545a373378e0f8fab829bd0a65815efb` on 2026-11-29. The R79 and cross-cutting audit sections at the end record newer runtime-authority, front-end, and semantic/IR proof-state hardening checkpoints. Historical verification records are retained as historical records and must not be mistaken for the latest branch state. Current cross-cutting source-level findings and repository-governance risks are tracked in [`docs/SYSTEM_AUDIT.md`](SYSTEM_AUDIT.md).
 
+## Product interface direction
+
+The canonical product surface is the Rust library. Rust applications may import the crate directly. Python bindings are planned as a thin bridge to the same Rust implementation; an official CLI is planned as a separate consumer of the library. Neither Python bindings nor a supported/shipped CLI currently exists. The lexer demonstration is an example target, not a product binary. See [Product and Integration Strategy](PRODUCT_AND_INTEGRATION_STRATEGY.md).
+
 ## Status definitions
 
 - **Implemented foundation:** code and a bounded contract exist; production completeness is not implied.
@@ -32,7 +36,10 @@ Historical baseline: the general implementation matrix below was last reconciled
 | Adaptive execution planner and strategy learning | Not implemented here | Kernel responsibility |
 | Hardware/thermal/energy telemetry | Not implemented here | Kernel responsibility |
 | Complete compiler backend/interpreter | Not implemented | Future stage |
-| CLI, formatter, LSP, package manager | Not implemented | Future developer tooling |
+| Rust library | Implemented foundation | Canonical language and compiler-facing API; pre-alpha, no stable compatibility promise |
+| Python bindings | Planned / not implemented | Must reuse the canonical Rust implementation; no separate semantic implementation |
+| Official CLI | Planned / not implemented | Separate explicit binary target consuming the Rust library; no shipped executable |
+| Formatter, LSP, package manager | Not implemented | Future developer tooling |
 
 
 
@@ -1084,7 +1091,18 @@ The CI workflow runs on every branch push and pull requests targeting `main`. It
 
 The previous exact governance head `592da82563c915b1a8231908c39e604084196e64` passed GitHub Actions push run #394 and pull-request run #395 in both toolchain lanes. The newer complete-range workflow also passed both toolchain lanes on exact PR head `0dd634191ae4a4f8057c755bd26b96dccbbeaa55` in run #471.
 
-PR #9 remains a draft integration candidate. It reports 68 changed files and 665 commits of ancestry relative to `main`; relative to the verified SYS-008 documentation checkpoint, the governance delta is five files. The PR has not been merged. No changes to `main` are made by this work.
+PR #9 was merged into `main` on 2026-12-04 as merge commit `ee247966796f33a3887111e06f15b1c703328d6c`. SYS-009 is integrated; SYS-010 is the current focused follow-up.
 
 **Remaining limits:** inherited formatting differences remain outside the scoped changed-file gate; no complete-repository formatting pass, independent external security review, or production readiness is claimed.
 
+
+
+## SYS-010 product architecture and supply-chain checkpoint
+
+**Status:** IN PROGRESS on branch sys-010-supply-chain-and-product-architecture, based on main merge commit ee247966796f33a3887111e06f15b1c703328d6c.
+
+The approved product direction is Rust-first and library-first, with Python bindings planned over the same Rust core and a first-party CLI planned as a separate library consumer. The current lexer demonstration was moved to examples/lexer_demo.rs and implicit binary discovery was disabled. This makes the package explicitly library-first; no Python package or supported CLI is claimed.
+
+Supply-chain work adds immutable SHA pins for the GitHub Actions used by CI, weekly Dependabot updates for Cargo and GitHub Actions, CODEOWNERS for sensitive paths, a dependency policy in deny.toml, and a dedicated workflow for RustSec cargo-audit and cargo-deny checks. The PR template and governance documentation are being strengthened. Exact-head CI and supply-chain results remain required before this audit can close.
+
+**Deferred by design:** a machine-readable SBOM will be generated and retained with the first supported distributable release. There is no supported CLI/release artifact yet. CODEOWNERS currently records the single maintainer but does not enforce review; required code-owner approval is deferred until independent maintainers/reviewers exist. The user's existing untracked Cargo.lock remains local and is not staged.

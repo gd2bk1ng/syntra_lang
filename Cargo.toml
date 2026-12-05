@@ -3,6 +3,8 @@ name = "syntra_lang"
 version = "0.1.0"
 authors = ["Alex Roussinov <gd2bk1ng@proton.me>"]
 edition = "2024"
+# Keep the package library-first; the developer demo lives under examples/.
+autobins = false
 rust-version = "1.95"
 description = """
 SyntraLang: an intent-oriented language core for AI, symbolic reasoning,

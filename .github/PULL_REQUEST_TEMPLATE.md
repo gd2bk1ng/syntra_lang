@@ -12,6 +12,20 @@ Describe the change and why it is needed.
 
 Describe relevant invariants and authority boundaries.
 
+- [ ] Parser/AST/verification/host authority boundaries remain separate
+- [ ] SyntraLang policy validation is not represented as host enforcement
+- [ ] Failure atomicity and retained-state invariants are preserved where relevant
+- [ ] Provenance and audit claims match what is actually recorded
+
+## Security, privacy, and supply chain
+
+- [ ] No secrets, credentials, or private user/source payloads added to logs, fixtures, or artifacts
+- [ ] Dependency changes have need, license, maintenance, advisory, provenance, and offline-suitability review
+- [ ] GitHub Actions are pinned to full commit SHAs; update automation remains enabled
+- [ ] Any advisory exception has a narrow rationale, expiry/review date, and maintainer approval
+- [ ] Data crossing process/model/plugin/telemetry/support boundaries is minimized and redacted where required
+- [ ] SBOM/provenance claims are limited to artifacts actually generated and retained
+
 ## Verification
 
 - [ ] File-scoped rustfmt checks passed for every changed Rust file (see CONTRIBUTING.md)
@@ -26,6 +40,7 @@ Record exact commit, toolchain, and results. Do not check boxes for commands tha
 - [ ] README/docs updated where needed
 - [ ] Examples match current parser/API
 - [ ] Implemented vs planned status is explicit
+- [ ] Product interfaces and public API changes are documented
 
 ## Risk and compatibility
 

@@ -8,13 +8,18 @@ It is designed to cooperate with existing and future AI providers. SyntraLang do
 
 > The current project includes language, validation, semantic-model, provider-neutral IR, and runtime authority foundations. It is not yet a complete compiler, interpreter, or production execution environment.
 
-**Latest verified implementation milestone:** SYS-008 runtime-retention quotas on branch `sys-008-runtime-retention`, documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288`. The maintainer reported **362 all-target tests passed, 0 failed** (176 library + 186 integration), plus all-target check, Clippy with warnings denied, scoped rustfmt, and `git diff --check`. SYS-009 repository governance has an active `Protect main` ruleset (ID 28747414) and Rust 1.95/stable CI. The complete-range formatting-gate correction passed both Rust 1.95.0 and stable lanes on PR head `0dd634191ae4a4f8057c755bd26b96dccbbeaa55` in GitHub Actions run #471. Trusted-host authorization and real-world enforcement remain downstream; full-repository rustfmt and independent security review are not claimed.
+**Latest merged baseline:** SYS-009 integration is on main at `ee247966796f33a3887111e06f15b1c703328d6c`. SYS-001–SYS-008 have bounded local verification records; SYS-009 provides protected-main governance and dual-toolchain CI. SYS-010 product-architecture and supply-chain work is in progress on a focused branch and is not yet verified. The project remains pre-alpha; trusted-host enforcement, full-repository rustfmt cleanup, and independent security review are not claimed.
+
+## Product direction
+
+SyntraLang is Rust-first and library-first. Rust applications consume the canonical crate; planned Python bindings and the planned syntralang CLI must reuse that same Rust implementation. The current lexer demo is an example, not a shipped executable. Syntra Kernel is optional; other hosts provide their own enforcement. See [Product and Integration Strategy](https://github.com/gd2bk1ng/syntra_lang/blob/main/docs/PRODUCT_AND_INTEGRATION_STRATEGY.md).
 
 ## Start here
 
 - [Getting Started](https://github.com/gd2bk1ng/syntra_lang/blob/main/docs/GETTING_STARTED.md)
 - [Language Reference](https://github.com/gd2bk1ng/syntra_lang/blob/main/docs/LANGUAGE_REFERENCE.md)
 - [Architecture](https://github.com/gd2bk1ng/syntra_lang/blob/main/docs/ARCHITECTURE.md)
+- [Product and Integration Strategy](https://github.com/gd2bk1ng/syntra_lang/blob/main/docs/PRODUCT_AND_INTEGRATION_STRATEGY.md)
 - [Implementation Status](https://github.com/gd2bk1ng/syntra_lang/blob/main/docs/IMPLEMENTATION_STATUS.md)
 - [Cognitive Compilation Contract](https://github.com/gd2bk1ng/syntra_lang/blob/main/docs/COGNITIVE_COMPILATION_CONTRACT.md)
 - [Roadmap](https://github.com/gd2bk1ng/syntra_lang/blob/main/docs/ROADMAP.md)

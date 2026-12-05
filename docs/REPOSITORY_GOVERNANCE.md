@@ -1,7 +1,7 @@
 # Repository Governance
 
-**Status:** VERIFIED — SYS-009 governance controls and complete-range PR CI are active and passing (2026-12-04).
-**Baseline:** `sys-008-runtime-retention` at `10cc7bef726e4d943012a5f339997dd835aa2288`.
+**Status:** SYS-009 controls remain verified. SYS-010 supply-chain controls are IN PROGRESS on `sys-010-supply-chain-and-product-architecture`; verify the exact branch head before closure.
+**Baseline:** `main` at `ee247966796f33a3887111e06f15b1c703328d6c` (SYS-009 merge).
 **Scope:** CI coverage, branch protection, integration hygiene, formatting policy, MSRV, lockfile handling, dependencies, and licensing.
 
 This document records repository process. It does not grant runtime authority, establish code correctness, or replace source-level review.
@@ -50,8 +50,7 @@ The legacy branch-protection endpoint is separate from repository rulesets; the 
 - Each audit or feature uses a focused branch based on the latest verified checkpoint.
 - Preserve verified audit branches as historical checkpoints. Do not rewrite or delete them as part of PR cleanup.
 - Older draft PRs #5–#8 were closed as superseded after PR #9 was opened; their branch refs remain present.
-- Current consolidation candidate: [PR #9](https://github.com/gd2bk1ng/syntra_lang/pull/9), draft against `main`.
-- PR #9 has 68 changed files and a long historical ancestry relative to `main`; that ancestry is not the scope of the governance delta. Relative to the verified SYS-008 documentation checkpoint, the governance delta includes CI and PR-template changes, synchronized project documentation/wiki pages, and formatting-only corrections to previously audited Rust source and test files. Review both the integration diff and the history; never merge solely because GitHub marks a PR mergeable.
+- PR #9 was merged into `main` on 2026-12-04 as merge commit `ee247966796f33a3887111e06f15b1c703328d6c`; it is historical, not an open candidate.
 - Never merge a large consolidation PR without checking its exact head, complete file diff, CI, public API compatibility, documentation, and unresolved review threads.
 
 ## Formatting and local verification
@@ -82,6 +81,15 @@ SyntraLang is currently a library crate with no committed application binary tar
 
 The maintainer's existing untracked `Cargo.lock` is preserved and must not be staged or deleted by this governance change.
 
+## Supply-chain controls (SYS-010)
+
+- Third-party GitHub Actions are pinned to full commit SHAs; upstream version/tag comments are kept beside each pin. Dependabot updates both Cargo and GitHub Actions weekly, and updates must pass normal gates.
+- The dedicated supply-chain workflow runs RustSec `cargo audit` and `cargo deny` advisory/license/source checks on pull requests, main pushes, weekly schedule, and manual dispatch. It creates an ephemeral lockfile for this library audit; it does not commit or upload that file.
+- `deny.toml` starts with no advisory exceptions, restricts dependency sources to crates.io, and allows an explicit license set. New license exceptions require maintainer review and documentation.
+- `.github/CODEOWNERS` records the current maintainer for sensitive paths. It does not itself enforce review. Required code-owner approval is intentionally not enabled while the repository has a single maintainer; revisit when independent reviewers are available.
+- The SBOM is a release deliverable, not an attestation. Generate and retain it with the exact first supported CLI/release artifact; no supported binary release currently exists.
+- No workflow currently needs write permissions or secrets; workflow token permissions remain read-only.
+
 ## Licensing and contributions
 
 - `Cargo.toml` declares `MIT OR Apache-2.0`.
@@ -91,7 +99,8 @@ The maintainer's existing untracked `Cargo.lock` is preserved and must not be st
 
 ## Remaining owner actions
 
-1. Review the fresh CI run after the complete-range formatting correction.
-2. Finish the integration review of PR #9; do not merge until its exact head, full diff, and all gates are reviewed.
-3. Keep the Rust 1.95.0 MSRV matrix lane green and update it only through a deliberate compatibility decision.
-4. Track the legacy full-repository formatting cleanup as a separate change.
+1. Verify the SYS-010 branch's exact-head CI and supply-chain workflow results before merging.
+2. Review the generated SBOM process when the first supported CLI/release artifact is defined.
+3. Revisit required code-owner approval when the project has independent maintainers/reviewers.
+4. Keep the Rust 1.95.0 MSRV lane green and update it only through a deliberate compatibility decision.
+5. Track legacy full-repository formatting cleanup as a separate change.

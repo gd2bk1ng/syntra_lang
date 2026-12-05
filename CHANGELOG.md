@@ -4,6 +4,12 @@ All notable changes to SyntraLang are recorded here. The project is pre-1.0; ent
 
 ## Unreleased
 
+### Product architecture and supply-chain assurance (SYS-010 in progress)
+- Established the Rust library as SyntraLang's canonical product interface; Python bindings and a first-party CLI are planned as consumers of the same Rust core, not separate implementations.
+- Moved the lexer demonstration to examples/lexer_demo.rs and disabled implicit Cargo binary discovery so no unfinished demonstration executable is accidentally presented as a shipped CLI.
+- Pinned current GitHub Actions to immutable commit SHAs, added weekly Dependabot updates, CODEOWNERS routing, a cargo-deny policy, and a scheduled/PR supply-chain workflow for RustSec and license/source checks.
+- Updated product, architecture, governance, contribution, and PR-review documentation. SBOM generation remains a first supported release deliverable; no release artifact or production CLI is claimed.
+
 ### Runtime retention and repository governance
 - SYS-008 added host-configurable lifetime quotas for invocation records, capability instances, capability transfers, and audit events; failure-atomic capacity checks; and reservations that preserve capacity for accepted invocation/transfer lifecycle events. Records are retained for the coordinator lifetime without automatic pruning. Hosts own archival and coordinator rotation.
 - SYS-009 added CI on every branch push and pull requests to `main`, checking the complete PR diff or pushed commit range for changed Rust-file formatting, then running all-target check, tests, and Clippy on Rust 1.95.0 and stable. The exact pre-documentation-correction PR head `c0ba6103cd1ed961c0e5dae7dbaa2519b71ddabe` passed both required lanes in PR run #482 and push run #481; documentation-only corrections are being revalidated.
