@@ -48,6 +48,12 @@ Report the exact commands, Rust version, operating system, commit SHA, and relev
 - Runtime authority changes: foreign identities, invalid transitions, failed-preflight atomicity, transfer ancestry, descendant-first termination, irreversible consumption, and adversarial state-machine tests.
 - Public API changes: integration tests and updated examples.
 
+## Product interfaces and adoption quality
+
+Developer integration is a first-class quality concern. Keep examples minimal and reproducible; document exact supported APIs; preserve provider and host neutrality; make errors and trust boundaries explicit; and avoid introducing hidden network calls, paid APIs, or unnecessary dependencies. Contributions to adapters or examples must distinguish model output, language verification, policy evaluation, trusted-host enforcement, and observed outcomes. Benchmark claims require reproducible methodology and exact commit/environment details.
+
+SyntraLang must remain independently useful. Do not add a dependency on Syntra Kernel or Syntra OS to make an example or integration work. See [Commercial and Ecosystem Strategy](docs/COMMERCIAL_STRATEGY.md).
+
 ## Product interfaces
 
 The Rust library is the canonical implementation. Python bindings must reuse the Rust core rather than reimplement syntax or verification. A future CLI must be an explicit binary target and a consumer of the library; the example under examples/ is not a shipped executable. See docs/PRODUCT_AND_INTEGRATION_STRATEGY.md.
