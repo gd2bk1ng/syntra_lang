@@ -1,6 +1,6 @@
 # Support
 
-SyntraLang is an open-source, pre-alpha project maintained on a best-effort basis. There is no commercial support agreement or guaranteed response time.
+SyntraLang is an open-source, pre-alpha project maintained on a best-effort basis. There is currently no commercial support agreement, paid support operation, or guaranteed response time. Potential future commercial support or integration offerings are strategic proposals only; see [Commercial and Ecosystem Strategy](docs/COMMERCIAL_STRATEGY.md).
 
 ## Where to ask
 
