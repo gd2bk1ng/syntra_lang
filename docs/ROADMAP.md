@@ -10,16 +10,16 @@ This roadmap is directional, not a delivery-date promise. A stage is complete on
 - [x] Include MIT and Apache-2.0 license text files (`LICENSE-MIT.txt`, `LICENSE-APACHE.txt`).
 - [ ] Confirm contribution/release licensing policy.
 - [x] Add a pre-alpha vulnerability disclosure policy in `SECURITY.md`; review and maintain supported reporting/contact paths as the project matures.
-- [ ] Add `.github/CODEOWNERS` for security-sensitive source, CI, and release-policy ownership.
-- [ ] Strengthen `.github/PULL_REQUEST_TEMPLATE.md` with mandatory security, privacy, invariant, provenance, failure-atomicity, and verification checklists.
-- [ ] Publish MSRV, dependency provenance/update, and lockfile policy; decide explicitly whether this library/application repository commits `Cargo.lock`.
-- [ ] Expand CI triggers to cover `main`, pull requests to `main`, and active `r79-*` feature branches.
-- [ ] Pin every third-party GitHub Action to a reviewed full commit SHA; document the upstream version/tag beside each pin.
-- [ ] Keep `GITHUB_TOKEN` permissions read-only by default and grant narrowly scoped job-level permissions only where required.
-- [ ] Add `cargo audit` and `cargo deny` policy checks; document vulnerability/license/advisory exceptions and their expiry/review owner.
-- [ ] Generate a machine-readable SBOM for verified build/release artifacts and retain it with the corresponding commit/release provenance.
-- [ ] Configure `.github/dependabot.yml` for Cargo dependencies and GitHub Actions; review updates through the same CI and invariant gates.
-- [ ] Protect `main` and designated release branches with required CI, review/code-owner approval, and restricted bypass rules.
+- [x] Add `.github/CODEOWNERS` for security-sensitive source, CI, and release-policy ownership. The current single maintainer is assigned; CODEOWNERS does not require approval until the branch ruleset is deliberately configured for it.
+- [x] Strengthen `.github/PULL_REQUEST_TEMPLATE.md` with security, privacy, invariant, provenance, failure-atomicity, dependency, and verification checklists.
+- [x] Publish MSRV, dependency provenance/update, and lockfile policy. The package is explicitly library-first with examples and no implicit binary; downstream applications own their lockfiles. Revisit and commit an application/workspace lockfile when a supported CLI binary is introduced.
+- [x] CI runs on every branch push and pull requests targeting `main`; the dedicated supply-chain workflow runs on PRs, main pushes, weekly schedule, and manual dispatch.
+- [x] Pin every third-party GitHub Action currently used by CI and supply-chain workflows to reviewed full commit SHAs; retain upstream version/tag comments and Dependabot updates.
+- [x] Keep `GITHUB_TOKEN` permissions read-only by default; current workflows require no write token.
+- [x] Add scheduled and PR-triggered `cargo audit` and `cargo deny` checks. Advisory exceptions default to none; any future exception requires a scoped rationale, expiry/review date, and maintainer review.
+- [ ] Generate and retain a machine-readable SBOM for the first supported distributable release. No supported CLI or release artifact exists yet; do not publish an SBOM detached from a defined artifact or imply it is provenance attestation.
+- [x] Configure `.github/dependabot.yml` for Cargo dependencies and GitHub Actions; updates must pass the same CI and supply-chain gates.
+- [x] `main` is protected by the verified `Protect main` ruleset with required dual-toolchain CI, strict up-to-date checks, no bypass actors, and force-push/deletion restrictions. Code-owner approval remains intentionally unrequired while the project has one maintainer; revisit when independent reviewers exist. No release branch currently exists.
 - [ ] Treat SOC 2 change-management and ISO/IEC 27001 control mappings as engineering evidence objectives, not a certification or compliance claim.
 
 ## Stage 1 — Lexical and source model
@@ -131,7 +131,7 @@ The six-pattern design is **DESIGN ONLY**. It does not mark any of the six capab
 
 ## Security, privacy, and open-source assurance alignment
 
-These controls are intended to improve engineering evidence and prepare for independent assessment against relevant SOC 2, ISO/IEC 27001, HIPAA privacy/security obligations where legally applicable, and OpenSSF best practices. **A roadmap checklist is not certification, attestation, legal advice, or proof of HIPAA applicability/compliance.** A qualified compliance/privacy review is required before making any such claim.
+SYS-010 supply-chain controls are being implemented and verified on the dedicated branch; do not mark the audit closed until its exact-head checks pass. These controls are intended to improve engineering evidence and prepare for independent assessment against relevant SOC 2, ISO/IEC 27001, HIPAA privacy/security obligations where legally applicable, and OpenSSF best practices. **A roadmap checklist is not certification, attestation, legal advice, or proof of HIPAA applicability/compliance.** A qualified compliance/privacy review is required before making any such claim.
 
 - **Change management / supply chain (Stage 0; SYS-009/SYS-010):** active default-branch ruleset and dual-toolchain PR CI are verified. Remaining work includes code ownership, pinned CI actions, dependency/advisory automation, Dependabot review, and SBOM provenance.
 - **Privacy / zero-egress (SYS-005/SYS-006):** terminal diagnostic rendering and unexpected-token payload reduction are implemented for the reviewed SYS-005 scope. Broader data minimization for future logs, telemetry, crash reports, and observer-safe introspection remains open. Preserve no implicit network/provider access, explicit machine-verifiable local-only/network-disabled/paid-services-disabled/audit-required policy, and downstream enforcement by Kernel/SMAL. SyntraLang itself must not collect, transmit, or persist sensitive payloads merely to produce diagnostics or telemetry.
