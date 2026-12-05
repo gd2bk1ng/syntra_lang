@@ -79,6 +79,12 @@ Cognitive IR is a provider-neutral execution contract. This call does not run a 
 - src/engine/runtime.rs: invocation lifecycle.
 - src/engine/capability_runtime.rs: runtime capability ownership and transfer.
 
+## Independent integration boundary
+
+SyntraLang is designed to be consumed as an independent Rust library. You do not need Syntra Kernel, Syntra OS, a hosted Syntra account, or a paid model API to compile and use the language-core APIs shown here. You may connect the library to an existing application and model provider of your choice.
+
+The library's verification and Cognitive IR APIs do not authorize or enforce real-world actions. Any application that performs host effects must provide a trusted authorization and enforcement boundary of its own. Syntra Kernel is one optional implementation, not a dependency. See [Product and Integration Strategy](PRODUCT_AND_INTEGRATION_STRATEGY.md) and [Commercial and Ecosystem Strategy](COMMERCIAL_STRATEGY.md).
+
 ## Important limitations
 
 There is no complete compiler backend, interpreter, CLI, LSP, package manager, foundation-model adapter, persistent memory engine, adaptive execution planner, or hardware telemetry implementation in this crate. Runtime authority foundations are not a substitute for a production security review. See [Implementation Status](IMPLEMENTATION_STATUS.md).
