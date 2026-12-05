@@ -84,7 +84,9 @@ Update the language reference, architecture, implementation status, roadmap, and
 - [ ] Positive, negative, and adversarial tests were added or updated.
 - [ ] All required checks were run and results recorded.
 - [ ] Public docs and examples match the implementation.
-- [ ] No secrets, credentials, or private data are included.\n- [ ] Security/privacy/supply-chain review is complete where applicable.\n- [ ] New dependencies and workflow actions have reviewed provenance and policy coverage.
+- [ ] No secrets, credentials, or private data are included.
+- [ ] Security/privacy/supply-chain review is complete where applicable.
+- [ ] New dependencies and workflow actions have reviewed provenance and policy coverage.
 - [ ] Compatibility and migration impact are described.
 
 ## Questions
