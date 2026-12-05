@@ -1,8 +1,8 @@
 # SyntraLang System Audit
 
-**Status:** SYS-001 through SYS-008 are closed for their approved bounded contracts. SYS-009 repository governance is integrated and verified. SYS-010 product-architecture and supply-chain remediation is IN PROGRESS on a dedicated branch; exact-head CI and supply-chain checks remain pending. SYS-011 observer-safe introspection/data-minimization remains a separate future audit.
+**Status (updated 2026-12-05):** SYS-001 through SYS-008 are closed for their approved bounded contracts. SYS-009 repository governance is integrated and verified. SYS-010 product architecture and supply-chain assurance is MERGED and VERIFIED through PR #10 (merge commit `6295e8c8b6144f3ff8a2ef899ec85b29538d087e`). SEC-02 static application security testing is IN PROGRESS on `sec-02-codeql-sast`; exact-head CodeQL results and finding triage remain pending. SYS-011 observer-safe introspection/data minimization remains a separate planned audit.
 **Source snapshot reviewed:** SYS-008 runtime-retention implementation at `04de02588858edee5f78227615cd85273fc54d16` on `sys-008-runtime-retention`, with the exact SYS-008 documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288` used as the comparison baseline.
-**Documentation/governance snapshot:** SYS-009 was merged through PR #9 as `ee247966796f33a3887111e06f15b1c703328d6c`. The active `Protect main` ruleset (ID `28747414`) and declared Rust 1.95 MSRV are verified. SYS-010 is reviewed against that exact merged baseline. Full-repository formatting cleanup and independent external review remain separate limitations; this audit is not a security certification.
+**Documentation/governance snapshot:** SYS-009 was merged through PR #9 as `ee247966796f33a3887111e06f15b1c703328d6c`. SYS-010 was merged through PR #10 from exact head `4fa213f07c0839520a3ccead3d62684a6ef1c7ae` as `6295e8c8b6144f3ff8a2ef899ec85b29538d087e`; local verification and all six GitHub checks passed on that PR head. The active `Protect main` ruleset (ID `28747414`) and declared Rust 1.95 MSRV are verified. Full-repository formatting cleanup and independent external review remain separate limitations; this audit is not a security certification.
 **Scope:** lexer, parser, AST, structural validation, semantic verification, provenance, semantic model, Cognitive IR, runtime/audit/capability boundaries, project documentation, CI, branches, pull requests, and repository settings.
 
 This is a source-level audit, not a security certification. Findings below are grounded in the reviewed source and repository metadata. Where no safe reproduction was run, that is stated explicitly. The initial system-audit inspection was read-only; finding-specific source changes were made only after explicit approval and are recorded under their respective findings.
@@ -188,7 +188,7 @@ The source audit confirmed that invocation records, capability instances, transf
 
 **Scope and limitations:** these are lifetime record-count quotas, not byte-accurate memory ceilings. The audit log remains in-memory; no durable archive, serialization format, tamper-evidence, pruning, or archival API is introduced. Hosts must retain the relevant record identifiers/snapshots and own archival, persistence, and coordinator rotation. The quotas are runtime backpressure, not authorization or enforcement of external hardware/provider/network/storage constraints. This is maintainer-reported local verification, not CI success or independent external security certification.
 
-### SYS-011 — Historical terminal child transfers may block sequential capability reuse
+### R-A31 — Historical terminal child transfers may block sequential capability reuse
 
 **Severity:** High for the runtime capability contract  
 **Status:** VERIFIED LOCALLY — production fix and full test/check/Clippy gates passed at `9f3018ee2d4f07d2990c3aa6a80c694b31736453` (2026-12-04).
@@ -242,7 +242,7 @@ See [R79 Adversarial Runtime Audit](R79_ADVERSARIAL_AUDIT.md), R-A31.
 
 **CI evidence and limitation:** on PR head `c0ba6103cd1ed961c0e5dae7dbaa2519b71ddabe`, GitHub Actions PR run #482 and push run #481 both passed the complete-range changed-file formatting check, `cargo check --all-targets`, `cargo test --all-targets`, and Clippy with `-D warnings` on Rust 1.95.0 and stable. This is CI evidence for that exact pre-documentation-correction head; the current documentation-only update must pass fresh required checks. No independent external security review or production-readiness claim is made.
 
-### SYS-010 — Build and release policy
+### Build and release policy
 
 **Severity:** Medium  
 **Status:** VERIFIED IN CI — dual-license and lockfile policies documented; Rust 1.95 MSRV declared and tested (2026-12-04).
@@ -276,18 +276,19 @@ The policy is recorded in `docs/REPOSITORY_GOVERNANCE.md`. The declared MSRV mus
 1. **Front-end and proof-state hardening:** SYS-001 through SYS-006 are locally verified and closed for their stated scopes.
 2. **IR trust and contract:** SYS-007 has implemented structural validation and schema-v1 envelopes; trusted-host authorization and actual enforcement remain downstream.
 3. **Runtime resource policy:** SYS-008 lifetime quotas, audit reservations, and failure-atomic capacity exhaustion are closed for the approved contract; host-owned archival and byte-accurate memory accounting remain future work.
-4. **Repository integration:** finish the exact-head review and CI verification of PR #9 before any merge decision. Keep full-repository formatting cleanup separate.
+4. **Repository integration and supply-chain assurance:** SYS-009 (PR #9) and SYS-010 (PR #10) are merged and verified. Keep full-repository formatting cleanup, SBOM generation for a future supported release artifact, and independent external review as separate deliverables.
+5. **SAST:** SEC-02 adds CodeQL analysis for Rust and GitHub Actions workflows. Keep it separate from the existing CI and SCA workflows; close the stage only after exact-head scans complete and findings are triaged.
 
 ## Remaining limitations and verification
 
-This system audit is a bounded source-level review, not an independent external security assessment. SYS-008 maintainer-reported local verification at documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288` reports **362 passed, 0 failed** (176 library + 186 integration), plus all-target check, Clippy with warnings denied, scoped rustfmt, and `git diff --check`. SYS-009 ruleset configuration is read-back verified. The exact pre-documentation-correction PR head `c0ba6103cd1ed961c0e5dae7dbaa2519b71ddabe` passed PR run #482 and push run #481 on Rust 1.95.0 and stable; this documentation-only update must pass fresh required checks. Full-repository rustfmt, independent external security review, and production readiness are not claimed.
+This system audit is a bounded source-level review, not an independent external security assessment. SYS-008 maintainer-reported local verification at documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288` reports **362 passed, 0 failed** (176 library + 186 integration), plus all-target check, Clippy with warnings denied, scoped rustfmt, and `git diff --check`. SYS-009 ruleset configuration is read-back verified. SYS-010 exact PR head `4fa213f07c0839520a3ccead3d62684a6ef1c7ae` passed local formatting/check/test/Clippy/whitespace gates and all six GitHub checks before PR #10 merged. SEC-02 CodeQL analysis is being introduced on a separate branch and remains unverified until its exact-head workflow completes and findings are reviewed. Full-repository rustfmt, independent external security review, and production readiness are not claimed.
 
 Any further implementation work should begin with a minimal regression or compile-fail test, preserve the verified checkpoints, and be verified on the exact resulting commit.
 
 
 ## SYS-010 — Product architecture and supply-chain assurance
 
-**Status:** IN PROGRESS — implementation and documentation are on branch sys-010-supply-chain-and-product-architecture. Do not mark closed until the exact branch head passes both the normal dual-toolchain CI and the dedicated supply-chain workflow.
+**Status:** MERGED — PR #10 is closed and merged. Exact PR head `4fa213f07c0839520a3ccead3d62684a6ef1c7ae` passed local formatting, check, all-target tests (**372 passed, 0 failed**), Clippy, and `git diff --check`; all six GitHub checks, including the dedicated supply-chain workflow, passed. Merge commit: `6295e8c8b6144f3ff8a2ef899ec85b29538d087e`.
 
 **Baseline:** main merge commit ee247966796f33a3887111e06f15b1c703328d6c.
 
@@ -324,14 +325,32 @@ The canonical decision and delivery order are documented in docs/PRODUCT_AND_INT
 
 7. **SBOM:** deliberately deferred until the first supported distributable CLI/release artifact exists. The release process must generate and retain a machine-readable SBOM tied to the exact artifact and source commit. An SBOM is an inventory, not proof of build provenance or an attestation.
 
-### Remaining limitations and closure criteria
+### Residual limitations and deferred deliverables
 
-- Run normal CI on Rust 1.95.0 and stable against the exact final branch head.
-- Run the dedicated supply-chain workflow and resolve any actual advisory, license, source, or policy failures. Do not create broad advisory ignores to make the gate green.
-- Review dependency tool installation cost and workflow duration after the first run.
-- SBOM generation remains a release gate, not a SYS-010 closure blocker while no supported release artifact exists; document it as an open deliverable.
-- Code-owner approval remains deferred until independent reviewers exist.
+- SBOM generation remains a release gate for the first supported distributable artifact, tied to the exact source commit and artifact.
+- Required code-owner approval remains deferred until independent reviewers exist.
+- Review dependency tool installation cost and workflow duration if the toolchain or policy changes; the current checks passed without introducing runtime dependencies.
 - This is repository-level dependency hygiene, not proof of reproducible builds, provenance attestation, binary integrity, or independent security review.
+
+## SEC-02 — Static application security testing (SAST)
+
+**Status:** IN PROGRESS — implementation is on branch `sec-02-codeql-sast`. Do not mark complete until the exact branch head passes CodeQL analysis and all findings are triaged.
+
+### Scope and implementation
+
+- The pre-SEC-02 CI and supply-chain workflows did not perform source-code security analysis; Cargo check, tests, Clippy, `cargo audit`, and `cargo deny` remain useful but serve different purposes.
+- Added a dedicated CodeQL workflow for the `rust` and `actions` languages, triggered on pull requests to `main`, pushes to `main`, a weekly schedule, and manual dispatch.
+- Uses the `security-extended` query suite and the supported `none` build mode for Rust. This avoids duplicating the normal Cargo build/test jobs and is faster, but CodeQL documents that no-build analysis can miss some findings where build-time code generation or dependency information is material. Reassess build mode if the codebase adds generated source or analysis gaps are found.
+- Third-party actions are pinned to immutable full commit SHAs. The CodeQL Action is pinned to commit `915412ff23e8b7659517e607487dbeae018f2934` (release v4.39.5); checkout reuses the reviewed SYS-010 pin.
+- Workflow permissions are limited to `contents: read` and `security-events: write`, the latter being required to publish code-scanning results. No secrets, paid APIs, AI scanning, or paid Code Security add-ons are used.
+- This repository is public. GitHub documents CodeQL code scanning as available to public repositories and standard GitHub-hosted Actions runners as free for public repositories. The workflow deliberately uses standard `ubuntu-latest` runners, not larger runners.
+
+### Verification and limitations
+
+- The workflow has not yet been run on this branch at the time of this documentation update; exact-head CI and CodeQL results are pending.
+- Initial alerts must be reviewed and classified. Do not suppress findings merely to obtain a green check; document any justified narrow exclusions.
+- CodeQL is static analysis. It does not replace fuzzing/adversarial tests, DAST when a network-facing service exists, IAST evaluation, trusted-host enforcement, or independent security review.
+- No claim of vulnerability-free software or production readiness is made.
 
 ## SYS-011 — Observer-safe introspection and data minimization
 
