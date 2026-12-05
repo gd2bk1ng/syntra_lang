@@ -211,10 +211,10 @@ Do not spend money on offices, large cloud infrastructure, paid APIs, or staffin
 
 ## 13. Immediate priorities
 
-1. Finish SEC-02 without diverting or weakening its existing verification.
+1. Maintain the merged SYS-010 and SEC-02 controls; keep security findings triaged and address future alerts through the normal review process.
 2. Keep this strategy separate from implementation status; planned products remain planned.
 3. Make developer integration and conformance a first-class roadmap objective.
-4. Select one demonstrable end-to-end use case only after the current security checkpoint closes.
+4. Select one demonstrable end-to-end use case, preserving the completed security baseline.
 5. Establish benchmark methodology before making comparative performance or safety claims.
 6. Seek external users before building a hosted platform or pursuing major funding.
 
