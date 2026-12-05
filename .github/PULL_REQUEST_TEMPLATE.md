@@ -39,7 +39,8 @@ Record exact commit, toolchain, and results. Do not check boxes for commands tha
 
 - [ ] README/docs updated where needed
 - [ ] Examples match current parser/API
-- [ ] Implemented vs planned status is explicit\n- [ ] Product interfaces and public API changes are documented
+- [ ] Implemented vs planned status is explicit
+- [ ] Product interfaces and public API changes are documented
 
 ## Risk and compatibility
 
