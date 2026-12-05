@@ -10,6 +10,12 @@ SyntraLang is the language and semantic-contract layer of the Syntra ecosystem. 
 
 The repository is independently useful. It must not require a developer to replace an existing model provider, adopt a paid API, or use Syntra Kernel. Kernel integration is an optional downstream consumer of stable language and IR contracts.
 
+## Independent product and wider research ecosystem
+
+SyntraLang is an independently adoptable language and semantic-contract product. A developer or organization must be able to use the Rust library and supported contracts without adopting Syntra Kernel, Syntra OS, a hosted Syntra service, or a paid model provider. Kernel is one optional trusted host; adopters supply their own trusted authorization and enforcement environment.
+
+Syntra Kernel, Syntra OS, and the broader Cognitive Cooperation vision remain part of the long-term research ecosystem. Their responsibilities remain downstream and separately versioned. This repository must not absorb provider adapters, persistent memory, adaptive planning, operating-system integration, hardware telemetry, or host effects merely to create a larger product story. See [Commercial and Ecosystem Strategy](COMMERCIAL_STRATEGY.md).
+
 ## Product interfaces
 
 The canonical Rust library is the primary product interface. Other Rust projects may import it as a dependency. Planned Python bindings must call the same Rust implementation rather than reproduce language semantics. A first-party syntralang CLI is also planned as a separate consumer of the library; it is not yet implemented or shipped. See [Product and Integration Strategy](PRODUCT_AND_INTEGRATION_STRATEGY.md) for the approved surface boundaries, packaging order, and lockfile decision.
@@ -103,6 +109,10 @@ A task may use deterministic computation, cached results, memory retrieval, loca
 - Model providers must not receive unrestricted internal state or credentials.
 - Sensitive host effects require runtime enforcement and explicit policy/approval.
 - Authority transitions need written invariants, atomicity analysis, and adversarial tests.
+
+## Commercial and adoption boundary
+
+The language core remains open source. Potential paid products may provide developer tooling, hosted policy/evidence management, enterprise administration, integration, deployment assistance, and support. These are future proposals; they do not change the library's technical authority boundaries or make a hosted service mandatory. Developer integration, conformance testing, reproducibility, and modest-hardware efficiency are product requirements. Do not claim production readiness, compliance, or comparative superiority without evidence.
 
 ## Engineering rule
 
