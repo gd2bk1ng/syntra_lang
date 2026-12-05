@@ -54,3 +54,13 @@ Repository: https://github.com/gd2bk1ng/syntra_lang
 ## Visual identity
 
 Use **SyntraLang** for the project name and syntra_lang for the Rust crate/repository identifier. Keep the identity legible, restrained, and consistent with the wider Syntra ecosystem.
+
+## Open-source and ecosystem positioning
+
+SyntraLang is intended to remain independently useful as an open-source foundation. Developers should be able to adopt it with their existing models and their own trusted host, without requiring Syntra Kernel, Syntra OS, a hosted Syntra account, or a paid model API.
+
+The long-term Syntra vision includes Syntra Kernel, Syntra OS, and broader Cognitive Cooperation research, but these remain connected, separately developed projects—not prerequisites for using SyntraLang.
+
+The first commercial hypothesis is an AI agent reliability and governance toolkit built around the open foundation. Developer integration, conformance, reproducible benchmarks, and independent user validation come before hosted products. This is a strategic direction, not an implemented product or proven market demand.
+
+Potential future offerings may include developer tooling, hosted policy/evidence management, enterprise governance, private deployment, integrations, and support. Do not imply these offerings are currently available. Never claim HIPAA/PHIPA compliance, certification, production readiness, or comparative superiority without evidence.
