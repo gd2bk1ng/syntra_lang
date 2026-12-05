@@ -4,11 +4,11 @@ All notable changes to SyntraLang are recorded here. The project is pre-1.0; ent
 
 ## Unreleased
 
-### Product architecture and supply-chain assurance (SYS-010 in progress)
+### Product architecture and supply-chain assurance (SYS-010 merged)
 - Established the Rust library as SyntraLang's canonical product interface; Python bindings and a first-party CLI are planned as consumers of the same Rust core, not separate implementations.
 - Moved the lexer demonstration to examples/lexer_demo.rs and disabled implicit Cargo binary discovery so no unfinished demonstration executable is accidentally presented as a shipped CLI.
 - Pinned current GitHub Actions to immutable commit SHAs, added weekly Dependabot updates, CODEOWNERS routing, a cargo-deny policy, and a scheduled/PR supply-chain workflow for RustSec and license/source checks.
-- Updated product, architecture, governance, contribution, and PR-review documentation. SBOM generation remains a first supported release deliverable; no release artifact or production CLI is claimed.
+- Updated product, architecture, governance, contribution, and PR-review documentation. SYS-010 merged through PR #10 at 6295e8c8b6144f3ff8a2ef899ec85b29538d087e. SBOM generation remains a first supported release deliverable; no release artifact or production CLI is claimed.
 
 ### Runtime retention and repository governance
 - SYS-008 added host-configurable lifetime quotas for invocation records, capability instances, capability transfers, and audit events; failure-atomic capacity checks; and reservations that preserve capacity for accepted invocation/transfer lifecycle events. Records are retained for the coordinator lifetime without automatic pruning. Hosts own archival and coordinator rotation.
@@ -62,3 +62,9 @@ All notable changes to SyntraLang are recorded here. The project is pre-1.0; ent
 ## 0.1.0
 
 Initial package version declared in Cargo metadata. This records the crate metadata version, not a claim that a formal release artifact has been published.
+
+### Open-source commercial and ecosystem strategy
+- Added the approved commercial direction: keep SyntraLang's language foundation open source and independently adoptable; validate AI agent reliability/governance as the first commercial hypothesis; prioritize developer integration, conformance, reproducible benchmarks, and external user evidence before hosted products.
+- Documented potential future revenue from developer tooling, hosted management/evidence, enterprise governance, private deployment, integration/support services, training, and research partnerships. These remain proposals, not available products or customer traction.
+- Preserved Syntra Kernel and Syntra OS as optional, separate parts of the wider Cognitive Cooperation research vision rather than dependencies for SyntraLang adoption.
+- Added the exploratory Syntra Execution Record concept with explicit privacy, identity, integrity, and trust-boundary caveats. No execution-record implementation or compliance claim is made.
