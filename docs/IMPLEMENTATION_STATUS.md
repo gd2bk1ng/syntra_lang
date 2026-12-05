@@ -36,7 +36,10 @@ The canonical product surface is the Rust library. Rust applications may import 
 | Adaptive execution planner and strategy learning | Not implemented here | Kernel responsibility |
 | Hardware/thermal/energy telemetry | Not implemented here | Kernel responsibility |
 | Complete compiler backend/interpreter | Not implemented | Future stage |
-| Rust library | Implemented foundation | Canonical language and compiler-facing API; pre-alpha, no stable compatibility promise |\n| Python bindings | Planned / not implemented | Must reuse the canonical Rust implementation; no separate semantic implementation |\n| Official CLI | Planned / not implemented | Separate explicit binary target consuming the Rust library; no shipped executable |\n| Formatter, LSP, package manager | Not implemented | Future developer tooling |
+| Rust library | Implemented foundation | Canonical language and compiler-facing API; pre-alpha, no stable compatibility promise |
+| Python bindings | Planned / not implemented | Must reuse the canonical Rust implementation; no separate semantic implementation |
+| Official CLI | Planned / not implemented | Separate explicit binary target consuming the Rust library; no shipped executable |
+| Formatter, LSP, package manager | Not implemented | Future developer tooling |
 
 
 
