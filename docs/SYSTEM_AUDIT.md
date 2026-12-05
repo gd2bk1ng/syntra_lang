@@ -357,3 +357,13 @@ The canonical decision and delivery order are documented in docs/PRODUCT_AND_INT
 **Status:** PLANNED — separate audit; no implementation is claimed here.
 
 Review Debug/Display surfaces, token/source payload exposure, diagnostics and raw source accessors, runtime coordinator state, audit snapshots, future logs/traces/crash reports, and any process/model/plugin/telemetry/support export boundary. Preserve the SYS-005 terminal-rendering guarantees while distinguishing safe rendering from safe serialization or logging. Define field-level redaction, approved metadata, retention, and explicit export consent before adding telemetry or support bundles.
+
+## Commercial and ecosystem direction (strategic; not an implementation claim)
+
+The approved commercial direction is to keep SyntraLang's language core open source and independently adoptable, then evaluate paid developer tooling, hosted management/evidence workflows, enterprise governance, private deployment, integration, and support around it. The first market hypothesis is AI agent reliability and governance. No commercial product, customer traction, pricing, service commitment, compliance status, or product-market fit is claimed.
+
+SyntraLang must remain usable without Syntra Kernel, Syntra OS, a hosted Syntra account, or a paid model API. Kernel is one optional trusted host; other adopters must provide their own authorization and enforcement. Syntra OS and Kernel remain connected but separate parts of the long-term Cognitive Cooperation research direction.
+
+Developer integration and conformance, reproducible performance/security/reliability benchmarks, and external user validation should precede hosted infrastructure or regulated-industry offerings. Any future portable execution-evidence format must distinguish model assertions, language verification, policy decisions, trusted-host enforcement, and observed outcomes, and must undergo privacy and integrity design review.
+
+Healthcare and other regulated-sector opportunities are hypotheses only. No HIPAA, PHIPA, SOC 2, ISO, or other compliance/certification claim follows from SyntraLang's language or audit features. Refer to [Commercial and Ecosystem Strategy](COMMERCIAL_STRATEGY.md) for the approved strategic framework.
