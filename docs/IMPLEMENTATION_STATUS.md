@@ -1088,7 +1088,7 @@ The CI workflow runs on every branch push and pull requests targeting `main`. It
 
 The previous exact governance head `592da82563c915b1a8231908c39e604084196e64` passed GitHub Actions push run #394 and pull-request run #395 in both toolchain lanes. The newer complete-range workflow also passed both toolchain lanes on exact PR head `0dd634191ae4a4f8057c755bd26b96dccbbeaa55` in run #471.
 
-PR #9 remains a draft integration candidate. It reports 68 changed files and 665 commits of ancestry relative to `main`; relative to the verified SYS-008 documentation checkpoint, the governance delta is five files. The PR has not been merged. No changes to `main` are made by this work.
+PR #9 was merged into `main` on 2026-12-04 as merge commit `ee247966796f33a3887111e06f15b1c703328d6c`. SYS-009 is integrated; SYS-010 is the current focused follow-up.
 
 **Remaining limits:** inherited formatting differences remain outside the scoped changed-file gate; no complete-repository formatting pass, independent external security review, or production readiness is claimed.
 
