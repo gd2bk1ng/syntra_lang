@@ -48,6 +48,20 @@ Report the exact commands, Rust version, operating system, commit SHA, and relev
 - Runtime authority changes: foreign identities, invalid transitions, failed-preflight atomicity, transfer ancestry, descendant-first termination, irreversible consumption, and adversarial state-machine tests.
 - Public API changes: integration tests and updated examples.
 
+## Product interfaces
+
+The Rust library is the canonical implementation. Python bindings must reuse the Rust core rather than reimplement syntax or verification. A future CLI must be an explicit binary target and a consumer of the library; the example under examples/ is not a shipped executable. See docs/PRODUCT_AND_INTEGRATION_STRATEGY.md.
+
+## Dependency and supply-chain review
+
+- Keep direct dependencies minimal and provider-neutral.
+- Every new dependency needs a concrete need, license and maintenance review, RustSec advisory review, source/provenance review, and offline/local suitability assessment.
+- Cargo and GitHub Actions updates arrive through Dependabot and must pass normal CI and supply-chain checks.
+- Pin GitHub Actions to full commit SHAs. Update pins deliberately and retain the upstream release/tag comment.
+- Do not add advisory exceptions without a narrow rationale, an expiry/review date, and maintainer approval.
+- Do not commit the library's local Cargo.lock. A supported CLI/workspace must define and commit its application lockfile before release.
+- Do not describe an SBOM as provenance attestation; retain it with the exact artifact it inventories.
+
 ## Architecture and security rules
 
 - Keep lexer, parser, structural validation, semantic verification, and runtime execution responsibilities separate.
@@ -70,7 +84,7 @@ Update the language reference, architecture, implementation status, roadmap, and
 - [ ] Positive, negative, and adversarial tests were added or updated.
 - [ ] All required checks were run and results recorded.
 - [ ] Public docs and examples match the implementation.
-- [ ] No secrets, credentials, or private data are included.
+- [ ] No secrets, credentials, or private data are included.\n- [ ] Security/privacy/supply-chain review is complete where applicable.\n- [ ] New dependencies and workflow actions have reviewed provenance and policy coverage.
 - [ ] Compatibility and migration impact are described.
 
 ## Questions
