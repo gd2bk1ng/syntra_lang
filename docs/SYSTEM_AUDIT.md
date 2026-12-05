@@ -1,8 +1,8 @@
 # SyntraLang System Audit
 
-**Status:** SYS-001 through SYS-008 are closed for their approved bounded contracts. SYS-009 repository governance controls and complete-range PR CI are active and verified. The SYS-008-to-SYS-009 source integration review found no behavioral changes in the 12 Rust files changed by the governance delta; those differences are formatting-only.
+**Status:** SYS-001 through SYS-008 are closed for their approved bounded contracts. SYS-009 repository governance is integrated and verified. SYS-010 product-architecture and supply-chain remediation is IN PROGRESS on a dedicated branch; exact-head CI and supply-chain checks remain pending. SYS-011 observer-safe introspection/data-minimization remains a separate future audit.
 **Source snapshot reviewed:** SYS-008 runtime-retention implementation at `04de02588858edee5f78227615cd85273fc54d16` on `sys-008-runtime-retention`, with the exact SYS-008 documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288` used as the comparison baseline.
-**Documentation/governance snapshot:** SYS-009 integration PR #9, branch `sys-009-repository-governance`. The exact pre-correction PR head `c0ba6103cd1ed961c0e5dae7dbaa2519b71ddabe` passed complete-range PR run #482 and push run #481 on Rust 1.95.0 and stable. The active `Protect main` ruleset (ID `28747414`) and declared Rust 1.95 MSRV are verified. Full-repository formatting cleanup and independent external review remain separate limitations; this audit is not a security certification.
+**Documentation/governance snapshot:** SYS-009 was merged through PR #9 as `ee247966796f33a3887111e06f15b1c703328d6c`. The active `Protect main` ruleset (ID `28747414`) and declared Rust 1.95 MSRV are verified. SYS-010 is reviewed against that exact merged baseline. Full-repository formatting cleanup and independent external review remain separate limitations; this audit is not a security certification.
 **Scope:** lexer, parser, AST, structural validation, semantic verification, provenance, semantic model, Cognitive IR, runtime/audit/capability boundaries, project documentation, CI, branches, pull requests, and repository settings.
 
 This is a source-level audit, not a security certification. Findings below are grounded in the reviewed source and repository metadata. Where no safe reproduction was run, that is stated explicitly. The initial system-audit inspection was read-only; finding-specific source changes were made only after explicit approval and are recorded under their respective findings.
@@ -283,3 +283,58 @@ The policy is recorded in `docs/REPOSITORY_GOVERNANCE.md`. The declared MSRV mus
 This system audit is a bounded source-level review, not an independent external security assessment. SYS-008 maintainer-reported local verification at documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288` reports **362 passed, 0 failed** (176 library + 186 integration), plus all-target check, Clippy with warnings denied, scoped rustfmt, and `git diff --check`. SYS-009 ruleset configuration is read-back verified. The exact pre-documentation-correction PR head `c0ba6103cd1ed961c0e5dae7dbaa2519b71ddabe` passed PR run #482 and push run #481 on Rust 1.95.0 and stable; this documentation-only update must pass fresh required checks. Full-repository rustfmt, independent external security review, and production readiness are not claimed.
 
 Any further implementation work should begin with a minimal regression or compile-fail test, preserve the verified checkpoints, and be verified on the exact resulting commit.
+
+
+## SYS-010 — Product architecture and supply-chain assurance
+
+**Status:** IN PROGRESS — implementation and documentation are on branch sys-010-supply-chain-and-product-architecture. Do not mark closed until the exact branch head passes both the normal dual-toolchain CI and the dedicated supply-chain workflow.
+
+**Baseline:** main merge commit ee247966796f33a3887111e06f15b1c703328d6c.
+
+### Product architecture decision
+
+SyntraLang is a Rust-first, library-first language-core product:
+- Rust library is the canonical implementation and primary dependency surface for Rust applications.
+- Planned Python bindings must call the same Rust core; no second parser/verifier/policy implementation.
+- A first-party CLI is planned as a separate consumer of the library, not the location of language semantics.
+- The lexer demo was moved from src/main.rs to examples/lexer_demo.rs, and autobins=false was added to Cargo.toml. This removes accidental auto-discovery of an unfinished demonstration binary. There is no shipped CLI or Python package.
+- Other languages/interfaces may be added only when real consumers justify a reviewed ownership, error, versioning, and security boundary.
+- Syntra Kernel remains one optional trusted host implementation. Other SyntraLang hosts must supply their own trusted authorization and enforcement.
+- The package is library-only for Cargo distribution today; downstream applications own Cargo.lock. A supported CLI/workspace must explicitly establish and commit its application lockfile before release. The maintainer's pre-existing untracked local Cargo.lock was not staged or modified.
+
+The canonical decision and delivery order are documented in docs/PRODUCT_AND_INTEGRATION_STRATEGY.md.
+
+### Supply-chain findings and remediation
+
+1. **Mutable GitHub Action references:** pinned the current CI actions to full immutable commit SHAs. Current reviewed pins:
+   - actions/checkout v4.2.2: 11bd71901bbe5b1630ceea73d27597364c9af683
+   - dtolnay/rust-toolchain master snapshot (2026-11-15): df2a88e9fe4098bad09cb42c3dec7187f15861fc
+   - Swatinem/rust-cache v2.9.3: d1527c8f67ef9af357290475d4af4b0fab8f12e0
+   Upstream version/tag comments remain beside each pin. Dependabot monitors GitHub Actions updates.
+
+2. **Dependency advisory/license/source automation:** added a dedicated workflow that runs on PRs, main pushes, weekly schedule, and manual dispatch. It creates an ephemeral Cargo.lock for the library audit, installs pinned cargo-audit 0.23.0 and cargo-deny 0.22.3 tool versions, runs RustSec advisory checks, and checks dependency advisories, allowed licenses, and approved registry sources. These tools are CI-only and do not become SyntraLang runtime dependencies.
+
+3. **Dependency update automation:** added weekly Dependabot updates for Cargo and GitHub Actions. Updates must pass normal CI and supply-chain checks; there is no automatic merge.
+
+4. **Code ownership:** added .github/CODEOWNERS assigning the current maintainer to sensitive paths. This records ownership but does not itself require approval. Required code-owner approval remains intentionally disabled while there is only one maintainer and no independent reviewer; revisit when that changes.
+
+5. **PR review contract:** expanded the template and contribution guidance to cover trust boundaries, security, privacy, dependency provenance, license/advisory exceptions, failure atomicity, and accurate SBOM/provenance claims.
+
+6. **Lockfile and executable-target ambiguity:** corrected the earlier inaccurate description. Cargo had auto-discovered src/main.rs as a binary even though it was only a lexer demonstration. The demo now lives in examples/ and implicit binary discovery is disabled. The library lockfile remains untracked; no application lockfile is claimed.
+
+7. **SBOM:** deliberately deferred until the first supported distributable CLI/release artifact exists. The release process must generate and retain a machine-readable SBOM tied to the exact artifact and source commit. An SBOM is an inventory, not proof of build provenance or an attestation.
+
+### Remaining limitations and closure criteria
+
+- Run normal CI on Rust 1.95.0 and stable against the exact final branch head.
+- Run the dedicated supply-chain workflow and resolve any actual advisory, license, source, or policy failures. Do not create broad advisory ignores to make the gate green.
+- Review dependency tool installation cost and workflow duration after the first run.
+- SBOM generation remains a release gate, not a SYS-010 closure blocker while no supported release artifact exists; document it as an open deliverable.
+- Code-owner approval remains deferred until independent reviewers exist.
+- This is repository-level dependency hygiene, not proof of reproducible builds, provenance attestation, binary integrity, or independent security review.
+
+## SYS-011 — Observer-safe introspection and data minimization
+
+**Status:** PLANNED — separate audit; no implementation is claimed here.
+
+Review Debug/Display surfaces, token/source payload exposure, diagnostics and raw source accessors, runtime coordinator state, audit snapshots, future logs/traces/crash reports, and any process/model/plugin/telemetry/support export boundary. Preserve the SYS-005 terminal-rendering guarantees while distinguishing safe rendering from safe serialization or logging. Define field-level redaction, approved metadata, retention, and explicit export consent before adding telemetry or support bundles.
