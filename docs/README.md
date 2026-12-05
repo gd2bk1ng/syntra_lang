@@ -10,7 +10,7 @@ This directory is the maintained technical documentation set. Source code and te
 4. [Implementation Status](IMPLEMENTATION_STATUS.md)
 5. [Roadmap](ROADMAP.md)
 6. [Commercial and Ecosystem Strategy](COMMERCIAL_STRATEGY.md)
-6. [FAQ](FAQ.md)
+7. [FAQ](FAQ.md)
 
 ## Product, adoption, and ecosystem strategy
 
