@@ -9,7 +9,13 @@ This directory is the maintained technical documentation set. Source code and te
 3. [Architecture](ARCHITECTURE.md)
 4. [Implementation Status](IMPLEMENTATION_STATUS.md)
 5. [Roadmap](ROADMAP.md)
-6. [FAQ](FAQ.md)
+6. [Commercial and Ecosystem Strategy](COMMERCIAL_STRATEGY.md)
+7. [FAQ](FAQ.md)
+
+## Product, adoption, and ecosystem strategy
+
+- [Product and Integration Strategy](PRODUCT_AND_INTEGRATION_STRATEGY.md) — canonical Rust library, planned bindings/CLI, host/provider boundaries, and developer adoption contracts.
+- [Commercial and Ecosystem Strategy](COMMERCIAL_STRATEGY.md) — open-source commitment, customer problem hypotheses, potential offerings, benchmarks, staged validation, funding safeguards, and long-term Cognitive Cooperation vision.
 
 ## Compilation and semantic contracts
 

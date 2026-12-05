@@ -23,6 +23,21 @@ This roadmap is directional, not a delivery-date promise. A stage is complete on
 - [x] `main` is protected by the verified `Protect main` ruleset with required dual-toolchain CI, strict up-to-date checks, no bypass actors, and force-push/deletion restrictions. Code-owner approval remains intentionally unrequired while the project has one maintainer; revisit when independent reviewers exist. No release branch currently exists.
 - [ ] Treat SOC 2 change-management and ISO/IEC 27001 control mappings as engineering evidence objectives, not a certification or compliance claim.
 
+## Stage 0.5 — Adoption, integration, and commercial validation
+
+This stage is strategic and does not authorize premature hosted infrastructure or proprietary restrictions. Keep the core open source and validate the developer experience before building commercial services.
+
+- [ ] Publish and maintain an independently usable Rust-library quick start with a minimal end-to-end application integration.
+- [ ] Define the supported integration boundary between SyntraLang, an adopter's model provider, and the adopter's trusted host.
+- [ ] Design a conformance test suite for language contracts and host integration points; distinguish policy evaluation from actual host enforcement.
+- [ ] Establish an integration example using an existing model provider without making that provider a dependency of the language crate.
+- [ ] Measure time-to-first-integration, dependency footprint, resource use, latency, and failure behavior.
+- [ ] Publish benchmark methodology and reproducible baseline results before making comparative performance or safety claims.
+- [ ] Conduct external developer discovery and obtain feedback from independent adopters.
+- [ ] Identify one narrow agent reliability/governance workflow with measurable user value before building hosted services.
+- [ ] Evaluate paid developer tooling, hosted evidence/policy management, enterprise support, and private deployment only after demand is demonstrated.
+- [ ] Preserve the ability to use SyntraLang without Syntra Kernel, Syntra OS, a hosted account, or a paid model API.
+
 ## Stage 1 — Lexical and source model
 
 - [x] Unicode-aware identifier scanning.
@@ -143,3 +158,16 @@ SYS-010 supply-chain controls are being implemented and verified on the dedicate
 - **Scope boundary:** implement language-level declarations, validation, and conformance tests without provider SDKs, mandatory network access, paid services, or runtime bloat. Host enforcement, secure storage, data residency, and operational compliance controls belong to Syntra Kernel/SMAL and deployment infrastructure.
 
 The compliance alignment work must remain staged, measurable, and compatible with offline operation on constrained devices.
+
+## Long-term ecosystem and research direction
+
+These are strategic research directions, not commitments that the corresponding systems exist in this repository.
+
+- [ ] Explore a portable execution-evidence record that distinguishes model assertions, language verification, policy decisions, trusted-host enforcement, and observed outcomes.
+- [ ] Research interoperable AI-agent reliability and governance tooling across model providers and independent host environments.
+- [ ] Evaluate regulated-industry integration requirements only with qualified legal, privacy, security, and operational review; never claim HIPAA/PHIPA compliance from language features alone.
+- [ ] Explore private, on-premises, disconnected, and constrained-hardware deployment patterns without mandatory paid inference services.
+- [ ] Maintain SyntraLang as an independently adoptable foundation while Syntra Kernel and Syntra OS continue as separate, optional parts of the broader Cognitive Cooperation research ecosystem.
+- [ ] Pursue research partnerships, grants, and other funding only with concrete technical evidence, a defined project scope, and sustainable cost controls.
+
+See [Commercial and Ecosystem Strategy](COMMERCIAL_STRATEGY.md).

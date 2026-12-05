@@ -6,6 +6,10 @@ Historical baseline: the general implementation matrix below was last reconciled
 
 The canonical product surface is the Rust library. Rust applications may import the crate directly. Python bindings are planned as a thin bridge to the same Rust implementation; an official CLI is planned as a separate consumer of the library. Neither Python bindings nor a supported/shipped CLI currently exists. The lexer demonstration is an example target, not a product binary. See [Product and Integration Strategy](PRODUCT_AND_INTEGRATION_STRATEGY.md).
 
+## Commercial and adoption status
+
+The approved strategic direction is to keep the language core open source and independently adoptable, with potential paid products around developer integration, conformance, governance, evidence management, enterprise administration, private deployment, integration, and support. The first commercial hypothesis is an AI agent reliability/governance toolkit. These remain proposals: no hosted product, paid support operation, customer traction, pricing, compliance claim, or product-market fit is asserted. Syntra Kernel and Syntra OS remain optional, separate parts of the wider Cognitive Cooperation research ecosystem; neither is required to adopt SyntraLang. See [Commercial and Ecosystem Strategy](COMMERCIAL_STRATEGY.md).
+
 ## Status definitions
 
 - **Implemented foundation:** code and a bounded contract exist; production completeness is not implied.

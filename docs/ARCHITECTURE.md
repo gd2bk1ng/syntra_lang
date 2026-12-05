@@ -2,13 +2,19 @@
 
 Status: **integrated foundational architecture — pre-alpha; source checkpoint verified**
 
-Historical integration baseline: `de131804545a373378e0f8fab829bd0a65815efb` passed formatting, check, all-target tests (200 passed), and Clippy on the maintainer's 8 GB fanless Linux rig using rustc/cargo 1.99.1; GitHub Actions run #350 passed on that exact commit. Subsequent runtime and policy audits SYS-001 through SYS-008 are recorded in [Implementation Status](IMPLEMENTATION_STATUS.md) and [System Audit](SYSTEM_AUDIT.md). At the SYS-008 documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288`, the maintainer reported 362 all-target tests passing, plus all-target check, Clippy with warnings denied, scoped rustfmt, and `git diff --check`. SYS-009 integrated Rust 1.95/stable CI and the active Protect main ruleset. SYS-010 supply-chain and product-architecture work is tracked on its focused branch; no production-readiness or security certification is implied.
+Historical integration baseline: `de131804545a373378e0f8fab829bd0a65815efb` passed formatting, check, all-target tests (200 passed), and Clippy on the maintainer's 8 GB fanless Linux rig using rustc/cargo 1.99.1; GitHub Actions run #350 passed on that exact commit. Subsequent runtime and policy audits SYS-001 through SYS-008 are recorded in [Implementation Status](IMPLEMENTATION_STATUS.md) and [System Audit](SYSTEM_AUDIT.md). At the SYS-008 documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288`, the maintainer reported 362 all-target tests passing, plus all-target check, Clippy with warnings denied, scoped rustfmt, and `git diff --check`. SYS-009 integrated Rust 1.95/stable CI and the active Protect main ruleset. SYS-010 supply-chain and product-architecture work merged through PR #10; SEC-02 CodeQL SAST is tracked on its focused draft pull request. No production-readiness or security certification is implied.
 
 ## Purpose and separation
 
 SyntraLang is the language and semantic-contract layer of the Syntra ecosystem. It describes intent, cognitive requirements, and execution constraints without owning foundation-model inference or provider infrastructure.
 
 The repository is independently useful. It must not require a developer to replace an existing model provider, adopt a paid API, or use Syntra Kernel. Kernel integration is an optional downstream consumer of stable language and IR contracts.
+
+## Independent product and wider research ecosystem
+
+SyntraLang is an independently adoptable language and semantic-contract product. A developer or organization must be able to use the Rust library and supported contracts without adopting Syntra Kernel, Syntra OS, a hosted Syntra service, or a paid model provider. Kernel is one optional trusted host; adopters supply their own trusted authorization and enforcement environment.
+
+Syntra Kernel, Syntra OS, and the broader Cognitive Cooperation vision remain part of the long-term research ecosystem. Their responsibilities remain downstream and separately versioned. This repository must not absorb provider adapters, persistent memory, adaptive planning, operating-system integration, hardware telemetry, or host effects merely to create a larger product story. See [Commercial and Ecosystem Strategy](COMMERCIAL_STRATEGY.md).
 
 ## Product interfaces
 
@@ -103,6 +109,10 @@ A task may use deterministic computation, cached results, memory retrieval, loca
 - Model providers must not receive unrestricted internal state or credentials.
 - Sensitive host effects require runtime enforcement and explicit policy/approval.
 - Authority transitions need written invariants, atomicity analysis, and adversarial tests.
+
+## Commercial and adoption boundary
+
+The language core remains open source. Potential paid products may provide developer tooling, hosted policy/evidence management, enterprise administration, integration, deployment assistance, and support. These are future proposals; they do not change the library's technical authority boundaries or make a hosted service mandatory. Developer integration, conformance testing, reproducibility, and modest-hardware efficiency are product requirements. Do not claim production readiness, compliance, or comparative superiority without evidence.
 
 ## Engineering rule
 

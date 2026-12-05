@@ -58,3 +58,9 @@ The language describes requirements. The Kernel and provider abstraction layers 
 https://github.com/gd2bk1ng/syntra_lang
 
 The repository docs directory is the maintained technical source of truth. This page is version-controlled at wiki/Home.md for synchronization with GitHub Wiki.
+
+## Open-source and ecosystem direction
+
+SyntraLang is intended to stand on its own as an open-source language foundation. Developers do not need Syntra Kernel, Syntra OS, a hosted Syntra service, or a paid model API to adopt the core. Kernel is one optional trusted host; OS and Kernel remain part of the wider Cognitive Cooperation research direction.
+
+The first commercial hypothesis is an AI agent reliability and governance toolkit built around the open foundation. Developer integration, conformance, reproducible benchmarks, and external validation come before hosted products or regulated-industry claims. See [Commercial and Ecosystem Strategy](../docs/COMMERCIAL_STRATEGY.md).
