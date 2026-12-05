@@ -1,6 +1,6 @@
 # SyntraLang System Audit
 
-**Status (updated 2026-12-05):** SYS-001 through SYS-008 are closed for their approved bounded contracts. SYS-009 repository governance is integrated and verified. SYS-010 product architecture and supply-chain assurance is MERGED and VERIFIED through PR #10 (merge commit `6295e8c8b6144f3ff8a2ef899ec85b29538d087e`). SEC-02 static application security testing is IN PROGRESS on `sec-02-codeql-sast`; exact-head CodeQL results and finding triage remain pending. SYS-011 observer-safe introspection/data minimization remains a separate planned audit.
+**Status (updated 2026-12-05):** SYS-001 through SYS-008 are closed for their approved bounded contracts. SYS-009 repository governance is integrated and verified. SYS-010 product architecture and supply-chain assurance is MERGED and VERIFIED through PR #10 (merge commit `6295e8c8b6144f3ff8a2ef899ec85b29538d087e`). SEC-02 static application security testing is MERGED and VERIFIED through PR #12 (merge commit `77ff133675e05e4072b0be144c4203e18521ae56`). Exact-head CodeQL analyses for Rust and GitHub Actions passed; the maintainer reviewed the Code Scanning findings view and reported no findings. SYS-011 observer-safe introspection/data minimization remains a separate planned audit.
 **Source snapshot reviewed:** SYS-008 runtime-retention implementation at `04de02588858edee5f78227615cd85273fc54d16` on `sys-008-runtime-retention`, with the exact SYS-008 documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288` used as the comparison baseline.
 **Documentation/governance snapshot:** SYS-009 was merged through PR #9 as `ee247966796f33a3887111e06f15b1c703328d6c`. SYS-010 was merged through PR #10 from exact head `4fa213f07c0839520a3ccead3d62684a6ef1c7ae` as `6295e8c8b6144f3ff8a2ef899ec85b29538d087e`; local verification and all six GitHub checks passed on that PR head. The active `Protect main` ruleset (ID `28747414`) and declared Rust 1.95 MSRV are verified. Full-repository formatting cleanup and independent external review remain separate limitations; this audit is not a security certification.
 **Scope:** lexer, parser, AST, structural validation, semantic verification, provenance, semantic model, Cognitive IR, runtime/audit/capability boundaries, project documentation, CI, branches, pull requests, and repository settings.
@@ -281,7 +281,7 @@ The policy is recorded in `docs/REPOSITORY_GOVERNANCE.md`. The declared MSRV mus
 
 ## Remaining limitations and verification
 
-This system audit is a bounded source-level review, not an independent external security assessment. SYS-008 maintainer-reported local verification at documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288` reports **362 passed, 0 failed** (176 library + 186 integration), plus all-target check, Clippy with warnings denied, scoped rustfmt, and `git diff --check`. SYS-009 ruleset configuration is read-back verified. SYS-010 exact PR head `4fa213f07c0839520a3ccead3d62684a6ef1c7ae` passed local formatting/check/test/Clippy/whitespace gates and all six GitHub checks before PR #10 merged. SEC-02 CodeQL analysis is being introduced on a separate branch and remains unverified until its exact-head workflow completes and findings are reviewed. Full-repository rustfmt, independent external security review, and production readiness are not claimed.
+This system audit is a bounded source-level review, not an independent external security assessment. SYS-008 maintainer-reported local verification at documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288` reports **362 passed, 0 failed** (176 library + 186 integration), plus all-target check, Clippy with warnings denied, scoped rustfmt, and `git diff --check`. SYS-009 ruleset configuration is read-back verified. SYS-010 exact PR head `4fa213f07c0839520a3ccead3d62684a6ef1c7ae` passed local formatting/check/test/Clippy/whitespace gates and all six GitHub checks before PR #10 merged. SEC-02 CodeQL analysis is merged and verified through PR #12; exact-head analyses completed successfully and the maintainer reported no findings in the Code Scanning view. Full-repository rustfmt, independent external security review, and production readiness are not claimed.
 
 Any further implementation work should begin with a minimal regression or compile-fail test, preserve the verified checkpoints, and be verified on the exact resulting commit.
 
@@ -334,7 +334,7 @@ The canonical decision and delivery order are documented in docs/PRODUCT_AND_INT
 
 ## SEC-02 — Static application security testing (SAST)
 
-**Status:** IN PROGRESS — implementation is on branch `sec-02-codeql-sast`. Do not mark complete until the exact branch head passes CodeQL analysis and all findings are triaged.
+**Status:** MERGED AND VERIFIED — PR #12 merged on 2026-12-05 as `77ff133675e05e4072b0be144c4203e18521ae56`. The exact PR head `a130d3db67ea89b2cf3895cbccdd7352d85dedb6` passed CodeQL analysis for Rust and GitHub Actions, CI, and supply-chain checks. The maintainer manually reviewed the Code Scanning findings view and reported no findings; no alert suppressions or exclusions were added.
 
 ### Scope and implementation
 
@@ -347,8 +347,9 @@ The canonical decision and delivery order are documented in docs/PRODUCT_AND_INT
 
 ### Verification and limitations
 
-- The workflow has not yet been run on this branch at the time of this documentation update; exact-head CI and CodeQL results are pending.
-- Initial alerts must be reviewed and classified. Do not suppress findings merely to obtain a green check; document any justified narrow exclusions.
+- Exact-head CodeQL analyses for Rust and GitHub Actions completed successfully on PR head `a130d3db67ea89b2cf3895cbccdd7352d85dedb6`; the corresponding CI and supply-chain workflows also passed.
+- The maintainer manually reviewed the repository's Code Scanning findings view and reported no findings. No alerts were suppressed and no exclusions were added.
+- The workflow is merged into `main` and runs on pull requests targeting `main`, pushes to `main`, a weekly schedule, and manual dispatch.
 - CodeQL is static analysis. It does not replace fuzzing/adversarial tests, DAST when a network-facing service exists, IAST evaluation, trusted-host enforcement, or independent security review.
 - No claim of vulnerability-free software or production readiness is made.
 
