@@ -39,7 +39,7 @@ GoalMember           ::= ("description" StringLiteral
                        | "condition" Expression
                        | "target" Expression) [ ";" ]
 
-EffectsBlock        ::= "effects" "{" [ Identifier { "," Identifier } ] "}"
+EffectsBlock        ::= "effects" "{" [ Identifier { "," Identifier } [ "," ] ] "}"
 UncertaintyBlock    ::= "uncertainty" "{" { UncertaintyMember } "}"
 UncertaintyMember   ::= ("confidence" Expression
                        | "assumption" StringLiteral
