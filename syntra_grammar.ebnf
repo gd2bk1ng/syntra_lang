@@ -60,12 +60,10 @@ Block               ::= "{" { Statement } "}"
 Statement           ::= LetBinding
                       | ReturnStatement
                       | BacktrackBlock
-                      | Annotation
                       | ExpressionStatement
 LetBinding          ::= "let" Identifier [ "=" Expression ] ";"
 ReturnStatement     ::= "return" Expression ";"
 BacktrackBlock      ::= "backtrack" Block
-Annotation          ::= "::" Identifier [ "(" [ ArgumentList ] ")" ]
 ExpressionStatement ::= Expression ";"
 ~~~
 
@@ -107,5 +105,5 @@ SelfModifyExpression ::= "modify" "(" Identifier "," Expression ")"
 
 ## Deliberate exclusions
 
-This snapshot does not specify imports, modules, match expressions, lambdas, pattern matching, complete type-system semantics, function effect clauses, or executable runtime semantics. Earlier exploratory drafts may contain these forms; they must not be treated as implemented features.
+This snapshot does not specify imports, modules, match expressions, lambdas, pattern matching, statement-level annotations (::name), complete type-system semantics, function effect clauses, or executable runtime semantics. The lexer emits the double-colon token and an annotation AST type is reserved, but the current parser does not accept annotation statements. Earlier exploratory drafts may contain these forms; they must not be treated as implemented features.
 
