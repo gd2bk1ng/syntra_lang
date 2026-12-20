@@ -3,7 +3,7 @@
 //! These tests exercise the exported lexer surface rather than private lexer
 //! implementation helpers. They are a partial implementation of SL-CON-SRC-001.
 
-use syntra_lang::{LexError, Lexer};
+use syntra_lang::{LexError, Lexer, TokenKind};
 
 #[test]
 fn sl_con_src_001_public_api_reports_unterminated_string_span() {
@@ -53,4 +53,19 @@ fn sl_con_src_001_public_api_reports_invalid_escape_location() {
     assert_eq!(escape, "\\q");
     assert_eq!((span.line, span.column), (3, 4));
     assert_eq!(&source[span.start..span.end], "\\q");
+}
+
+#[test]
+fn sl_con_src_001_public_api_accepts_the_documented_escape_set() {
+    let source = r#""line\nreturn\rnext\tzero\0slash\\quote\"forward\/""#;
+    let tokens = Lexer::new(source)
+        .tokenize()
+        .expect("each documented string escape must be accepted");
+
+    let Some(TokenKind::StringLiteral { raw }) = tokens.first().map(|token| &token.kind) else {
+        panic!("expected a string literal token");
+    };
+
+    assert_eq!(*raw, r#"line\nreturn\rnext\tzero\0slash\\quote\"forward\/"#);
+    assert_eq!(tokens[0].lexeme, source);
 }
