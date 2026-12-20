@@ -34,23 +34,23 @@ IntentStringMember  ::= Identifier StringLiteral
 IntentBlockMember   ::= Identifier Block
 
 GoalBlock           ::= "goal" Identifier "{" { GoalMember } "}"
-GoalMember           ::= "description" StringLiteral
+GoalMember           ::= ("description" StringLiteral
                        | "priority" Expression
                        | "condition" Expression
-                       | "target" Expression
+                       | "target" Expression) [ ";" ]
 
 EffectsBlock        ::= "effects" "{" [ Identifier { "," Identifier } ] "}"
 UncertaintyBlock    ::= "uncertainty" "{" { UncertaintyMember } "}"
-UncertaintyMember   ::= "confidence" Expression
+UncertaintyMember   ::= ("confidence" Expression
                        | "assumption" StringLiteral
                        | "evidence" Expression
-                       | "source" StringLiteral
+                       | "source" StringLiteral) [ ";" ]
 
 GovernanceBlock     ::= "governance" "{" { GovernanceMember } "}"
-GovernanceMember    ::= "requires" Identifier
+GovernanceMember    ::= ("requires" Identifier
                        | "approval" Identifier
                        | "policy" StringLiteral
-                       | "constraint" Expression
+                       | "constraint" Expression) [ ";" ]
 ~~~
 
 ## Blocks and statements
