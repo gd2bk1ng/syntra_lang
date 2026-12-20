@@ -40,3 +40,27 @@ fn sl_con_proof_001_public_cognitive_ir_pipeline_rejects_semantic_failure() {
         "expected a return-type mismatch diagnostic"
     );
 }
+
+#[test]
+fn sl_con_proof_001_public_pipeline_preserves_semantic_error_source_span() {
+    let source = "fn calculate() -> Integer { return \"wrong\"; }";
+    let error = compile_source(source)
+        .expect_err("the return value type must not satisfy the declared Integer type");
+
+    let PipelineError::Semantic(diagnostics) = error else {
+        panic!("expected semantic-stage rejection");
+    };
+    let diagnostic = diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic.code == "SYN2501")
+        .expect("the return type mismatch must be diagnosed");
+
+    assert_eq!(
+        source.get(diagnostic.span.start..diagnostic.span.end),
+        Some("\"wrong\"")
+    );
+    assert_eq!(diagnostic.source, source);
+    assert!(std::ptr::eq(diagnostic.source.as_ptr(), source.as_ptr()));
+    assert!(diagnostic.span.start < diagnostic.span.end);
+    assert!(diagnostic.span.end <= source.len());
+}
