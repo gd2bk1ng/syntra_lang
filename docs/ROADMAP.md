@@ -44,7 +44,8 @@ This stage is strategic and does not authorize premature hosted infrastructure o
 - [x] Strict malformed-input handling and source spans.
 - [x] Borrowed token lexemes and numeric source preservation.
 - [x] Numeric/string lexical contract and regression fixtures.
-- [ ] Expand property-based/fuzz coverage.
+- [x] Add the initial bounded `cargo-fuzz` front-end harness for lexer, fail-fast/recovering parser, structural validation, and canonical semantic compilation. **Local smoke verified (2026-12-21):** nightly + AddressSanitizer, four seeds, 30 seconds, 98,668 executions, 1,962 corpus additions, 407 MB peak RSS, no crash/sanitizer artifact at fuzz-harness commit `fdd37bb`. This is a bounded smoke result, not complete coverage.
+- [ ] Expand property-based testing and sustained fuzz campaigns beyond the initial front-end harness.
 - [ ] Benchmark throughput and allocations.
 
 ## Stage 2 — Parser and AST
