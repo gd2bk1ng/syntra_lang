@@ -1,6 +1,9 @@
 //! Public-pipeline tests for intent-wide repeated cognitive-block semantics.
 
-use syntra_lang::{PipelineError, SemanticProgram, compile_source};
+use syntra_lang::{
+    AstArtifactKind, AstProvenanceIndex, AstProvenanceRecord, PipelineError, SemanticExpression,
+    SemanticProgram, SemanticText, Span, compile_source,
+};
 
 fn semantic_diagnostics<'src>(source: &'src str) -> Vec<syntra_lang::Diagnostic<'src>> {
     match compile_source(source).expect_err("source should be rejected semantically") {
@@ -25,15 +28,56 @@ fn assert_diagnostic_span(source: &str, code: &str, expected: &str) {
     );
 }
 
+fn assert_record_matches(
+    source: &str,
+    index: &AstProvenanceIndex,
+    record: AstProvenanceRecord,
+    expected_kind: AstArtifactKind,
+    expected_span: Span,
+) {
+    assert_eq!(record.kind(), expected_kind);
+    assert_eq!(record.node().origin().context(), index.context());
+    assert_eq!(record.node().origin().span(), expected_span);
+    assert_eq!(index.get(record.node().id()), Some(&record));
+    assert!(source.get(expected_span.start..expected_span.end).is_some());
+}
+
+fn assert_expression_provenance(
+    source: &str,
+    index: &AstProvenanceIndex,
+    expression: &SemanticExpression<'_>,
+) {
+    assert_record_matches(
+        source,
+        index,
+        expression.provenance,
+        AstArtifactKind::Expression,
+        expression.span,
+    );
+    assert_eq!(
+        source.get(expression.span.start..expression.span.end),
+        Some(expression.source)
+    );
+}
+
+fn assert_text_provenance(
+    source: &str,
+    index: &AstProvenanceIndex,
+    value: &SemanticText<'_>,
+    expected_kind: AstArtifactKind,
+) {
+    assert_record_matches(source, index, value.provenance, expected_kind, value.span);
+}
+
 #[test]
 fn repeated_blocks_accumulate_in_source_order_and_preserve_member_provenance() {
     let source = concat!(
         "intent release {\n",
-        "  goal prepare { description \"prepare\" priority 1 }\n",
+        "  goal prepare { description \"prepare\" priority 1 condition true target 10 }\n",
         "  effects { Network }\n",
         "  uncertainty { confidence 0.8 assumption \"staging\" evidence 1 source \"telemetry-a\" }\n",
         "  governance { requires operator approval reviewer }\n",
-        "  goal deploy { description \"deploy\" priority 2 }\n",
+        "  goal deploy { description \"deploy\" priority 2 condition true target 20 }\n",
         "  effects { IO }\n",
         "  uncertainty { assumption \"canary\" evidence 2 source \"telemetry-b\" }\n",
         "  governance { requires security policy \"release-policy\" constraint risk >= 0.2 }\n",
@@ -124,23 +168,102 @@ fn repeated_blocks_accumulate_in_source_order_and_preserve_member_provenance() {
     );
     assert!(governance.provenance.is_some());
 
-    let context = verified.validated_program().provenance().context();
-    assert!(uncertainty.assumptions.iter().all(|item| {
-        item.provenance.node().origin().context() == context
-            && item.provenance.node().origin().span() == item.span
-    }));
-    assert!(uncertainty.evidence.iter().all(|item| {
-        item.provenance.node().origin().context() == context
-            && item.provenance.node().origin().span() == item.span
-    }));
-    assert!(governance.requires.iter().all(|item| {
-        item.provenance.node().origin().context() == context
-            && item.provenance.node().origin().span() == item.span
-    }));
-    assert!(governance.constraints.iter().all(|item| {
-        item.provenance.node().origin().context() == context
-            && item.provenance.node().origin().span() == item.span
-    }));
+    let index = verified.validated_program().provenance();
+
+    assert_record_matches(
+        source,
+        index,
+        intent.provenance,
+        AstArtifactKind::Intent,
+        intent.span,
+    );
+    for effect in &intent.effects {
+        assert_record_matches(
+            source,
+            index,
+            effect.provenance,
+            AstArtifactKind::EffectItem,
+            effect.span,
+        );
+    }
+
+    for goal in &intent.goals {
+        assert_record_matches(
+            source,
+            index,
+            goal.provenance,
+            AstArtifactKind::Goal,
+            goal.span,
+        );
+        if let Some(record) = goal.description_provenance {
+            let span = record.node().origin().span();
+            assert_record_matches(source, index, record, AstArtifactKind::GoalMember, span);
+            assert!(
+                source
+                    .get(span.start..span.end)
+                    .unwrap()
+                    .starts_with("description ")
+            );
+        }
+        for expression in [&goal.priority, &goal.condition, &goal.target]
+            .into_iter()
+            .flatten()
+        {
+            assert_expression_provenance(source, index, expression);
+        }
+    }
+
+    let uncertainty_record = uncertainty.provenance.expect("uncertainty provenance");
+    let uncertainty_span = uncertainty_record.node().origin().span();
+    assert_record_matches(
+        source,
+        index,
+        uncertainty_record,
+        AstArtifactKind::Uncertainty,
+        uncertainty_span,
+    );
+    assert!(
+        source
+            .get(uncertainty_span.start..uncertainty_span.end)
+            .unwrap()
+            .starts_with("uncertainty")
+    );
+    if let Some(expression) = &uncertainty.confidence {
+        assert_expression_provenance(source, index, expression);
+    }
+    for expression in &uncertainty.evidence {
+        assert_expression_provenance(source, index, expression);
+    }
+    for value in uncertainty.assumptions.iter().chain(&uncertainty.sources) {
+        assert_text_provenance(source, index, value, AstArtifactKind::UncertaintyMember);
+    }
+
+    let governance_record = governance.provenance.expect("governance provenance");
+    let governance_span = governance_record.node().origin().span();
+    assert_record_matches(
+        source,
+        index,
+        governance_record,
+        AstArtifactKind::Governance,
+        governance_span,
+    );
+    assert!(
+        source
+            .get(governance_span.start..governance_span.end)
+            .unwrap()
+            .starts_with("governance")
+    );
+    for value in governance
+        .requires
+        .iter()
+        .chain(&governance.approvals)
+        .chain(&governance.policies)
+    {
+        assert_text_provenance(source, index, value, AstArtifactKind::GovernanceMember);
+    }
+    for expression in &governance.constraints {
+        assert_expression_provenance(source, index, expression);
+    }
 }
 
 #[test]
