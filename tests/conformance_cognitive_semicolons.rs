@@ -98,3 +98,53 @@ fn sl_con_parse_002_public_parser_rejects_semicolon_after_structured_intent_memb
     assert_eq!(expected, "intent member");
     assert_eq!(source.get(span.start..span.end), Some(";"));
 }
+
+#[test]
+fn sl_con_parse_001_public_parser_accepts_cognitive_members_without_semicolons() {
+    let source = concat!(
+        "intent mission {\n",
+        "  goal deploy {\n",
+        "    description \"safe release\"\n",
+        "    priority 1\n",
+        "    condition ready\n",
+        "    target deploy()\n",
+        "  }\n",
+        "  uncertainty {\n",
+        "    confidence 0.9\n",
+        "    assumption \"staging matches production\"\n",
+        "    evidence assess()\n",
+        "    source \"telemetry\"\n",
+        "  }\n",
+        "  governance {\n",
+        "    requires operator\n",
+        "    approval reviewer\n",
+        "    policy \"production-change\"\n",
+        "    constraint risk <= 0.8\n",
+        "  }\n",
+        "}\n",
+    );
+    let tokens = Lexer::new(source).tokenize().expect("source should lex");
+    let program = Parser::new(&tokens)
+        .parse_program()
+        .expect("structured cognitive members also parse without semicolons");
+
+    let Declaration::Intent(intent) = &program.declarations[0] else {
+        panic!("expected intent");
+    };
+    assert_eq!(intent.members.len(), 3);
+
+    let IntentValue::Goal(goal) = &intent.members[0].value else {
+        panic!("expected goal");
+    };
+    assert_eq!(goal.members.len(), 4);
+
+    let IntentValue::Uncertainty(uncertainty) = &intent.members[1].value else {
+        panic!("expected uncertainty");
+    };
+    assert_eq!(uncertainty.members.len(), 4);
+
+    let IntentValue::Governance(governance) = &intent.members[2].value else {
+        panic!("expected governance");
+    };
+    assert_eq!(governance.members.len(), 4);
+}
