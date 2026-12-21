@@ -83,7 +83,9 @@ Cognitive IR is a provider-neutral execution contract. This call does not run a 
 
 SyntraLang is designed to be consumed as an independent Rust library. You do not need Syntra Kernel, Syntra OS, a hosted Syntra account, or a paid model API to compile and use the language-core APIs shown here. You may connect the library to an existing application and model provider of your choice.
 
-The library's verification and Cognitive IR APIs do not authorize or enforce real-world actions. Any application that performs host effects must provide a trusted authorization and enforcement boundary of its own. Syntra Kernel is one optional implementation, not a dependency. See [Product and Integration Strategy](PRODUCT_AND_INTEGRATION_STRATEGY.md) and [Commercial and Ecosystem Strategy](COMMERCIAL_STRATEGY.md).
+The library's verification and Cognitive IR APIs do not authorize or enforce real-world actions. Any application that performs host effects must provide a trusted authorization and enforcement boundary of its own. Syntra Kernel is one optional implementation, not a dependency. See [Product and Integration Strategy](PRODUCT_AND_INTEGRATION_STRATEGY.md) and [Commercial and Ecosystem Strategy](COMMERCIAL_STRATEGY.md). The integration responsibilities and safe bootstrap sequence are specified in the [Trusted-Host Integration Contract](TRUSTED_HOST_INTEGRATION_CONTRACT.md).
+
+Run `cargo run --example validate_host_policy` to compile source and validate the current versioned policy snapshot without invoking a provider or performing an effect.
 
 ## Important limitations
 
