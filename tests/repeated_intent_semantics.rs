@@ -618,6 +618,71 @@ fn signed_numeric_literals_participate_in_governance_and_confidence_validation()
         .find(|diagnostic| diagnostic.code == "SYN2001")
         .expect("negative confidence must be rejected as out of range");
     assert!(diagnostic.message.contains("-0.1"));
+
+    let source = "intent release { uncertainty { confidence 9007199254740993 } }";
+    let diagnostics = semantic_diagnostics(source);
+    let diagnostic = diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic.code == "SYN2001")
+        .expect("large integer confidence must be rejected as out of range");
+    assert!(diagnostic.message.contains("9007199254740993"));
+}
+
+#[test]
+fn adjacent_large_integer_governance_bounds_remain_distinct() {
+    for (source, expected) in [
+        (
+            "intent release { governance { constraint risk >= 9007199254740993 } governance { constraint risk <= 9007199254740992 } }",
+            "constraint risk <= 9007199254740992",
+        ),
+        (
+            "intent release { governance { constraint risk >= -9007199254740992 } governance { constraint risk <= -9007199254740993 } }",
+            "constraint risk <= -9007199254740993",
+        ),
+    ] {
+        assert_diagnostic_span(source, "SYN2201", expected);
+    }
+
+    compile_source(
+        "intent release { governance { constraint risk >= 9007199254740992 } governance { constraint risk <= 9007199254740993 } }",
+    )
+    .expect("adjacent large integers form a valid non-empty interval");
+
+    compile_source(
+        "intent release { governance { constraint risk >= -9223372036854775808 } governance { constraint risk <= -9223372036854775808 } }",
+    )
+    .expect("the minimum signed integer remains exactly representable");
+
+    compile_source(
+        "intent release { governance { constraint risk >= 9223372036854775807 } governance { constraint risk <= 9223372036854775807 } }",
+    )
+    .expect("the maximum signed integer remains exactly representable");
+}
+
+#[test]
+fn mixed_integer_float_governance_bounds_compare_without_integer_rounding() {
+    compile_source(
+        "intent release { governance { constraint risk >= 9007199254740992 } governance { constraint risk <= 9007199254740992.0 } }",
+    )
+    .expect("equal integer and float bounds remain equal");
+
+    compile_source(
+        "intent release { governance { constraint risk >= 1 } governance { constraint risk <= 1.0 } }",
+    )
+    .expect("small equal integer and float bounds remain equal");
+
+    for (source, expected) in [
+        (
+            "intent release { governance { constraint risk >= 9007199254740993 } governance { constraint risk <= 9007199254740992.0 } }",
+            "constraint risk <= 9007199254740992.0",
+        ),
+        (
+            "intent release { governance { constraint risk >= 2 } governance { constraint risk <= 1.5 } }",
+            "constraint risk <= 1.5",
+        ),
+    ] {
+        assert_diagnostic_span(source, "SYN2201", expected);
+    }
 }
 
 #[test]
