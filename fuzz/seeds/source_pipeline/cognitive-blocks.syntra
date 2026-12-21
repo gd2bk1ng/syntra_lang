@@ -1,0 +1,9 @@
+intent deployment {
+    goal prepare { description "prepare" priority 1 }
+    effects { Network, IO }
+    uncertainty { confidence 0.8 assumption "staging" evidence check() source "telemetry" }
+    governance { requires operator approval reviewer policy "release" constraint risk >= 0.2 }
+    goal deploy { description "deploy" target deploy() }
+    uncertainty { assumption "canary" evidence 1 source "monitor" }
+    governance { constraint risk <= 0.8 }
+}
