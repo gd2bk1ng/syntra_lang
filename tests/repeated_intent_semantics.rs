@@ -109,30 +109,37 @@ fn repeated_blocks_accumulate_in_source_order_and_preserve_member_provenance() {
     assert!(governance.provenance.is_some());
 
     let context = verified.validated_program().provenance().context();
-    assert!(
-        uncertainty
-            .assumptions
-            .iter()
-            .all(|item| { item.provenance.node().origin().context() == context })
-    );
-    assert!(
-        governance
-            .requires
-            .iter()
-            .all(|item| { item.provenance.node().origin().context() == context })
-    );
+    assert!(uncertainty.assumptions.iter().all(|item| {
+        item.provenance.node().origin().context() == context
+            && item.provenance.node().origin().span() == item.span
+    }));
+    assert!(uncertainty.evidence.iter().all(|item| {
+        item.provenance.node().origin().context() == context
+            && item.provenance.node().origin().span() == item.span
+    }));
+    assert!(governance.requires.iter().all(|item| {
+        item.provenance.node().origin().context() == context
+            && item.provenance.node().origin().span() == item.span
+    }));
+    assert!(governance.constraints.iter().all(|item| {
+        item.provenance.node().origin().context() == context
+            && item.provenance.node().origin().span() == item.span
+    }));
 }
 
 #[test]
-fn repeated_confidence_across_uncertainty_blocks_is_rejected() {
-    let diagnostics = semantic_diagnostics(
+fn repeated_confidence_within_or_across_uncertainty_blocks_is_rejected() {
+    for source in [
+        "intent release { uncertainty { confidence 0.6 confidence 0.7 } }",
         "intent release { uncertainty { confidence 0.6 } uncertainty { confidence 0.7 } }",
-    );
-    assert!(
-        diagnostics
-            .iter()
-            .any(|diagnostic| diagnostic.code == "SYN2004")
-    );
+    ] {
+        let diagnostics = semantic_diagnostics(source);
+        assert!(
+            diagnostics
+                .iter()
+                .any(|diagnostic| diagnostic.code == "SYN2004")
+        );
+    }
 }
 
 #[test]
@@ -199,4 +206,35 @@ fn empty_repeated_uncertainty_and_governance_blocks_are_neutral() {
     assert!(intent.governance.approvals.is_empty());
     assert!(intent.governance.policies.is_empty());
     assert!(intent.governance.constraints.is_empty());
+}
+
+#[test]
+fn goal_identifiers_are_scoped_to_each_intent() {
+    compile_source("intent first { goal deploy {} } intent second { goal deploy {} }")
+        .expect("different intents may use the same goal identifier");
+}
+
+#[test]
+fn every_goal_member_kind_is_a_singleton() {
+    for source in [
+        "intent release { goal deploy { description \"first\" description \"second\" } }",
+        "intent release { goal deploy { priority 1 priority 2 } }",
+        "intent release { goal deploy { condition true condition false } }",
+        "intent release { goal deploy { target 1 target 2 } }",
+    ] {
+        let diagnostics = semantic_diagnostics(source);
+        assert!(
+            diagnostics
+                .iter()
+                .any(|diagnostic| diagnostic.code == "SYN2204")
+        );
+    }
+}
+
+#[test]
+fn equal_governance_bounds_intersect_across_blocks() {
+    compile_source(
+        "intent release { governance { constraint risk >= 0.8 } governance { constraint risk <= 0.8 } }",
+    )
+    .expect("inclusive equal endpoints should retain a non-empty intersection");
 }
