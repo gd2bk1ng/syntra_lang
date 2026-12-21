@@ -535,6 +535,73 @@ fn numeric_equality_constraints_intersect_across_blocks() {
 }
 
 #[test]
+fn reversed_numeric_operands_participate_in_governance_intersections() {
+    compile_source(
+        "intent release { governance { constraint 0.8 <= risk } governance { constraint risk <= 0.8 } }",
+    )
+    .expect("0.8 <= risk must normalize to risk >= 0.8");
+
+    compile_source(
+        "intent release { governance { constraint 0.8 >= risk } governance { constraint risk >= 0.8 } }",
+    )
+    .expect("0.8 >= risk must normalize to risk <= 0.8");
+
+    for (source, expected) in [
+        (
+            "intent release { governance { constraint 0.8 < risk } governance { constraint risk <= 0.8 } }",
+            "constraint risk <= 0.8",
+        ),
+        (
+            "intent release { governance { constraint 0.8 > risk } governance { constraint risk >= 0.8 } }",
+            "constraint risk >= 0.8",
+        ),
+        (
+            "intent release { governance { constraint 0.8 == risk } governance { constraint risk > 0.8 } }",
+            "constraint risk > 0.8",
+        ),
+    ] {
+        assert_diagnostic_span(source, "SYN2201", expected);
+    }
+}
+
+#[test]
+fn numeric_constraint_intersections_are_independent_of_source_order() {
+    let valid = ["risk >= 0.7", "0.8 <= risk", "risk <= 0.9"];
+    let permutations = [
+        [0, 1, 2],
+        [0, 2, 1],
+        [1, 0, 2],
+        [1, 2, 0],
+        [2, 0, 1],
+        [2, 1, 0],
+    ];
+
+    for order in permutations {
+        let source = format!(
+            "intent release {{ governance {{ constraint {} }} governance {{ constraint {} }} governance {{ constraint {} }} }}",
+            valid[order[0]], valid[order[1]], valid[order[2]]
+        );
+        compile_source(&source)
+            .unwrap_or_else(|error| panic!("valid constraints rejected for {order:?}: {error:?}"));
+    }
+
+    for order in [[0, 1], [1, 0]] {
+        let invalid = ["risk <= 0.8", "0.8 < risk"];
+        let source = format!(
+            "intent release {{ governance {{ constraint {} }} governance {{ constraint {} }} }}",
+            invalid[order[0]], invalid[order[1]]
+        );
+        let diagnostics = semantic_diagnostics(&source);
+        assert!(
+            diagnostics
+                .iter()
+                .any(|diagnostic| diagnostic.code == "SYN2201"),
+            "contradictory constraints accepted for {order:?}: {diagnostics:?}"
+        );
+    }
+}
+
+#[test]
 fn repeated_uncertainty_values_are_retained_with_duplicates_and_provenance() {
     let source = concat!(
         "intent release {",

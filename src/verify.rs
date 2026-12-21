@@ -1189,14 +1189,31 @@ impl<'src> SemanticVerifier<'src> {
             return None;
         };
 
-        let Expression::Identifier(name, _) = left.as_ref() else {
-            return None;
+        // Normalize both identifier-left and literal-left comparisons to
+        // the same identifier-relative bound. Reversing operands also
+        // reverses the ordering operator; equality is symmetric.
+        let (name, value, operator) = match (left.as_ref(), right.as_ref()) {
+            (Expression::Identifier(name, _), value) => {
+                (*name, self.literal_number(value)?, *operator)
+            }
+            (value, Expression::Identifier(name, _)) => {
+                let value = self.literal_number(value)?;
+                let operator = match operator {
+                    BinaryOp::Greater => BinaryOp::Less,
+                    BinaryOp::GreaterEqual => BinaryOp::LessEqual,
+                    BinaryOp::Less => BinaryOp::Greater,
+                    BinaryOp::LessEqual => BinaryOp::GreaterEqual,
+                    BinaryOp::Equal => BinaryOp::Equal,
+                    _ => return None,
+                };
+                (*name, value, operator)
+            }
+            _ => return None,
         };
-        let value = self.literal_number(right)?;
 
         match operator {
             BinaryOp::Greater => Some((
-                *name,
+                name,
                 NumericConstraint {
                     lower: Some(NumericBound {
                         value,
@@ -1206,7 +1223,7 @@ impl<'src> SemanticVerifier<'src> {
                 },
             )),
             BinaryOp::GreaterEqual => Some((
-                *name,
+                name,
                 NumericConstraint {
                     lower: Some(NumericBound {
                         value,
@@ -1216,7 +1233,7 @@ impl<'src> SemanticVerifier<'src> {
                 },
             )),
             BinaryOp::Less => Some((
-                *name,
+                name,
                 NumericConstraint {
                     lower: None,
                     upper: Some(NumericBound {
@@ -1226,7 +1243,7 @@ impl<'src> SemanticVerifier<'src> {
                 },
             )),
             BinaryOp::LessEqual => Some((
-                *name,
+                name,
                 NumericConstraint {
                     lower: None,
                     upper: Some(NumericBound {
@@ -1236,7 +1253,7 @@ impl<'src> SemanticVerifier<'src> {
                 },
             )),
             BinaryOp::Equal => Some((
-                *name,
+                name,
                 NumericConstraint {
                     lower: Some(NumericBound {
                         value,
