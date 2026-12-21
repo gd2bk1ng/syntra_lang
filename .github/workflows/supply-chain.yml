@@ -38,6 +38,14 @@ jobs:
       - name: Generate an ephemeral dependency lock for this library audit
         run: cargo generate-lockfile
 
+      - name: Cache installed Cargo audit tools
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: syntralang-supply-chain-tools-1.95.0
+          key: cargo-audit-0.23.0-cargo-deny-0.22.3
+          cache-targets: false
+          cache-bin: true
+
       - name: Install cargo-audit
         run: cargo install cargo-audit --locked --version 0.23.0
 
