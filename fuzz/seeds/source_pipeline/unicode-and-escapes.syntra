@@ -1,0 +1,4 @@
+intent λ_release {
+    goal ship { description "release café 🚀" }
+    uncertainty { assumption "路径" source "данные" }
+}

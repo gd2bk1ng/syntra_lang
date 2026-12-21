@@ -1,0 +1,4 @@
+fn compute(value: Int) -> Int {
+    let adjusted = value + 1;
+    return adjusted;
+}
