@@ -313,6 +313,96 @@ fn repeated_effect_names_are_rejected_across_effects_blocks() {
 }
 
 #[test]
+fn governance_boundaries_intersect_across_blocks_with_strict_and_inclusive_endpoints() {
+    let cases = [
+        ("risk >= 0.8", "risk <= 0.8", false),
+        ("risk > 0.8", "risk < 0.9", false),
+        ("risk >= 0.8", "risk < 0.9", false),
+        ("risk > 0.8", "risk <= 0.9", false),
+        ("risk >= 0.2", "risk >= 0.8", false),
+        ("risk <= 0.9", "risk <= 0.7", false),
+        ("risk > 0.8", "risk <= 0.8", true),
+        ("risk >= 0.8", "risk < 0.8", true),
+        ("risk > 0.8", "risk < 0.8", true),
+        ("risk > 0.9", "risk <= 0.8", true),
+        ("risk >= 0.9", "risk < 0.9", true),
+    ];
+
+    for (lower, upper, contradictory) in cases {
+        let source = format!(
+            "intent release {{ governance {{ constraint {lower} }} governance {{ constraint {upper} }} }}"
+        );
+        if contradictory {
+            let expected_span = format!("constraint {upper}");
+            assert_diagnostic_span(&source, "SYN2201", &expected_span);
+        } else {
+            compile_source(&source).unwrap_or_else(|error| {
+                panic!(
+                    "non-empty governance intersection rejected for {lower} and {upper}: {error:?}"
+                )
+            });
+        }
+    }
+
+    compile_source(
+        "intent release { governance { constraint risk > 0.9 } governance { constraint latency < 0.2 } }",
+    )
+    .expect("constraints on independent identifiers must not intersect");
+}
+
+#[test]
+fn repeated_governance_text_values_are_retained_in_source_order() {
+    let source = concat!(
+        "intent release {",
+        " governance { requires operator approval reviewer policy \"release\" }",
+        " governance { requires operator approval reviewer policy \"release\" }",
+        " }",
+    );
+    let verified = compile_source(source).expect("repeated descriptive values are additive");
+    let semantic = SemanticProgram::from_verified(&verified);
+    let intent = &semantic.intents()[0];
+
+    assert_eq!(
+        intent
+            .governance
+            .requires
+            .iter()
+            .map(|item| item.value)
+            .collect::<Vec<_>>(),
+        vec!["operator", "operator"]
+    );
+    assert_eq!(
+        intent
+            .governance
+            .approvals
+            .iter()
+            .map(|item| item.value)
+            .collect::<Vec<_>>(),
+        vec!["reviewer", "reviewer"]
+    );
+    assert_eq!(
+        intent
+            .governance
+            .policies
+            .iter()
+            .map(|item| item.value)
+            .collect::<Vec<_>>(),
+        vec!["release", "release"]
+    );
+
+    let index = verified.validated_program().provenance();
+    for value in intent
+        .governance
+        .requires
+        .iter()
+        .chain(&intent.governance.approvals)
+        .chain(&intent.governance.policies)
+    {
+        assert_text_provenance(source, index, value, AstArtifactKind::GovernanceMember);
+    }
+}
+
+#[test]
 fn empty_repeated_uncertainty_and_governance_blocks_are_neutral() {
     let verified = compile_source(
         "intent release { uncertainty {} uncertainty {} governance {} governance {} }",
