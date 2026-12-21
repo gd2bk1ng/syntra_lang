@@ -48,6 +48,31 @@ crash artifacts, coverage output, temporary corpora, and build products out of
 Git. Use bounded runs on resource-constrained devices and record the exact
 source revision, toolchain, seed corpus, duration, and result.
 
+## Rebased local verification checkpoint — 2026-12-21
+
+The harness was rebuilt and exercised in an isolated review worktree rebased
+onto SyntraLang main at
+8d8b06555b975482997047c2afbcf66dc136cd64.
+The exact rebased fuzz-harness source head used for this run was
+14bec3e (two PR-specific commits replayed on the current mainline).
+
+- cargo +nightly fuzz build --fuzz-dir fuzz --target-dir <isolated-target> source_pipeline: PASS.
+- A 15-second AddressSanitizer/libFuzzer seed-corpus smoke completed in 16
+  seconds: 26,767 executions, 923 new corpus units, 400 MB peak RSS, no crash
+  or sanitizer artifact. The four tracked seed files were copied to a
+  temporary corpus; no tracked corpus file was changed.
+- Local SyntraLang verification with Rust/Cargo 1.99.1: rustfmt check PASS,
+  cargo check --all-targets PASS, cargo test --all-targets PASS
+  (372 tests, zero failures), and Clippy with -D warnings PASS.
+- The isolated fuzz lockfile RustSec audit and fuzz-manifest cargo-deny
+  advisory, bans, license, and source checks PASS after the narrowly scoped
+  libfuzzer-sys 0.4.13 NCSA exception was documented.
+
+This is a bounded maintainer verification checkpoint, not sustained fuzz
+coverage, independent security assurance, or proof that defects are absent.
+The root library/runtime source and published dependency list were not changed
+by this fuzz-assurance update.
+
 ## Target scope
 
 `source_pipeline` accepts arbitrary bytes, converts them lossily to UTF-8, and

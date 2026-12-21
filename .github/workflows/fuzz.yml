@@ -1,0 +1,67 @@
+name: SyntraLang Fuzz
+
+on:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "Cargo.toml"
+      - "src/**"
+      - "fuzz/**"
+      - ".github/workflows/fuzz.yml"
+  push:
+    branches: ["main"]
+    paths:
+      - "Cargo.toml"
+      - "src/**"
+      - "fuzz/**"
+      - ".github/workflows/fuzz.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: syntralang-fuzz-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  front-end-fuzz:
+    name: Front-end fuzz harness build and bounded smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_BUILD_JOBS: 1
+      CARGO_INCREMENTAL: 0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+
+      - name: Install nightly Rust
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master snapshot 2026-11-15
+        with:
+          toolchain: nightly
+          components: rust-src
+
+      - name: Install cargo-fuzz
+        run: cargo install cargo-fuzz --locked --version 0.13.2
+
+      - name: Build front-end fuzz target
+        run: |
+          cargo +nightly fuzz build --fuzz-dir fuzz \
+            --target-dir "$RUNNER_TEMP/syntra-lang-fuzz-target" \
+            source_pipeline
+
+      - name: Run bounded seed-corpus smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          corpus_dir="$(mktemp -d)"
+          trap 'rm -rf "$corpus_dir"' EXIT
+          cp -a fuzz/seeds/source_pipeline/. "$corpus_dir/"
+          cargo +nightly fuzz run --fuzz-dir fuzz \
+            --target-dir "$RUNNER_TEMP/syntra-lang-fuzz-target" \
+            source_pipeline "$corpus_dir" -- \
+            -max_total_time=15 -max_len=16384 -print_final_stats=1

@@ -16,6 +16,15 @@ allow = [
   "CC0-1.0",
 ]
 
+# The fuzz-only libfuzzer binding is intentionally isolated from the published
+# library/runtime dependency graph. Its 0.4.13 release declares NCSA in
+# addition to MIT/Apache; keep this allowance version-specific rather than
+# widening the repository-wide license allowlist.
+[[licenses.exceptions]]
+name = "libfuzzer-sys"
+version = "0.4.13"
+allow = ["NCSA"]
+
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"
