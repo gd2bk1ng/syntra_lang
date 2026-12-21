@@ -1171,6 +1171,11 @@ impl<'src> SemanticVerifier<'src> {
         match expression {
             Expression::Literal(Literal::Integer(value), _) => Some(*value as f64),
             Expression::Literal(Literal::Float(value), _) => Some(*value),
+            Expression::Unary {
+                operator: UnaryOp::Negate,
+                operand,
+                ..
+            } => self.literal_number(operand).map(|value| -value),
             _ => None,
         }
     }

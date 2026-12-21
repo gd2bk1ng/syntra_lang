@@ -602,6 +602,25 @@ fn numeric_constraint_intersections_are_independent_of_source_order() {
 }
 
 #[test]
+fn signed_numeric_literals_participate_in_governance_and_confidence_validation() {
+    compile_source(
+        "intent release { governance { constraint risk >= -0.8 } governance { constraint risk <= -0.8 } }",
+    )
+    .expect("negative literal bounds should preserve an inclusive point interval");
+
+    let source = "intent release { governance { constraint -0.8 < risk } governance { constraint risk <= -0.8 } }";
+    assert_diagnostic_span(source, "SYN2201", "constraint risk <= -0.8");
+
+    let source = "intent release { uncertainty { confidence -0.1 } }";
+    let diagnostics = semantic_diagnostics(source);
+    let diagnostic = diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic.code == "SYN2001")
+        .expect("negative confidence must be rejected as out of range");
+    assert!(diagnostic.message.contains("-0.1"));
+}
+
+#[test]
 fn repeated_uncertainty_values_are_retained_with_duplicates_and_provenance() {
     let source = concat!(
         "intent release {",
