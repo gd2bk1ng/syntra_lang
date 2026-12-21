@@ -31,6 +31,11 @@ fn sl_con_sem_001_public_pipeline_rejects_duplicate_effects_across_repeated_bloc
         .find(|diagnostic| diagnostic.code == "SYN2101")
         .expect("duplicate effect across repeated blocks must be rejected");
 
+    let effect_occurrences: Vec<_> = source.match_indices("Network").collect();
+    assert_eq!(effect_occurrences.len(), 2);
+    let (second_start, second_text) = effect_occurrences[1];
+    assert_eq!(diagnostic.span.start, second_start);
+    assert_eq!(diagnostic.span.end, second_start + second_text.len());
     assert_eq!(
         source.get(diagnostic.span.start..diagnostic.span.end),
         Some("Network")
