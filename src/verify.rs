@@ -14,6 +14,7 @@ use crate::diagnostics::{Diagnostic, DiagnosticEngine};
 use crate::epistemic::{EpistemicBinding, EpistemicEnvironment, EpistemicState};
 use crate::tokens::Span;
 use crate::validated::ValidatedProgram;
+use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 
 const CODE_EPISTEMIC_RANGE: &str = "SYN2001";
@@ -196,8 +197,73 @@ impl<'src> CallableRegistry<'src> {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
+enum NumericValue {
+    Integer(i64),
+    Float(f64),
+}
+
+impl NumericValue {
+    fn compare(self, other: Self) -> Ordering {
+        match (self, other) {
+            (Self::Integer(left), Self::Integer(right)) => left.cmp(&right),
+            (Self::Float(left), Self::Float(right)) => {
+                left.partial_cmp(&right).unwrap_or(Ordering::Equal)
+            }
+            (Self::Integer(integer), Self::Float(float)) => {
+                compare_integer_to_float(integer, float)
+            }
+            (Self::Float(float), Self::Integer(integer)) => {
+                compare_integer_to_float(integer, float).reverse()
+            }
+        }
+    }
+
+    fn negate(self) -> Option<Self> {
+        match self {
+            Self::Integer(value) => value.checked_neg().map(Self::Integer),
+            Self::Float(value) => Some(Self::Float(-value)),
+        }
+    }
+
+    fn is_within_unit_interval(self) -> bool {
+        self.compare(Self::Integer(0)) != Ordering::Less
+            && self.compare(Self::Integer(1)) != Ordering::Greater
+    }
+}
+
+impl std::fmt::Display for NumericValue {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Integer(value) => write!(formatter, "{value}"),
+            Self::Float(value) => write!(formatter, "{value}"),
+        }
+    }
+}
+
+fn compare_integer_to_float(integer: i64, float: f64) -> Ordering {
+    // The exclusive upper bound is exactly representable. Values below it
+    // can be safely truncated to i64; values at/above it exceed every i64.
+    const I64_MIN_F64: f64 = -9_223_372_036_854_775_808.0;
+    const I64_UPPER_EXCLUSIVE_F64: f64 = 9_223_372_036_854_775_808.0;
+
+    if float >= I64_UPPER_EXCLUSIVE_F64 {
+        return Ordering::Less;
+    }
+    if float < I64_MIN_F64 {
+        return Ordering::Greater;
+    }
+
+    let truncated = float.trunc() as i64;
+    match integer.cmp(&truncated) {
+        Ordering::Equal if float.fract() > 0.0 => Ordering::Less,
+        Ordering::Equal if float.fract() < 0.0 => Ordering::Greater,
+        ordering => ordering,
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
 struct NumericBound {
-    value: f64,
+    value: NumericValue,
     inclusive: bool,
 }
 
@@ -601,7 +667,7 @@ impl<'src> SemanticVerifier<'src> {
                         *confidence_seen = true;
                     }
                     match self.literal_number(value) {
-                        Some(confidence) if (0.0..=1.0).contains(&confidence) => {
+                        Some(confidence) if confidence.is_within_unit_interval() => {
                             // The current syntax has no binding name on a confidence
                             // member. Validate it, but do not copy it into unrelated
                             // bindings or retain it as verifier-global state.
@@ -684,8 +750,9 @@ impl<'src> SemanticVerifier<'src> {
                         entry.upper = merge_upper_bound(entry.upper, constraint.upper);
 
                         if let (Some(lower), Some(upper)) = (entry.lower, entry.upper) {
-                            let contradictory = lower.value > upper.value
-                                || (lower.value == upper.value
+                            let bound_order = lower.value.compare(upper.value);
+                            let contradictory = bound_order == Ordering::Greater
+                                || (bound_order == Ordering::Equal
                                     && (!lower.inclusive || !upper.inclusive));
 
                             if contradictory {
@@ -1167,15 +1234,17 @@ impl<'src> SemanticVerifier<'src> {
         }
     }
 
-    fn literal_number(&self, expression: &Expression<'src>) -> Option<f64> {
+    fn literal_number(&self, expression: &Expression<'src>) -> Option<NumericValue> {
         match expression {
-            Expression::Literal(Literal::Integer(value), _) => Some(*value as f64),
-            Expression::Literal(Literal::Float(value), _) => Some(*value),
+            Expression::Literal(Literal::Integer(value), _) => Some(NumericValue::Integer(*value)),
+            Expression::Literal(Literal::Float(value), _) if !value.is_nan() => {
+                Some(NumericValue::Float(*value))
+            }
             Expression::Unary {
                 operator: UnaryOp::Negate,
                 operand,
                 ..
-            } => self.literal_number(operand).map(|value| -value),
+            } => self.literal_number(operand)?.negate(),
             _ => None,
         }
     }
@@ -1290,18 +1359,14 @@ fn merge_lower_bound(
 ) -> Option<NumericBound> {
     match (current, incoming) {
         (None, bound) | (bound, None) => bound,
-        (Some(current), Some(incoming)) => {
-            if incoming.value > current.value {
-                Some(incoming)
-            } else if incoming.value < current.value {
-                Some(current)
-            } else {
-                Some(NumericBound {
-                    value: current.value,
-                    inclusive: current.inclusive && incoming.inclusive,
-                })
-            }
-        }
+        (Some(current), Some(incoming)) => match incoming.value.compare(current.value) {
+            Ordering::Greater => Some(incoming),
+            Ordering::Less => Some(current),
+            Ordering::Equal => Some(NumericBound {
+                value: current.value,
+                inclusive: current.inclusive && incoming.inclusive,
+            }),
+        },
     }
 }
 
@@ -1311,18 +1376,14 @@ fn merge_upper_bound(
 ) -> Option<NumericBound> {
     match (current, incoming) {
         (None, bound) | (bound, None) => bound,
-        (Some(current), Some(incoming)) => {
-            if incoming.value < current.value {
-                Some(incoming)
-            } else if incoming.value > current.value {
-                Some(current)
-            } else {
-                Some(NumericBound {
-                    value: current.value,
-                    inclusive: current.inclusive && incoming.inclusive,
-                })
-            }
-        }
+        (Some(current), Some(incoming)) => match incoming.value.compare(current.value) {
+            Ordering::Less => Some(incoming),
+            Ordering::Greater => Some(current),
+            Ordering::Equal => Some(NumericBound {
+                value: current.value,
+                inclusive: current.inclusive && incoming.inclusive,
+            }),
+        },
     }
 }
 
