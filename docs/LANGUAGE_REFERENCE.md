@@ -53,7 +53,7 @@ intent deployment {
 }
 ~~~
 
-Intent members include generic identifier/string and identifier/block forms, plus structured goal, effects, uncertainty, and governance blocks. These are syntax and semantic-model structures. A parsed approval label does not authenticate approval, and an effect name does not grant OS permission.
+Intent members include generic identifier/string and identifier/block forms, plus structured goal, effects, uncertainty, and governance blocks. These are syntax and semantic-model structures. A parsed approval label does not authenticate approval, and an effect name does not grant OS permission. Repeated-block aggregation, uniqueness, and contradiction rules are defined in [Repeated Cognitive-Block Semantics](REPEATED_COGNITIVE_BLOCK_SEMANTICS.md).
 
 ## Statements and expressions
 

@@ -19,11 +19,14 @@ use std::collections::{BTreeMap, BTreeSet};
 const CODE_EPISTEMIC_RANGE: &str = "SYN2001";
 const CODE_EPISTEMIC_GATE: &str = "SYN2002";
 const CODE_EPISTEMIC_BINDING_DUPLICATE: &str = "SYN2003";
+const CODE_EPISTEMIC_CONFIDENCE_DUPLICATE: &str = "SYN2004";
 const CODE_EFFECT_DUPLICATE: &str = "SYN2101";
 const CODE_EFFECT_REQUIRED: &str = "SYN2102";
 const CODE_CAPABILITY_LEAK: &str = "SYN2103";
 const CODE_GOVERNANCE_CONTRADICTION: &str = "SYN2201";
 const CODE_GOVERNANCE_EMPTY: &str = "SYN2202";
+const CODE_GOAL_DUPLICATE: &str = "SYN2203";
+const CODE_GOAL_MEMBER_DUPLICATE: &str = "SYN2204";
 const CODE_TYPE_MISMATCH: &str = "SYN2301";
 const CODE_CALLABLE_DUPLICATE: &str = "SYN2401";
 const CODE_CALL_ARITY: &str = "SYN2402";
@@ -453,33 +456,56 @@ impl<'src> SemanticVerifier<'src> {
 
     fn verify_intent(&mut self, intent: &Intent<'src>) {
         let previous_effects = std::mem::take(&mut self.declared_effects);
+        let mut goal_names = BTreeSet::new();
+
+        // Effects and goal names are intent-wide declarations, even when the
+        // source distributes them across multiple blocks.
         for member in &intent.members {
-            if let IntentValue::Effects(effects) = &member.value {
-                for item in &effects.items {
-                    if !self.declared_effects.insert(item.name) {
-                        self.error(
-                            CODE_EFFECT_DUPLICATE,
-                            format!("effect '{}' is declared more than once", item.name),
-                            item.span,
-                        );
+            match &member.value {
+                IntentValue::Effects(effects) => {
+                    for item in &effects.items {
+                        if !self.declared_effects.insert(item.name) {
+                            self.error(
+                                CODE_EFFECT_DUPLICATE,
+                                format!("effect '{}' is declared more than once", item.name),
+                                item.span,
+                            );
+                        }
                     }
                 }
+                IntentValue::Goal(goal) if !goal_names.insert(goal.name) => {
+                    self.error(
+                        CODE_GOAL_DUPLICATE,
+                        format!(
+                            "goal '{}' is declared more than once in this intent",
+                            goal.name
+                        ),
+                        goal.span,
+                    );
+                }
+                _ => {}
             }
         }
 
-        // Establish epistemic facts before checking consumers, regardless of
-        // declaration order inside the intent.
+        // Epistemic facts are checked before consumers, regardless of source
+        // order. Confidence is a single intent-wide scalar.
+        let mut confidence_seen = false;
         for member in &intent.members {
             if let IntentValue::Uncertainty(uncertainty) = &member.value {
-                self.verify_uncertainty(uncertainty);
+                self.verify_uncertainty(uncertainty, &mut confidence_seen);
             }
         }
 
+        // Numeric governance constraints form one conjunction across every
+        // governance block in this intent.
+        let mut governance_constraints: BTreeMap<&'src str, NumericConstraint> = BTreeMap::new();
         for member in &intent.members {
             match &member.value {
                 IntentValue::Goal(goal) => self.verify_goal(goal),
                 IntentValue::Effects(_) | IntentValue::Uncertainty(_) => {}
-                IntentValue::Governance(governance) => self.verify_governance(governance),
+                IntentValue::Governance(governance) => {
+                    self.verify_governance(governance, &mut governance_constraints)
+                }
                 IntentValue::Block(block) => {
                     // Intent-owned blocks form their own lexical scope while
                     // inheriting the intent's declared effects.
@@ -495,9 +521,22 @@ impl<'src> SemanticVerifier<'src> {
     }
 
     fn verify_goal(&mut self, goal: &Goal<'src>) {
+        let mut description_seen = false;
+        let mut priority_seen = false;
+        let mut condition_seen = false;
+        let mut target_seen = false;
+
         for member in &goal.members {
             match member {
                 GoalMember::Description { value, span } => {
+                    if description_seen {
+                        self.error(
+                            CODE_GOAL_MEMBER_DUPLICATE,
+                            "goal description may be declared only once",
+                            *span,
+                        );
+                    }
+                    description_seen = true;
                     if value.trim().is_empty() {
                         self.error(
                             CODE_GOVERNANCE_EMPTY,
@@ -506,16 +545,40 @@ impl<'src> SemanticVerifier<'src> {
                         );
                     }
                 }
-                GoalMember::Priority { value, .. } => {
+                GoalMember::Priority { value, span } => {
+                    if priority_seen {
+                        self.error(
+                            CODE_GOAL_MEMBER_DUPLICATE,
+                            "goal priority may be declared only once",
+                            *span,
+                        );
+                    }
+                    priority_seen = true;
                     self.validate_expression_types(value);
                     let _ = self.infer_expression(value);
                 }
                 GoalMember::Condition { value, span } => {
+                    if condition_seen {
+                        self.error(
+                            CODE_GOAL_MEMBER_DUPLICATE,
+                            "goal condition may be declared only once",
+                            *span,
+                        );
+                    }
+                    condition_seen = true;
                     self.validate_expression_types(value);
                     let state = self.infer_expression(value);
                     self.verify_deterministic_gate(state, *span);
                 }
                 GoalMember::Target { value, span } => {
+                    if target_seen {
+                        self.error(
+                            CODE_GOAL_MEMBER_DUPLICATE,
+                            "goal target may be declared only once",
+                            *span,
+                        );
+                    }
+                    target_seen = true;
                     self.validate_expression_types(value);
                     let state = self.infer_expression(value);
                     self.verify_deterministic_gate(state, *span);
@@ -524,10 +587,19 @@ impl<'src> SemanticVerifier<'src> {
         }
     }
 
-    fn verify_uncertainty(&mut self, uncertainty: &Uncertainty<'src>) {
+    fn verify_uncertainty(&mut self, uncertainty: &Uncertainty<'src>, confidence_seen: &mut bool) {
         for member in &uncertainty.members {
             match member {
                 UncertaintyMember::Confidence { value, span } => {
+                    if *confidence_seen {
+                        self.error(
+                            CODE_EPISTEMIC_CONFIDENCE_DUPLICATE,
+                            "confidence may be declared only once across all uncertainty blocks in an intent",
+                            *span,
+                        );
+                    } else {
+                        *confidence_seen = true;
+                    }
                     match self.literal_number(value) {
                         Some(confidence) if (0.0..=1.0).contains(&confidence) => {
                             // The current syntax has no binding name on a confidence
@@ -567,9 +639,11 @@ impl<'src> SemanticVerifier<'src> {
         }
     }
 
-    fn verify_governance(&mut self, governance: &Governance<'src>) {
-        let mut constraints: BTreeMap<&'src str, NumericConstraint> = BTreeMap::new();
-
+    fn verify_governance(
+        &mut self,
+        governance: &Governance<'src>,
+        constraints: &mut BTreeMap<&'src str, NumericConstraint>,
+    ) {
         for member in &governance.members {
             match member {
                 GovernanceMember::Requires { value, span } => {
