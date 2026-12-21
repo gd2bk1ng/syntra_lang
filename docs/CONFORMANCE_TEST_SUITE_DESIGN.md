@@ -122,7 +122,7 @@ This is a source inventory on the current `main` checkpoint `47d95bdfbca581f06e8
 | `SL-CON-RUN-004` / `SL-CON-AUD-001` / `SL-CON-FAIL-001` | `tests/sys_008_runtime_retention_contract.rs`; unit tests in `src/engine/audit.rs`, `src/engine/runtime.rs`, and `src/engine/capability_runtime.rs` | **PARTIAL** — lifetime quotas, reservations, event/state compatibility, and failure atomicity have tests; map exhaustion points and ensure the contract does not claim durable or tamper-evident audit. |
 | `SL-HOST-001`–`006` | No generic host-enforcement suite exists in this crate | **MISSING by design** — each adopter must supply its own host record/harness; the language suite must not simulate arbitrary external enforcement. |
 
-The `main` checkpoint contains 14 integration-test files and a larger set of module unit tests. The table groups related files; it is not a statement that all tests have been mapped or that every case above passes. A future inventory pass must identify exact test functions and gaps before claiming a conformance result. A separate draft example/contract test on another branch is not part of this base-branch inventory until it is merged or independently reviewed.
+The `main` checkpoint contains 28 Rust integration-test files, including 13 `tests/conformance_*.rs` files, plus a larger set of module unit tests. The table groups related files; it is not a statement that all tests have been mapped or that every case above passes. A future inventory pass must identify exact test functions and gaps before claiming a conformance result. A separate draft example/contract test on another branch is not part of this base-branch inventory until it is merged or independently reviewed.
 
 ## 5. Result format and versioning
 
