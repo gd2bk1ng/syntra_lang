@@ -54,6 +54,14 @@ responsible for live hardware telemetry, adaptive strategy selection, provider
 adapters, local model execution, caching, memory infrastructure, and runtime
 orchestration.
 
+The integrating application must validate the versioned policy snapshot before
+using it, then independently authenticate the caller, select a compatible
+provider, authorize each operation, and enforce actual host effects. In the
+current implementation, intent governance/effect metadata is not automatically
+translated into the execution policy. See the [Trusted-Host Integration
+Contract](TRUSTED_HOST_INTEGRATION_CONTRACT.md) for the exact boundary and
+required evidence.
+
 ## Fanless-device alignment
 
 SyntraLang does not hard-code a specific CPU or model. It expresses resource

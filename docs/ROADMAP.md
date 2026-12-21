@@ -28,7 +28,7 @@ This roadmap is directional, not a delivery-date promise. A stage is complete on
 This stage is strategic and does not authorize premature hosted infrastructure or proprietary restrictions. Keep the core open source and validate the developer experience before building commercial services.
 
 - [ ] Publish and maintain an independently usable Rust-library quick start with a minimal end-to-end application integration.
-- [ ] Define the supported integration boundary between SyntraLang, an adopter's model provider, and the adopter's trusted host.
+- [x] Define the supported integration boundary between SyntraLang, an adopter's model provider, and the adopter's trusted host. **Design contract documented:** `docs/TRUSTED_HOST_INTEGRATION_CONTRACT.md` assigns policy, identity, provider, effect, resource, and durable-audit responsibilities; no host implementation or enforcement evidence is claimed.
 - [ ] Design a conformance test suite for language contracts and host integration points; distinguish policy evaluation from actual host enforcement.
 - [ ] Establish an integration example using an existing model provider without making that provider a dependency of the language crate.
 - [ ] Measure time-to-first-integration, dependency footprint, resource use, latency, and failure behavior.
@@ -88,7 +88,7 @@ This stage is strategic and does not authorize premature hosted infrastructure o
 - [x] Complete R-A29/R-A30 targeted consumed-transfer ancestry and historical-event regressions; 73 runtime tests and Clippy passed at the R-A30 behavior checkpoint.
 - [x] Run a fresh full all-target suite after SYS-004: **319 tests passed, 0 failed** (169 library and 150 integration tests) on checkpoint `1e7795c09fbf0b71ed88605edf3ffb5d6e41e9c2`. The preceding SYS-003 checkpoint recorded 316 passed; this later run includes the SYS-004 coordinate regressions.
 - [ ] Resolve inherited R-A28-era rustfmt differences without broad unrelated reformatting.
-- [ ] Define trusted host bootstrap and audited host-effect adapter contract.
+- [x] Define trusted host bootstrap and audited host-effect adapter contract. **Design contract documented:** the trust root, policy snapshot, approval, least-privilege capabilities, per-effect gates, durable evidence, and fail-closed requirements are specified in `docs/TRUSTED_HOST_INTEGRATION_CONTRACT.md`; implementation and independent adversarial review remain open.
 - [x] Keep untrusted program execution disabled pending independent review of runtime authority, isolation, and host effects.
 
 ### Cross-cutting hardening before execution work
