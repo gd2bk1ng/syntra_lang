@@ -27,9 +27,14 @@ This roadmap is directional, not a delivery-date promise. A stage is complete on
 
 This stage is strategic and does not authorize premature hosted infrastructure or proprietary restrictions. Keep the core open source and validate the developer experience before building commercial services.
 
-- [ ] Publish and maintain an independently usable Rust-library quick start with a minimal end-to-end application integration.
-- [x] Define the supported integration boundary between SyntraLang, an adopter's model provider, and the adopter's trusted host. **Design contract documented:** `docs/TRUSTED_HOST_INTEGRATION_CONTRACT.md` assigns policy, identity, provider, effect, resource, and durable-audit responsibilities; no host implementation or enforcement evidence is claimed.
+- [ ] Publish and maintain an independently usable Rust-library quick start with a minimal end-to-end application integration. Merged PR #14 provides a deterministic, provider-neutral governance reference example and three contract tests; it deliberately performs no model-provider call or external host effect, so the end-to-end adopter integration milestone remains open.
+- [x] Define the supported integration boundary between SyntraLang, an adopter's model provider, and the adopter's trusted host. **Design contract merged in PR #38:** docs/TRUSTED_HOST_INTEGRATION_CONTRACT.md assigns policy, identity, provider, effect, resource, and durable-audit responsibilities; no host implementation or enforcement evidence is claimed.
 - [ ] Design a conformance test suite for language contracts and host integration points; distinguish policy evaluation from actual host enforcement.
+- [ ] Finalize and merge the conformance design/mapping documents in PR #16. The public suite design and mapping are drafted; public API/test slices from PRs #17–#39, including PRs #22–#26, are present in main. These tests remain partial evidence, not complete language conformance. PR #41 is a separate draft parser/grammar correction; broader grammar freeze remains open. No adopter-host enforcement evidence is claimed.
+- [x] Create an initial function-level map from existing tests to the proposed SL-CON catalogue; all core cases remain partial pending assertion-level review. See CONFORMANCE_TEST_MAPPING.md.
+- [x] Replay the proposal set in an isolated integration tree. HISTORICAL LOCAL CHECKPOINT (2026-12-21; pre-merge base 43d2bb5): offline all-target suite 454 passed, 0 failed, check, strict Clippy, Rustfmt, the policy example, and a 10-second AddressSanitizer fuzz smoke (31,495 runs; no crash) passed. This was a scratch result, not the current mainline test count; individual PRs were subsequently reviewed and merged separately. See CONFORMANCE_TEST_MAPPING.md.
+- [x] Provide a blank adopter-owned L5 host evidence template; no host has supplied completed enforcement evidence. See CONFORMANCE_HOST_EVIDENCE_TEMPLATE.md.
+- [ ] Complete the initial offline Rust conformance cases and assertion-level mapping. Public test slices through PR #39 are merged, including PRs #22–#26; the function-level mapping records remaining partial/missing assertions. A passing test slice is not a complete conformance result.
 - [ ] Establish an integration example using an existing model provider without making that provider a dependency of the language crate.
 - [ ] Measure time-to-first-integration, dependency footprint, resource use, latency, and failure behavior.
 - [ ] Publish benchmark methodology and reproducible baseline results before making comparative performance or safety claims.
@@ -44,7 +49,7 @@ This stage is strategic and does not authorize premature hosted infrastructure o
 - [x] Strict malformed-input handling and source spans.
 - [x] Borrowed token lexemes and numeric source preservation.
 - [x] Numeric/string lexical contract and regression fixtures.
-- [x] Add the initial bounded `cargo-fuzz` front-end harness for lexer, fail-fast/recovering parser, structural validation, and canonical semantic compilation. **Local smoke verified (2026-12-21):** nightly + AddressSanitizer, four seeds, 30 seconds, 98,668 executions, 1,962 corpus additions, 407 MB peak RSS, no crash/sanitizer artifact at fuzz-harness commit `fdd37bb`. This is a bounded smoke result, not complete coverage.
+- [x] Add the initial bounded `cargo-fuzz` front-end harness in merged PR #39 (head `9235fd1b09ef8083747b4774457db9bbfe9cc931`, main merge commit `799c9e00955a9ebfb2e31db0cc34e8339f992f4`). Historical bounded smoke runs (2026-12-21): nightly + AddressSanitizer, four seeds, 30 seconds on the initial harness (98,668 executions; 1,962 corpus additions; 407 MB peak RSS) and a 10-second run on the then-integrated tree (31,495 runs; 987 corpus additions; 396 MB peak RSS); neither produced a crash or sanitizer artifact. These are smoke results, not complete coverage; sustained campaigns remain open.
 - [ ] Expand property-based testing and sustained fuzz campaigns beyond the initial front-end harness.
 - [ ] Benchmark throughput and allocations.
 
@@ -57,7 +62,7 @@ This stage is strategic and does not authorize premature hosted infrastructure o
 - [x] Source-aware diagnostics.
 - [x] Initial structural AST validation.
 - [ ] Version and freeze the implemented grammar subset.
-- [ ] Expand malformed-input, invariant, property, and fuzz coverage.
+- [ ] Expand malformed-input, invariant, property, and fuzz coverage. The initial source-pipeline fuzz harness is merged in PR #39; parser recovery tests are merged in PR #29, and the implemented grammar matrix is merged in PR #28. Sustained fuzz campaigns and broader property coverage remain open.
 
 ## Stage 3 — Canonical validation and semantic model
 
