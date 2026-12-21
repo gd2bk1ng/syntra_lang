@@ -28,7 +28,7 @@ Functions and rules support named parameters with type references, optional retu
 
 Intent members include generic identifier/string and identifier/block members, plus structured goal (description, priority, condition, target), effects, uncertainty (confidence, assumption, evidence, source), and governance (requires, approval, policy, constraint).
 
-These structures are syntax nodes, not complete semantic models.
+These structures are syntax nodes, not complete semantic models. Repeated-block semantic aggregation and intent-wide validation are specified in [Repeated Cognitive-Block Semantics](REPEATED_COGNITIVE_BLOCK_SEMANTICS.md); parser acceptance alone does not imply semantic acceptance.
 
 ## Statements and expressions
 

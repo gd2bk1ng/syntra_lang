@@ -234,10 +234,10 @@ impl<'src> SemanticIntent<'src> {
                     }));
                 }
                 IntentValue::Uncertainty(value) => {
-                    uncertainty = SemanticUncertainty::from_ast(value, source, provenance);
+                    uncertainty.append_from_ast(value, source, provenance);
                 }
                 IntentValue::Governance(value) => {
-                    governance = SemanticGovernance::from_ast(value, source, provenance);
+                    governance.append_from_ast(value, source, provenance);
                 }
                 IntentValue::String(_) | IntentValue::Block(_) => {}
             }
@@ -321,6 +321,7 @@ pub struct SemanticEffect<'src> {
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct SemanticUncertainty<'src> {
+    /// Provenance of the first source block contributing to this aggregate.
     pub provenance: Option<AstProvenanceRecord>,
     pub confidence: Option<SemanticExpression<'src>>,
     pub assumptions: Vec<SemanticText<'src>>,
@@ -329,28 +330,30 @@ pub struct SemanticUncertainty<'src> {
 }
 
 impl<'src> SemanticUncertainty<'src> {
-    fn from_ast(
+    fn append_from_ast(
+        &mut self,
         value: &crate::ast::Uncertainty<'src>,
         source: &'src str,
         provenance: &crate::provenance::AstProvenanceIndex,
-    ) -> Self {
-        let mut result = Self {
-            provenance: Some(ast_provenance(
-                provenance,
-                AstArtifactKind::Uncertainty,
-                value.span,
-            )),
-            ..Default::default()
-        };
+    ) {
+        let record = ast_provenance(provenance, AstArtifactKind::Uncertainty, value.span);
+        if self.provenance.is_none() {
+            // The aggregate's root provenance identifies its first source block.
+            // Every retained member carries its own exact provenance record.
+            self.provenance = Some(record);
+        }
 
         for member in &value.members {
             match member {
                 UncertaintyMember::Confidence { value, .. } => {
-                    result.confidence =
-                        Some(SemanticExpression::from_ast(value, source, provenance))
+                    // Verification guarantees at most one confidence per intent.
+                    if self.confidence.is_none() {
+                        self.confidence =
+                            Some(SemanticExpression::from_ast(value, source, provenance));
+                    }
                 }
                 UncertaintyMember::Assumption { value, span } => {
-                    result.assumptions.push(SemanticText {
+                    self.assumptions.push(SemanticText {
                         provenance: ast_provenance(
                             provenance,
                             AstArtifactKind::UncertaintyMember,
@@ -360,11 +363,11 @@ impl<'src> SemanticUncertainty<'src> {
                         span: *span,
                     });
                 }
-                UncertaintyMember::Evidence { value, .. } => result
+                UncertaintyMember::Evidence { value, .. } => self
                     .evidence
                     .push(SemanticExpression::from_ast(value, source, provenance)),
                 UncertaintyMember::Source { value, span } => {
-                    result.sources.push(SemanticText {
+                    self.sources.push(SemanticText {
                         provenance: ast_provenance(
                             provenance,
                             AstArtifactKind::UncertaintyMember,
@@ -376,13 +379,12 @@ impl<'src> SemanticUncertainty<'src> {
                 }
             }
         }
-
-        result
     }
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct SemanticGovernance<'src> {
+    /// Provenance of the first source block contributing to this aggregate.
     pub provenance: Option<AstProvenanceRecord>,
     pub requires: Vec<SemanticText<'src>>,
     pub approvals: Vec<SemanticText<'src>>,
@@ -391,24 +393,23 @@ pub struct SemanticGovernance<'src> {
 }
 
 impl<'src> SemanticGovernance<'src> {
-    fn from_ast(
+    fn append_from_ast(
+        &mut self,
         value: &crate::ast::Governance<'src>,
         source: &'src str,
         provenance: &crate::provenance::AstProvenanceIndex,
-    ) -> Self {
-        let mut result = Self {
-            provenance: Some(ast_provenance(
-                provenance,
-                AstArtifactKind::Governance,
-                value.span,
-            )),
-            ..Default::default()
-        };
+    ) {
+        let record = ast_provenance(provenance, AstArtifactKind::Governance, value.span);
+        if self.provenance.is_none() {
+            // The aggregate's root provenance identifies its first source block.
+            // Every retained member carries its own exact provenance record.
+            self.provenance = Some(record);
+        }
 
         for member in &value.members {
             match member {
                 GovernanceMember::Requires { value, span } => {
-                    result.requires.push(SemanticText {
+                    self.requires.push(SemanticText {
                         provenance: ast_provenance(
                             provenance,
                             AstArtifactKind::GovernanceMember,
@@ -419,7 +420,7 @@ impl<'src> SemanticGovernance<'src> {
                     });
                 }
                 GovernanceMember::Approval { value, span } => {
-                    result.approvals.push(SemanticText {
+                    self.approvals.push(SemanticText {
                         provenance: ast_provenance(
                             provenance,
                             AstArtifactKind::GovernanceMember,
@@ -430,7 +431,7 @@ impl<'src> SemanticGovernance<'src> {
                     });
                 }
                 GovernanceMember::Policy { value, span } => {
-                    result.policies.push(SemanticText {
+                    self.policies.push(SemanticText {
                         provenance: ast_provenance(
                             provenance,
                             AstArtifactKind::GovernanceMember,
@@ -440,15 +441,11 @@ impl<'src> SemanticGovernance<'src> {
                         span: *span,
                     });
                 }
-                GovernanceMember::Constraint { value, .. } => {
-                    result
-                        .constraints
-                        .push(SemanticExpression::from_ast(value, source, provenance));
-                }
+                GovernanceMember::Constraint { value, .. } => self
+                    .constraints
+                    .push(SemanticExpression::from_ast(value, source, provenance)),
             }
         }
-
-        result
     }
 }
 
