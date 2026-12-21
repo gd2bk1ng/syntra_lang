@@ -9,6 +9,22 @@ fn semantic_diagnostics<'src>(source: &'src str) -> Vec<syntra_lang::Diagnostic<
     }
 }
 
+fn assert_diagnostic_span(source: &str, code: &str, expected: &str) {
+    let diagnostics = semantic_diagnostics(source);
+    let diagnostic = diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic.code == code)
+        .unwrap_or_else(|| panic!("expected diagnostic {code}, got {diagnostics:?}"));
+
+    assert_eq!(diagnostic.source, source);
+    assert_eq!(
+        source.get(diagnostic.byte_range()),
+        Some(expected),
+        "unexpected primary span for {code}: {:?}",
+        diagnostic.span
+    );
+}
+
 #[test]
 fn repeated_blocks_accumulate_in_source_order_and_preserve_member_provenance() {
     let source = concat!(
@@ -133,57 +149,43 @@ fn repeated_confidence_within_or_across_uncertainty_blocks_is_rejected() {
         "intent release { uncertainty { confidence 0.6 confidence 0.7 } }",
         "intent release { uncertainty { confidence 0.6 } uncertainty { confidence 0.7 } }",
     ] {
-        let diagnostics = semantic_diagnostics(source);
-        assert!(
-            diagnostics
-                .iter()
-                .any(|diagnostic| diagnostic.code == "SYN2004")
-        );
+        assert_diagnostic_span(source, "SYN2004", "confidence 0.7");
     }
 }
 
 #[test]
 fn duplicate_goal_identifiers_across_blocks_are_rejected() {
-    let diagnostics = semantic_diagnostics("intent release { goal deploy {} goal deploy {} }");
-    assert!(
-        diagnostics
-            .iter()
-            .any(|diagnostic| diagnostic.code == "SYN2203")
+    assert_diagnostic_span(
+        "intent release { goal deploy {} goal deploy {} }",
+        "SYN2203",
+        "goal deploy {}",
     );
 }
 
 #[test]
 fn duplicate_singleton_goal_members_are_rejected() {
-    let diagnostics = semantic_diagnostics(
+    assert_diagnostic_span(
         "intent release { goal deploy { description \"first\" description \"second\" } }",
-    );
-    assert!(
-        diagnostics
-            .iter()
-            .any(|diagnostic| diagnostic.code == "SYN2204")
+        "SYN2204",
+        "description \"second\"",
     );
 }
 
 #[test]
 fn numeric_governance_constraints_are_intersected_across_blocks() {
-    let diagnostics = semantic_diagnostics(
+    assert_diagnostic_span(
         "intent release { governance { constraint risk > 0.8 } governance { constraint risk <= 0.8 } }",
-    );
-    assert!(
-        diagnostics
-            .iter()
-            .any(|diagnostic| diagnostic.code == "SYN2201")
+        "SYN2201",
+        "constraint risk <= 0.8",
     );
 }
 
 #[test]
 fn repeated_effect_names_are_rejected_across_effects_blocks() {
-    let diagnostics =
-        semantic_diagnostics("intent release { effects { Network } effects { IO, Network } }");
-    assert!(
-        diagnostics
-            .iter()
-            .any(|diagnostic| diagnostic.code == "SYN2101")
+    assert_diagnostic_span(
+        "intent release { effects { Network } effects { IO, Network } }",
+        "SYN2101",
+        "Network",
     );
 }
 
@@ -216,18 +218,25 @@ fn goal_identifiers_are_scoped_to_each_intent() {
 
 #[test]
 fn every_goal_member_kind_is_a_singleton() {
-    for source in [
-        "intent release { goal deploy { description \"first\" description \"second\" } }",
-        "intent release { goal deploy { priority 1 priority 2 } }",
-        "intent release { goal deploy { condition true condition false } }",
-        "intent release { goal deploy { target 1 target 2 } }",
+    for (source, expected) in [
+        (
+            "intent release { goal deploy { description \"first\" description \"second\" } }",
+            "description \"second\"",
+        ),
+        (
+            "intent release { goal deploy { priority 1 priority 2 } }",
+            "priority 2",
+        ),
+        (
+            "intent release { goal deploy { condition true condition false } }",
+            "condition false",
+        ),
+        (
+            "intent release { goal deploy { target 1 target 2 } }",
+            "target 2",
+        ),
     ] {
-        let diagnostics = semantic_diagnostics(source);
-        assert!(
-            diagnostics
-                .iter()
-                .any(|diagnostic| diagnostic.code == "SYN2204")
-        );
+        assert_diagnostic_span(source, "SYN2204", expected);
     }
 }
 
