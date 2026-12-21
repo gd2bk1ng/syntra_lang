@@ -31,15 +31,15 @@ The parser preserves repeated blocks and their source order. Semantic verificati
 ### Governance
 
 - An intent may contain multiple `governance` blocks. Their members contribute to one intent-wide governance aggregate.
-- `requires`, `approval`, and `policy` entries are additive, conjunctive declarations and retain source order. Repeated text entries are retained; lowering does not silently deduplicate them.
-- Constraints are conjunctive across all governance blocks. For numeric comparisons on the same identifier, the verifier intersects the constraints: the strongest lower bound and strongest upper bound both apply. Equal bounds combine inclusivity with logical AND. An empty interval is rejected with `SYN2201`.
-- Empty governance blocks contribute no declarations and are valid. Empty present `requires`, `approval`, or `policy` values remain rejected with `SYN2202`.
+- `requires`, `approval`, and `policy` entries are additive, conjunctive declarations and retain source order. Repeated entries are retained; lowering does not silently deduplicate them. The grammar requires identifiers for `requires` and `approval`; string literals in those positions are rejected during parsing with `SYN1002`. `policy` values are string literals.
+- Constraints are conjunctive across all governance blocks. For numeric comparisons (`>`, `>=`, `<`, `<=`, and `==`) on the same identifier, the verifier intersects the constraints: the strongest lower bound and strongest upper bound both apply. Equality is an inclusive lower and upper bound at the same value. Equal bounds combine inclusivity with logical AND. An empty interval is rejected with `SYN2201`.
+- Empty governance blocks contribute no declarations and are valid. Empty present policy strings are rejected with `SYN2202`. Because `requires` and `approval` are identifier-valued in the grammar, their string-literal forms are rejected earlier with `SYN1002`; the verifier's defensive empty-value checks also protect directly constructed AST inputs.
 - Governance text is descriptive policy metadata. An `approval` label is not authenticated approval, and these declarations do not prove trusted-host enforcement.
 
 ## Ordering, lowering, and provenance
 
 - Ordered collections (`goals`, `effects`, uncertainty lists, and governance lists) preserve source order across repeated blocks.
-- The normalized semantic model aggregates all retained uncertainty and governance members. Its optional aggregate-level provenance points to the first corresponding source block. Each retained text member or expression retains its own precise provenance record. Empty later blocks add no semantic value.
+- The normalized semantic model aggregates all retained uncertainty and governance members. Its optional aggregate-level provenance points to the first source block of that kind in source order, even when that first block is empty. Each retained text member or expression retains its own precise provenance record. Empty blocks add no semantic values.
 - Verification is intent-wide for duplicate goal/effect declarations, confidence uniqueness, and numeric governance intersections. Splitting declarations into multiple blocks must not bypass these checks.
 - Parsing alone does not imply semantic acceptance. `validate_source` establishes syntax and structural validity; `compile_source` additionally applies these semantic rules.
 
@@ -51,7 +51,7 @@ The parser preserves repeated blocks and their source order. Semantic verificati
 | `SYN2004` | More than one confidence member appears in one intent. |
 | `SYN2101` | An effect name is declared more than once in one intent. |
 | `SYN2201` | Numeric governance constraints on the same identifier have an empty intersection. |
-| `SYN2202` | A required descriptive value is empty. |
+| `SYN2202` | A required descriptive value is empty (including goal descriptions, uncertainty text, and governance policy values); defensive checks also cover directly constructed AST inputs. |
 | `SYN2203` | A goal identifier is repeated within one intent. |
 | `SYN2204` | A singleton goal member (`description`, `priority`, `condition`, or `target`) is repeated. |
 

@@ -404,19 +404,38 @@ fn repeated_governance_text_values_are_retained_in_source_order() {
 
 #[test]
 fn empty_repeated_uncertainty_and_governance_blocks_are_neutral() {
-    let verified = compile_source(
-        "intent release { uncertainty {} uncertainty {} governance {} governance {} }",
-    )
-    .expect("empty repeated metadata blocks should remain valid");
+    let source = "intent release { uncertainty {} uncertainty {} governance {} governance {} }";
+    let verified =
+        compile_source(source).expect("empty repeated metadata blocks should remain valid");
     let semantic = SemanticProgram::from_verified(&verified);
     let intent = &semantic.intents()[0];
 
-    assert!(intent.uncertainty.provenance.is_some());
+    let uncertainty_span = intent
+        .uncertainty
+        .provenance
+        .expect("first empty uncertainty block has aggregate provenance")
+        .node()
+        .origin()
+        .span();
+    assert_eq!(
+        source.get(uncertainty_span.start..uncertainty_span.end),
+        Some("uncertainty {}")
+    );
     assert!(intent.uncertainty.confidence.is_none());
     assert!(intent.uncertainty.assumptions.is_empty());
     assert!(intent.uncertainty.evidence.is_empty());
     assert!(intent.uncertainty.sources.is_empty());
-    assert!(intent.governance.provenance.is_some());
+    let governance_span = intent
+        .governance
+        .provenance
+        .expect("first empty governance block has aggregate provenance")
+        .node()
+        .origin()
+        .span();
+    assert_eq!(
+        source.get(governance_span.start..governance_span.end),
+        Some("governance {}")
+    );
     assert!(intent.governance.requires.is_empty());
     assert!(intent.governance.approvals.is_empty());
     assert!(intent.governance.policies.is_empty());
@@ -459,4 +478,251 @@ fn equal_governance_bounds_intersect_across_blocks() {
         "intent release { governance { constraint risk >= 0.8 } governance { constraint risk <= 0.8 } }",
     )
     .expect("inclusive equal endpoints should retain a non-empty intersection");
+}
+
+#[test]
+fn confidence_validation_applies_to_later_uncertainty_blocks() {
+    for (source, expected) in [
+        (
+            "intent release { uncertainty { assumption \"known\" } uncertainty { confidence 1.1 } }",
+            "confidence 1.1",
+        ),
+        (
+            "intent release { uncertainty {} uncertainty { confidence score } }",
+            "confidence score",
+        ),
+    ] {
+        assert_diagnostic_span(source, "SYN2001", expected);
+    }
+}
+
+#[test]
+fn numeric_equality_constraints_intersect_across_blocks() {
+    for source in [
+        "intent release { governance { constraint risk == 0.8 } }",
+        "intent release { governance { constraint risk == 0.8 } governance { constraint risk >= 0.8 } governance { constraint risk <= 0.8 } }",
+        "intent release { governance { constraint risk >= 0.7 } governance { constraint risk == 0.8 } governance { constraint risk <= 0.9 } }",
+    ] {
+        compile_source(source).unwrap_or_else(|error| {
+            panic!("non-empty equality intersection rejected: {source}: {error:?}")
+        });
+    }
+
+    for (source, expected) in [
+        (
+            "intent release { governance { constraint risk == 0.8 } governance { constraint risk > 0.8 } }",
+            "constraint risk > 0.8",
+        ),
+        (
+            "intent release { governance { constraint risk == 0.8 } governance { constraint risk < 0.8 } }",
+            "constraint risk < 0.8",
+        ),
+        (
+            "intent release { governance { constraint risk == 0.8 } governance { constraint risk == 0.9 } }",
+            "constraint risk == 0.9",
+        ),
+        (
+            "intent release { governance { constraint risk >= 0.9 } governance { constraint risk == 0.8 } }",
+            "constraint risk == 0.8",
+        ),
+        (
+            "intent release { governance { constraint risk <= 0.7 } governance { constraint risk == 0.8 } }",
+            "constraint risk == 0.8",
+        ),
+    ] {
+        assert_diagnostic_span(source, "SYN2201", expected);
+    }
+}
+
+#[test]
+fn repeated_uncertainty_values_are_retained_with_duplicates_and_provenance() {
+    let source = concat!(
+        "intent release {",
+        " uncertainty { assumption \"shared\" evidence 7 source \"upstream\" }",
+        " uncertainty { assumption \"shared\" evidence 7 source \"upstream\" }",
+        " }",
+    );
+    let verified = compile_source(source).expect("repeated descriptive values are additive");
+    let semantic = SemanticProgram::from_verified(&verified);
+    let intent = &semantic.intents()[0];
+
+    assert_eq!(
+        intent
+            .uncertainty
+            .assumptions
+            .iter()
+            .map(|item| item.value)
+            .collect::<Vec<_>>(),
+        vec!["shared", "shared"]
+    );
+    assert_eq!(
+        intent
+            .uncertainty
+            .evidence
+            .iter()
+            .map(|item| item.source)
+            .collect::<Vec<_>>(),
+        vec!["7", "7"]
+    );
+    assert_eq!(
+        intent
+            .uncertainty
+            .sources
+            .iter()
+            .map(|item| item.value)
+            .collect::<Vec<_>>(),
+        vec!["upstream", "upstream"]
+    );
+
+    let index = verified.validated_program().provenance();
+    for value in intent
+        .uncertainty
+        .assumptions
+        .iter()
+        .chain(&intent.uncertainty.sources)
+    {
+        assert_text_provenance(source, index, value, AstArtifactKind::UncertaintyMember);
+    }
+    for expression in &intent.uncertainty.evidence {
+        assert_expression_provenance(source, index, expression);
+    }
+}
+
+#[test]
+fn semantic_aggregation_preserves_source_order_for_every_block_kind_order() {
+    let block_groups: [&[&str]; 4] = [
+        &[
+            "goal prepare { description \"prepare\" }",
+            "goal deploy { description \"deploy\" }",
+        ],
+        &["effects { Network }", "effects { IO }"],
+        &[
+            "uncertainty { assumption \"first\" }",
+            "uncertainty { assumption \"second\" }",
+        ],
+        &[
+            "governance { requires operator }",
+            "governance { requires security }",
+        ],
+    ];
+
+    for first in 0..4 {
+        for second in 0..4 {
+            for third in 0..4 {
+                for fourth in 0..4 {
+                    let order = [first, second, third, fourth];
+                    let mut seen = [false; 4];
+                    if order
+                        .iter()
+                        .any(|&kind| std::mem::replace(&mut seen[kind], true))
+                    {
+                        continue;
+                    }
+
+                    let mut source = String::from("intent release { ");
+                    for kind in order {
+                        for block in block_groups[kind] {
+                            source.push_str(block);
+                            source.push(' ');
+                        }
+                    }
+                    source.push('}');
+
+                    let verified = compile_source(&source).unwrap_or_else(|error| {
+                        panic!("block-kind order {order:?} rejected: {error:?}")
+                    });
+                    let semantic = SemanticProgram::from_verified(&verified);
+                    let intent = &semantic.intents()[0];
+
+                    assert_eq!(
+                        intent
+                            .goals
+                            .iter()
+                            .map(|goal| goal.name)
+                            .collect::<Vec<_>>(),
+                        vec!["prepare", "deploy"],
+                        "goal order changed for {order:?}"
+                    );
+                    assert_eq!(
+                        intent
+                            .effects
+                            .iter()
+                            .map(|effect| effect.name)
+                            .collect::<Vec<_>>(),
+                        vec!["Network", "IO"],
+                        "effect order changed for {order:?}"
+                    );
+                    assert_eq!(
+                        intent
+                            .uncertainty
+                            .assumptions
+                            .iter()
+                            .map(|item| item.value)
+                            .collect::<Vec<_>>(),
+                        vec!["first", "second"],
+                        "uncertainty order changed for {order:?}"
+                    );
+                    assert_eq!(
+                        intent
+                            .governance
+                            .requires
+                            .iter()
+                            .map(|item| item.value)
+                            .collect::<Vec<_>>(),
+                        vec!["operator", "security"],
+                        "governance order changed for {order:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn goal_and_effect_identifiers_are_scoped_to_each_intent() {
+    compile_source(
+        "intent first { goal deploy {} effects { Network } } intent second { goal deploy {} effects { Network } }",
+    )
+    .expect("different intents may use the same goal and effect identifiers");
+}
+
+#[test]
+fn empty_descriptive_metadata_is_rejected_with_exact_span_across_blocks() {
+    for (source, expected) in [
+        (
+            "intent release { goal deploy { description \"  \" } }",
+            "description \"  \"",
+        ),
+        (
+            "intent release { uncertainty {} uncertainty { assumption \" \" } }",
+            "assumption \" \"",
+        ),
+        (
+            "intent release { uncertainty {} uncertainty { source \"  \" } }",
+            "source \"  \"",
+        ),
+        (
+            "intent release { governance {} governance { policy \"  \" } }",
+            "policy \"  \"",
+        ),
+    ] {
+        assert_diagnostic_span(source, "SYN2202", expected);
+    }
+}
+
+#[test]
+fn requires_and_approval_reject_string_literals_at_the_parse_boundary() {
+    for source in [
+        "intent release { governance { requires \" \" } }",
+        "intent release { governance { approval \" \" } }",
+    ] {
+        match compile_source(source).expect_err("requires/approval accept identifiers only") {
+            PipelineError::Parse { diagnostic, .. } => {
+                assert_eq!(diagnostic.code, "SYN1002");
+                assert_eq!(diagnostic.source, source);
+                assert_eq!(source.get(diagnostic.byte_range()), Some("\" \""));
+            }
+            other => panic!("expected a parser rejection, got {other:?}"),
+        }
+    }
 }

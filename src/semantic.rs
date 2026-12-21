@@ -321,7 +321,7 @@ pub struct SemanticEffect<'src> {
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct SemanticUncertainty<'src> {
-    /// Provenance of the first source block contributing to this aggregate.
+    /// Provenance of the first source block of this kind, including an empty block.
     pub provenance: Option<AstProvenanceRecord>,
     pub confidence: Option<SemanticExpression<'src>>,
     pub assumptions: Vec<SemanticText<'src>>,
@@ -338,7 +338,7 @@ impl<'src> SemanticUncertainty<'src> {
     ) {
         let record = ast_provenance(provenance, AstArtifactKind::Uncertainty, value.span);
         if self.provenance.is_none() {
-            // The aggregate's root provenance identifies its first source block.
+            // Root provenance identifies the first source block, even if empty.
             // Every retained member carries its own exact provenance record.
             self.provenance = Some(record);
         }
@@ -384,7 +384,7 @@ impl<'src> SemanticUncertainty<'src> {
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct SemanticGovernance<'src> {
-    /// Provenance of the first source block contributing to this aggregate.
+    /// Provenance of the first source block of this kind, including an empty block.
     pub provenance: Option<AstProvenanceRecord>,
     pub requires: Vec<SemanticText<'src>>,
     pub approvals: Vec<SemanticText<'src>>,
@@ -401,7 +401,7 @@ impl<'src> SemanticGovernance<'src> {
     ) {
         let record = ast_provenance(provenance, AstArtifactKind::Governance, value.span);
         if self.provenance.is_none() {
-            // The aggregate's root provenance identifies its first source block.
+            // Root provenance identifies the first source block, even if empty.
             // Every retained member carries its own exact provenance record.
             self.provenance = Some(record);
         }
