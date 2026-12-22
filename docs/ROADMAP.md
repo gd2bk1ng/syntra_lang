@@ -61,7 +61,7 @@ This stage is strategic and does not authorize premature hosted infrastructure o
 - [x] Fail-fast and recovering parse modes.
 - [x] Source-aware diagnostics.
 - [x] Initial structural AST validation.
-- [ ] Version and freeze the implemented grammar subset.
+- [ ] Version and freeze the implemented grammar subset. Draft PR #41 addresses an identified empty-generic parser/grammar mismatch and documents operator precedence; broader grammar freeze and unsupported-token decisions remain open.
 - [ ] Expand malformed-input, invariant, property, and fuzz coverage. The initial source-pipeline fuzz harness is merged in PR #39; parser recovery tests are merged in PR #29, and the implemented grammar matrix is merged in PR #28. Sustained fuzz campaigns and broader property coverage remain open.
 
 ## Stage 3 — Canonical validation and semantic model
