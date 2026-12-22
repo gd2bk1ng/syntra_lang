@@ -61,6 +61,18 @@ The current AST/parser subset includes let bindings, return statements, backtrac
 
 The existence of a modify node does not authorize code modification.
 
+### Operator precedence and associativity
+
+From lowest to highest precedence, binary operators are `||`, `&&`, `==` and
+`!=`, `<` / `<=` / `>` / `>=`, `+` / `-`, and `*` / `/`. Binary operators at
+each level associate left-to-right. Prefix `-` and `!` bind more tightly than
+binary operators; postfix calls bind more tightly than prefix operators.
+
+Generic type argument lists must contain at least one argument and do not allow
+a trailing comma. Numeric generic arguments are currently represented in the
+AST as `TypeRef` names containing the original numeric lexeme; this does not
+establish type-system semantics.
+
 ## Diagnostics and terminal rendering
 
 Diagnostic byte spans continue to refer to the original UTF-8 source. The terminal renderer visibly escapes control characters, expands tabs at eight-column stops, and aligns carets/highlights using terminal display width, including wide and combining Unicode characters. Unexpected-token messages use token-category labels rather than copying identifier or string-literal contents. This is a rendering safeguard, not a guarantee that every diagnostic consumer or future logging/telemetry path is privacy-safe. The raw `Diagnostic::source_line()` accessor returns original source text and must not be sent directly to a terminal.
