@@ -106,7 +106,7 @@ The host supplies its own harness and evidence. The SyntraLang project may defin
 
 ### 4.6 Initial inventory of existing tests
 
-This is a source inventory on the current `main` checkpoint `622b622c311b72188aae9b94ed66e1bfc981b876`, not a completed case mapping. An existing file is marked **PARTIAL** until its exact functions, assertions, expected outcomes, and failure-atomicity guarantees are mapped to stable case IDs. Do not count a similar test name as conformance without reviewing its assertion.
+This is a source inventory on the current `main` checkpoint `a0945eddf1aac6cb81e48312f7a6902473c743ec`, not a completed case mapping. An existing file is marked **PARTIAL** until its exact functions, assertions, expected outcomes, and failure-atomicity guarantees are mapped to stable case IDs. Do not count a similar test name as conformance without reviewing its assertion.
 
 | Proposed case IDs | Existing test files / source modules | Initial status and remaining work |
 |---|---|---|
@@ -122,7 +122,7 @@ This is a source inventory on the current `main` checkpoint `622b622c311b72188aa
 | `SL-CON-RUN-004` / `SL-CON-AUD-001` / `SL-CON-FAIL-001` | `tests/sys_008_runtime_retention_contract.rs`; unit tests in `src/engine/audit.rs`, `src/engine/runtime.rs`, and `src/engine/capability_runtime.rs` | **PARTIAL** — lifetime quotas, reservations, event/state compatibility, and failure atomicity have tests; map exhaustion points and ensure the contract does not claim durable or tamper-evident audit. |
 | `SL-HOST-001`–`006` | No generic host-enforcement suite exists in this crate | **MISSING by design** — each adopter must supply its own host record/harness; the language suite must not simulate arbitrary external enforcement. |
 
-The `main` checkpoint contains 30 Rust integration-test files, including 15 `tests/conformance_*.rs` files, plus a larger set of module unit tests. The table groups related files; it is not a statement that all tests have been mapped or that every case above passes. A future inventory pass must identify exact test functions and gaps before claiming a conformance result. The separate example/contract PR #14 is open and ready for review; it is not part of this base-branch inventory until merged.
+The `main` checkpoint at `a0945ed` contains 38 Rust integration-test files, including 23 `tests/conformance_*.rs` files, plus a larger set of module unit tests. The table groups related files; it is not a statement that all tests have been mapped or that every case above passes. A future inventory pass must identify exact test functions and gaps before claiming a conformance result. The separate example/contract PR #14 remains open and is not part of this base-branch inventory until merged and synchronized with this mainline.
 
 ## 5. Result format and versioning
 
