@@ -170,3 +170,93 @@ fn sl_con_sem_002_public_pipeline_preserves_unknown_operand_without_inventing_ty
         "unknown operands must not create speculative type-mismatch diagnostics"
     );
 }
+
+#[test]
+fn sl_con_sem_001_public_pipeline_rejects_return_type_mismatch_with_expression_span() {
+    let source = "fn sample() -> Integer { return \"wrong\"; }";
+    let diagnostics = semantic_diagnostics(source);
+    let diagnostic = diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic.code == "SYN2501")
+        .expect("incompatible return expression must be rejected");
+
+    assert_eq!(
+        source.get(diagnostic.span.start..diagnostic.span.end),
+        Some("\"wrong\"")
+    );
+}
+
+#[test]
+fn sl_con_sem_001_public_pipeline_rejects_callable_that_can_fall_through() {
+    let source = "fn sample() -> Integer { let result = 1; }";
+    let diagnostics = semantic_diagnostics(source);
+    let diagnostic = diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic.code == "SYN2502")
+        .expect("non-unit callable must not fall through without a return");
+
+    assert_eq!(
+        source.get(diagnostic.span.start..diagnostic.span.end),
+        Some("{ let result = 1; }")
+    );
+}
+
+#[test]
+fn sl_con_sem_001_public_pipeline_rejects_duplicate_declared_effects() {
+    let source = "intent release { effects { Network, Network } }";
+    let diagnostics = semantic_diagnostics(source);
+    let diagnostic = diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic.code == "SYN2101")
+        .expect("an effect cannot be declared twice");
+
+    assert_eq!(
+        source.get(diagnostic.span.start..diagnostic.span.end),
+        Some("Network")
+    );
+}
+
+#[test]
+fn sl_con_sem_001_public_pipeline_rejects_empty_goal_description() {
+    let source = "intent release { goal deploy { description \"\" } }";
+    let diagnostics = semantic_diagnostics(source);
+    let diagnostic = diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic.code == "SYN2202")
+        .expect("empty goal descriptions must be rejected");
+
+    assert_eq!(
+        source.get(diagnostic.span.start..diagnostic.span.end),
+        Some("description \"\"")
+    );
+}
+
+#[test]
+fn sl_con_sem_001_public_pipeline_rejects_duplicate_callable_declarations() {
+    let source = "fn duplicate() {} fn duplicate() {}";
+    let diagnostics = semantic_diagnostics(source);
+    assert!(
+        diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "SYN2401"),
+        "duplicate callable names must be rejected"
+    );
+}
+
+#[test]
+fn sl_con_sem_002_public_pipeline_allows_shadowing_in_nested_backtrack_scope() {
+    let source = "fn sample() { let signal = 1; backtrack { let signal = 2; } }";
+    let verified =
+        compile_source(source).expect("a nested lexical scope may shadow an outer local binding");
+
+    assert_eq!(verified.source(), source);
+    assert!(verified.report().is_success());
+    assert!(
+        !verified
+            .report()
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "SYN2003"),
+        "nested shadowing must not be diagnosed as a same-scope duplicate"
+    );
+}
