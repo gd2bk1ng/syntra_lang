@@ -206,7 +206,6 @@ fn sl_con_parse_001_public_parser_rejects_unimplemented_annotation_statement() {
     ));
 }
 
-
 #[test]
 fn sl_con_parse_001_public_parser_rejects_empty_or_trailing_generic_arguments() {
     for source in [
