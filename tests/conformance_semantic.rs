@@ -305,3 +305,49 @@ fn sl_con_sem_001_public_pipeline_rejects_incompatible_unary_operand() {
         Some("!1")
     );
 }
+
+#[test]
+fn sl_con_sem_001_public_pipeline_rejects_empty_uncertainty_metadata() {
+    let source = r#"
+intent release {
+    uncertainty {
+        assumption ""
+        source ""
+    }
+}
+"#;
+    let diagnostics = semantic_diagnostics(source)
+        .into_iter()
+        .filter(|diagnostic| diagnostic.code == "SYN2202")
+        .collect::<Vec<_>>();
+
+    assert_eq!(
+        diagnostics.len(),
+        2,
+        "empty assumption and source values must be rejected"
+    );
+    for diagnostic in diagnostics {
+        let span = source
+            .get(diagnostic.span.start..diagnostic.span.end)
+            .expect("diagnostic span must be a valid source slice");
+        assert!(
+            !span.is_empty(),
+            "empty-value diagnostics need a source span"
+        );
+    }
+}
+
+#[test]
+fn sl_con_sem_001_public_pipeline_rejects_non_literal_confidence() {
+    let source = "intent release { uncertainty { confidence score } }";
+    let diagnostics = semantic_diagnostics(source);
+    let diagnostic = diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic.code == "SYN2001")
+        .expect("confidence must be statically evaluable to a numeric literal");
+
+    assert_eq!(
+        source.get(diagnostic.span.start..diagnostic.span.end),
+        Some("confidence score")
+    );
+}
