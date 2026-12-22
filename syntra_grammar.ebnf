@@ -20,6 +20,11 @@ TypeRef          ::= Identifier [ "<" GenericArgument { "," GenericArgument } ">
 GenericArgument  ::= TypeRef | IntegerLiteral | FloatLiteral
 ~~~
 
+Generic argument lists are non-empty and do not allow a trailing comma. For
+example, `Vec<>` and `Map<String,>` are rejected. Numeric generic arguments are
+preserved by the current AST as their original lexeme in a `TypeRef` name; this
+is a representation detail, not a complete type-system interpretation.
+
 ## Cognitive declarations
 
 ~~~ebnf

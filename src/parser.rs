@@ -859,15 +859,13 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
         let mut arguments = Vec::new();
         if self.at(TokenKind::LessThan) {
             self.bump();
-            if !self.at(TokenKind::GreaterThan) {
-                loop {
-                    arguments.push(self.parse_type_argument()?);
-                    if self.at(TokenKind::Comma) {
-                        self.bump();
-                        continue;
-                    }
-                    break;
+            loop {
+                arguments.push(self.parse_type_argument()?);
+                if self.at(TokenKind::Comma) {
+                    self.bump();
+                    continue;
                 }
+                break;
             }
             self.expect(TokenKind::GreaterThan, ">")?;
         }

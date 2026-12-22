@@ -205,3 +205,120 @@ fn sl_con_parse_001_public_parser_rejects_unimplemented_annotation_statement() {
         }
     ));
 }
+
+
+#[test]
+fn sl_con_parse_001_public_parser_rejects_empty_or_trailing_generic_arguments() {
+    for source in [
+        "fn empty_parameter(value: Vec<>) {}",
+        "fn empty_nested_return() -> Map<String, Vec<>> {}",
+        "fn trailing_generic(value: Vec<Int,>) {}",
+    ] {
+        let tokens = Lexer::new(source).tokenize().expect("source should lex");
+        let error = Parser::new(&tokens)
+            .parse_program()
+            .expect_err("generic argument lists must be non-empty and have no trailing comma");
+        let ParseError::UnexpectedToken { expected, span, .. } = error else {
+            panic!("expected an unexpected-token error");
+        };
+        assert_eq!(expected, "type identifier");
+        assert_eq!(source.get(span.start..span.end), Some(">"));
+    }
+}
+
+#[test]
+fn sl_con_parse_001_public_parser_preserves_operator_precedence_and_associativity() {
+    let program = parse("fn precedence() { return a || b && c == d < e + f * g; }");
+    let Declaration::Function(function) = &program.declarations[0] else {
+        panic!("expected function");
+    };
+    let Statement::Return { value, .. } = &function.body.statements[0] else {
+        panic!("expected return");
+    };
+    let Expression::Binary {
+        left,
+        operator: BinaryOp::Or,
+        right,
+        ..
+    } = value
+    else {
+        panic!("logical OR should have the lowest binary precedence");
+    };
+    assert!(matches!(**left, Expression::Identifier("a", _)));
+    let Expression::Binary {
+        left,
+        operator: BinaryOp::And,
+        right,
+        ..
+    } = &**right
+    else {
+        panic!("logical AND should bind more tightly than OR");
+    };
+    assert!(matches!(**left, Expression::Identifier("b", _)));
+    let Expression::Binary {
+        left,
+        operator: BinaryOp::Equal,
+        right,
+        ..
+    } = &**right
+    else {
+        panic!("equality should bind more tightly than logical AND");
+    };
+    assert!(matches!(**left, Expression::Identifier("c", _)));
+    let Expression::Binary {
+        left,
+        operator: BinaryOp::Less,
+        right,
+        ..
+    } = &**right
+    else {
+        panic!("comparison should bind more tightly than equality");
+    };
+    assert!(matches!(**left, Expression::Identifier("d", _)));
+    let Expression::Binary {
+        left,
+        operator: BinaryOp::Add,
+        right,
+        ..
+    } = &**right
+    else {
+        panic!("addition should bind more tightly than comparison");
+    };
+    assert!(matches!(**left, Expression::Identifier("e", _)));
+    let Expression::Binary {
+        left,
+        operator: BinaryOp::Multiply,
+        right,
+        ..
+    } = &**right
+    else {
+        panic!("multiplication should bind more tightly than addition");
+    };
+    assert!(matches!(**left, Expression::Identifier("f", _)));
+    assert!(matches!(**right, Expression::Identifier("g", _)));
+
+    let program = parse("fn associativity() { return a - b - c; }");
+    let Declaration::Function(function) = &program.declarations[0] else {
+        panic!("expected function");
+    };
+    let Statement::Return { value, .. } = &function.body.statements[0] else {
+        panic!("expected return");
+    };
+    let Expression::Binary {
+        left,
+        operator: BinaryOp::Subtract,
+        right,
+        ..
+    } = value
+    else {
+        panic!("expected outer subtraction");
+    };
+    assert!(matches!(**right, Expression::Identifier("c", _)));
+    assert!(matches!(
+        **left,
+        Expression::Binary {
+            operator: BinaryOp::Subtract,
+            ..
+        }
+    ));
+}
