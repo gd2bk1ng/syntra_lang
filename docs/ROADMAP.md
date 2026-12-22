@@ -61,7 +61,7 @@ This stage is strategic and does not authorize premature hosted infrastructure o
 - [x] Fail-fast and recovering parse modes.
 - [x] Source-aware diagnostics.
 - [x] Initial structural AST validation.
-- [ ] Version and freeze the implemented grammar subset. Narrow parser/grammar alignment fix merged in PR #41 at `8af5c57dc10cfe01219666c58421d12840c37994`: empty and trailing-comma generic argument lists are rejected, and operator precedence/associativity are documented and tested. Broader grammar freeze, reserved lexer-token decisions, numeric generic argument representation, and the currently unparsed annotation AST form remain open.
+- [ ] Version and freeze the implemented grammar subset. PR #41 fixed empty/trailing-comma generic argument lists and documented/tested operator precedence; PR #43 documented and tested square brackets, single pipe, fat arrow, standalone underscore, and double-colon as lexically recognized but parser-unsupported tokens. Broader grammar freeze, numeric generic argument representation, and the currently unparsed annotation AST form remain open.
 - [ ] Expand malformed-input, invariant, property, and fuzz coverage. The initial source-pipeline fuzz harness is merged in PR #39; parser recovery tests are merged in PR #29, and the implemented grammar matrix is merged in PR #28. Sustained fuzz campaigns and broader property coverage remain open.
 
 ## Stage 3 — Canonical validation and semantic model
