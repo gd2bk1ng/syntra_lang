@@ -260,3 +260,48 @@ fn sl_con_sem_002_public_pipeline_allows_shadowing_in_nested_backtrack_scope() {
         "nested shadowing must not be diagnosed as a same-scope duplicate"
     );
 }
+
+#[test]
+fn sl_con_sem_001_public_pipeline_rejects_incompatible_arithmetic_operands() {
+    let source = "fn sample() { let invalid = 1 + \"wrong\"; }";
+    let diagnostics = semantic_diagnostics(source);
+    let diagnostic = diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic.code == "SYN2301")
+        .expect("arithmetic operators must reject nonnumeric operands");
+
+    assert_eq!(
+        source.get(diagnostic.span.start..diagnostic.span.end),
+        Some("1 + \"wrong\"")
+    );
+}
+
+#[test]
+fn sl_con_sem_001_public_pipeline_rejects_incompatible_logical_operands() {
+    let source = "fn sample() { let invalid = true && 1; }";
+    let diagnostics = semantic_diagnostics(source);
+    let diagnostic = diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic.code == "SYN2301")
+        .expect("logical operators require boolean operands");
+
+    assert_eq!(
+        source.get(diagnostic.span.start..diagnostic.span.end),
+        Some("true && 1")
+    );
+}
+
+#[test]
+fn sl_con_sem_001_public_pipeline_rejects_incompatible_unary_operand() {
+    let source = "fn sample() { let invalid = !1; }";
+    let diagnostics = semantic_diagnostics(source);
+    let diagnostic = diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic.code == "SYN2301")
+        .expect("logical negation requires a boolean operand");
+
+    assert_eq!(
+        source.get(diagnostic.span.start..diagnostic.span.end),
+        Some("!1")
+    );
+}
