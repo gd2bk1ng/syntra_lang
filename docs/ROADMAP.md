@@ -93,7 +93,7 @@ This stage is strategic and does not authorize premature hosted infrastructure o
 - [x] Complete R-A29/R-A30 targeted consumed-transfer ancestry and historical-event regressions; 73 runtime tests and Clippy passed at the R-A30 behavior checkpoint.
 - [x] Run a fresh full all-target suite after SYS-004: **319 tests passed, 0 failed** (169 library and 150 integration tests) on checkpoint `1e7795c09fbf0b71ed88605edf3ffb5d6e41e9c2`. The preceding SYS-003 checkpoint recorded 316 passed; this later run includes the SYS-004 coordinate regressions.
 - [ ] Resolve inherited R-A28-era rustfmt differences without broad unrelated reformatting.
-- [ ] Define trusted host bootstrap and audited host-effect adapter contract. **Draft design proposal in PR #38;** the proposed trust root, policy snapshot, approval, least-privilege capabilities, per-effect gates, durable evidence, and fail-closed requirements are not yet an implemented host integration. Host implementation, adopter-owned enforcement evidence, and independent adversarial review remain open.
+- [ ] Define trusted host bootstrap and audited host-effect adapter implementation. **Design contract merged in PR #38** (docs/TRUSTED_HOST_INTEGRATION_CONTRACT.md); the proposed trust root, policy snapshot, approval, least-privilege capabilities, per-effect gates, durable evidence, and fail-closed requirements are documented, but no production host adapter is implemented. Host implementation, adopter-owned enforcement evidence, and independent adversarial review remain open.
 - [x] Keep untrusted program execution disabled pending independent review of runtime authority, isolation, and host effects.
 
 ### Cross-cutting hardening before execution work
