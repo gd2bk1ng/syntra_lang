@@ -20,6 +20,7 @@ The lexer recognizes lexical structure, not cognitive meaning. Words such as fn,
 | Comments | // line comments and /* ... */ block comments |
 | Spans | Byte offsets plus one-based line and Unicode-character column coordinates; invalid-escape spans point to the escape sequence, and AST invariant validation recomputes coordinates from byte offsets |
 | Diagnostic rendering | Terminal output escapes C0/C1 controls, expands tabs at eight-column stops, and uses terminal display width for caret/highlight alignment; unexpected-token messages use safe token-category labels rather than source payloads. Raw source accessors remain unsanitized. |
+| Lexically recognized but parser-reserved tokens | The square-bracket tokens, single pipe token, fat-arrow token, standalone underscore token, and double-colon token are lexically recognized but have no parser productions in the current grammar. They are not valid parsed syntax; see PR #41 and tests/conformance_parser_matrix.rs. The standalone underscore token is distinct from underscore-prefixed identifiers. |
 | Unknown characters | Hard lexical errors; input is not silently skipped |
 | EOF | Explicit EOF token |
 

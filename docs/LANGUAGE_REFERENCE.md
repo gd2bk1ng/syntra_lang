@@ -170,4 +170,4 @@ An empty permitted-mechanism set is valid and permits no execution mechanism. `l
 
 ## Not implemented as complete language features
 
-Do not assume support for imports/modules, match/pattern matching, lambdas, a complete type system, function-level effect contracts, macros, a standard library, compiler backend, interpreter, or production host execution. Check [Implementation Status](IMPLEMENTATION_STATUS.md) before relying on any feature.
+Do not assume support for imports/modules, match/pattern matching, lambdas, a complete type system, function-level effect contracts, macros, a standard library, compiler backend, interpreter, or production host execution. Square brackets, a standalone underscore token, the single pipe, the fat arrow (=>), and the double-colon annotation separator are lexically recognized/reserved but have no parser productions; their recognition by the lexer does not make them valid syntax. Check [Implementation Status](IMPLEMENTATION_STATUS.md) before relying on any feature.
