@@ -154,6 +154,14 @@ fn sl_con_ir_004_public_validation_snapshots_every_mutable_policy_field() {
     };
 
     assert_eq!(
+        validated.policy().mechanisms,
+        vec![
+            ExecutionMechanism::Deterministic,
+            ExecutionMechanism::Cache,
+            ExecutionMechanism::LocalModel,
+        ]
+    );
+    assert_eq!(
         validated.policy().resources,
         ResourceBudget {
             max_cpu_percent: Some(42),
