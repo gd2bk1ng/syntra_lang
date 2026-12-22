@@ -96,3 +96,70 @@ fn sl_con_prov_001_public_caller_metadata_cannot_claim_verified_trust() {
     assert!(index.get(id).is_none());
     assert_eq!(asserted.origin().span(), Span::new(usize::MAX, 0));
 }
+
+#[test]
+fn sl_con_prov_001_public_index_validates_every_lineage_relation_and_rule_artifacts() {
+    use syntra_lang::AstArtifactKind;
+
+    let validated = validate_source("rule calculate(value: Integer) -> Integer { return value; }")
+        .expect("rule source should validate");
+    let index = validated.provenance();
+    let records = index.records();
+    let kinds = records
+        .iter()
+        .map(|record| record.kind())
+        .collect::<Vec<_>>();
+
+    for required in [
+        AstArtifactKind::Program,
+        AstArtifactKind::Rule,
+        AstArtifactKind::Parameter,
+        AstArtifactKind::TypeRef,
+        AstArtifactKind::Block,
+        AstArtifactKind::Statement,
+        AstArtifactKind::Expression,
+    ] {
+        assert!(
+            kinds.contains(&required),
+            "the validated rule AST must index {required:?}"
+        );
+    }
+
+    let other = validate_source("fn other() {}").expect("other source should validate");
+    let relations = [
+        LineageRelation::DerivedFrom,
+        LineageRelation::Supports,
+        LineageRelation::TransformedFrom,
+        LineageRelation::ConstrainedBy,
+        LineageRelation::AuthorizedBy,
+    ];
+    let source = records[1].node().id();
+    let target = records[0].node().id();
+    let foreign_source = other.provenance().records()[1].node().id();
+    let foreign_target = other.provenance().records()[0].node().id();
+
+    for relation in relations {
+        let edge =
+            LineageEdge::new(source, relation, target).expect("same-context edge construction");
+        assert_eq!(edge.relation(), relation);
+        assert_eq!(index.validate_edge(edge), Ok(()));
+
+        let foreign_edge = LineageEdge::new(foreign_source, relation, foreign_target)
+            .expect("foreign endpoints share their own context");
+        assert_eq!(
+            index.validate_edge(foreign_edge),
+            Err(ProvenanceError::ContextMismatch {
+                expected: index.context(),
+                actual: other.provenance().context(),
+            })
+        );
+
+        assert_eq!(
+            LineageEdge::new(source, relation, foreign_target),
+            Err(ProvenanceError::ContextMismatch {
+                expected: source.context(),
+                actual: foreign_target.context(),
+            })
+        );
+    }
+}
