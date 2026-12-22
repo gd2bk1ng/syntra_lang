@@ -1,0 +1,172 @@
+//! Public-pipeline conformance for supported semantic rules and unknown values.
+
+use syntra_lang::{PipelineError, compile_source};
+
+fn semantic_diagnostics<'src>(source: &'src str) -> Vec<syntra_lang::Diagnostic<'src>> {
+    match compile_source(source) {
+        Err(PipelineError::Semantic(diagnostics)) => diagnostics,
+        Err(error) => panic!("expected semantic-stage diagnostics, got {error:?}"),
+        Ok(_) => panic!("expected semantic-stage rejection"),
+    }
+}
+
+#[test]
+fn sl_con_sem_001_public_pipeline_accepts_declared_effect_and_epistemic_fixture() {
+    let source = concat!(
+        "intent mission {\n",
+        "  effects { DispatchNetworkCommand }\n",
+        "  uncertainty {\n",
+        "    confidence 0.95\n",
+        "    assumption \"telemetry is calibrated\"\n",
+        "    evidence assess(threshold(0.8))\n",
+        "    source \"telemetry\"\n",
+        "  }\n",
+        "  goal deploy {\n",
+        "    description \"controlled deployment\"\n",
+        "    condition assert_confidence(signal)\n",
+        "    target dispatch_network_command(resolve(signal))\n",
+        "  }\n",
+        "}\n",
+    );
+
+    let verified = compile_source(source)
+        .expect("declared effects and valid epistemic metadata should verify");
+    assert_eq!(verified.source(), source);
+    assert!(verified.report().is_success());
+}
+
+#[test]
+fn sl_con_sem_001_public_pipeline_rejects_effect_without_declaration() {
+    let source = "fn unsafe_action() { dispatch_network_command(); }";
+    let diagnostics = semantic_diagnostics(source);
+    let diagnostic = diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic.code == "SYN2102")
+        .expect("an undeclared effect must be diagnosed");
+
+    assert_eq!(
+        source.get(diagnostic.span.start..diagnostic.span.end),
+        Some("dispatch_network_command()")
+    );
+    assert_eq!(diagnostic.source, source);
+}
+
+#[test]
+fn sl_con_sem_001_public_pipeline_rejects_self_modification_without_capability() {
+    let source = "fn mutate() { modify(target, patch); }";
+    let diagnostics = semantic_diagnostics(source);
+    assert!(
+        diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "SYN2103"),
+        "self modification must require explicit capability"
+    );
+}
+
+#[test]
+fn sl_con_sem_001_public_pipeline_rejects_out_of_range_confidence() {
+    let source = "intent x { uncertainty { confidence 1.2 } }";
+    let diagnostics = semantic_diagnostics(source);
+    let diagnostic = diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic.code == "SYN2001")
+        .expect("confidence outside [0, 1] must be rejected");
+
+    assert!(diagnostic.message.contains("[0, 1]"));
+    assert_eq!(
+        source.get(diagnostic.span.start..diagnostic.span.end),
+        Some("confidence 1.2")
+    );
+}
+
+#[test]
+fn sl_con_sem_001_public_pipeline_rejects_contradictory_governance_constraints() {
+    let source = concat!(
+        "intent release {\n",
+        "  governance {\n",
+        "    constraint risk >= 0.9\n",
+        "    constraint risk <= 0.8\n",
+        "  }\n",
+        "}\n",
+    );
+    let diagnostics = semantic_diagnostics(source);
+    let diagnostic = diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic.code == "SYN2201")
+        .expect("contradictory governance bounds must be rejected");
+
+    assert_eq!(
+        source.get(diagnostic.span.start..diagnostic.span.end),
+        Some("constraint risk <= 0.8")
+    );
+}
+
+#[test]
+fn sl_con_sem_001_public_pipeline_rejects_duplicate_local_binding() {
+    let source = "fn sample() { let signal = 1; let signal = 2; }";
+    let diagnostics = semantic_diagnostics(source);
+    let diagnostic = diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic.code == "SYN2003")
+        .expect("duplicate binding must be rejected");
+
+    assert_eq!(
+        source.get(diagnostic.span.start..diagnostic.span.end),
+        Some("let signal = 2;")
+    );
+}
+
+#[test]
+fn sl_con_sem_001_public_pipeline_rejects_callable_arity_mismatch() {
+    let source = concat!(
+        "fn caller() { target(1); }\n",
+        "fn target(value: Integer, enabled: Boolean) { }\n",
+    );
+    let diagnostics = semantic_diagnostics(source);
+    let diagnostic = diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic.code == "SYN2402")
+        .expect("missing callable argument must be rejected");
+
+    assert_eq!(
+        source.get(diagnostic.span.start..diagnostic.span.end),
+        Some("target(1)")
+    );
+    assert!(diagnostic.message.contains("requires 2"));
+}
+
+#[test]
+fn sl_con_sem_001_public_pipeline_rejects_callable_argument_type_mismatch() {
+    let source = concat!(
+        "fn caller() { target(\"wrong\"); }\n",
+        "fn target(value: Integer) { }\n",
+    );
+    let diagnostics = semantic_diagnostics(source);
+    let diagnostic = diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic.code == "SYN2403")
+        .expect("incompatible callable argument must be rejected");
+
+    assert_eq!(
+        source.get(diagnostic.span.start..diagnostic.span.end),
+        Some("\"wrong\"")
+    );
+}
+
+#[test]
+fn sl_con_sem_002_public_pipeline_preserves_unknown_operand_without_inventing_type() {
+    let source = "fn sample() { return unresolved && 1; }";
+    let verified = compile_source(source)
+        .expect("an unresolved operand remains unknown rather than being assigned a type");
+
+    assert_eq!(verified.source(), source);
+    assert!(verified.report().is_success());
+    assert!(
+        !verified
+            .report()
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "SYN2301"),
+        "unknown operands must not create speculative type-mismatch diagnostics"
+    );
+}
