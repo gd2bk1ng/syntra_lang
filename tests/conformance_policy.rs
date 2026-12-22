@@ -206,3 +206,87 @@ fn sl_con_ir_001_public_version_validation_rejects_unknown_schema_before_policy_
         }]
     );
 }
+
+#[test]
+fn sl_con_ir_002_public_validation_aggregates_independent_errors_deterministically() {
+    let policy = ExecutionPolicy {
+        mechanisms: vec![
+            ExecutionMechanism::RemoteModel,
+            ExecutionMechanism::RemoteModel,
+        ],
+        model: ModelRequirements {
+            capabilities: vec![ModelCapability::Reasoning, ModelCapability::Reasoning],
+            preferred_mechanisms: vec![ExecutionMechanism::Cache, ExecutionMechanism::Cache],
+            minimum_reliability_percent: Some(101),
+        },
+        resources: ResourceBudget {
+            max_cpu_percent: Some(101),
+            max_memory_percent: Some(102),
+            ..ResourceBudget::default()
+        },
+        constraints: ExecutionConstraints {
+            local_only: true,
+            allow_network: true,
+            ..ExecutionConstraints::default()
+        },
+    };
+
+    let expected = [
+        ExecutionPolicyValidationError::InvalidPercentage {
+            field: "max_cpu_percent",
+            value: 101,
+        },
+        ExecutionPolicyValidationError::InvalidPercentage {
+            field: "max_memory_percent",
+            value: 102,
+        },
+        ExecutionPolicyValidationError::InvalidPercentage {
+            field: "minimum_reliability_percent",
+            value: 101,
+        },
+        ExecutionPolicyValidationError::LocalOnlyNetworkConflict,
+        ExecutionPolicyValidationError::RemoteMechanismIncompatibleWithLocalOnly,
+        ExecutionPolicyValidationError::DuplicatePermittedMechanism {
+            mechanism: ExecutionMechanism::RemoteModel,
+        },
+        ExecutionPolicyValidationError::PreferredMechanismNotPermitted {
+            mechanism: ExecutionMechanism::Cache,
+        },
+        ExecutionPolicyValidationError::DuplicatePreferredMechanism {
+            mechanism: ExecutionMechanism::Cache,
+        },
+        ExecutionPolicyValidationError::DuplicateCapability {
+            capability: ModelCapability::Reasoning,
+        },
+    ];
+
+    let first = policy
+        .validate()
+        .expect_err("all independent policy inconsistencies must be reported");
+    let second = policy
+        .validate()
+        .expect_err("repeated validation must report the same error set");
+
+    assert_eq!(first, second, "error ordering must be deterministic");
+    assert_eq!(first.len(), expected.len());
+    for error in expected {
+        assert!(
+            first.contains(&error),
+            "missing expected validation error: {error:?}"
+        );
+    }
+    for (index, error) in first.iter().enumerate() {
+        assert!(
+            !first[..index].contains(error),
+            "duplicate validation error: {error:?}"
+        );
+    }
+
+    let versioned = VersionedExecutionPolicy::new(EXECUTION_POLICY_SCHEMA_VERSION, policy);
+    assert_eq!(
+        versioned
+            .validate()
+            .expect_err("same-version envelope delegates to policy validation"),
+        first
+    );
+}
