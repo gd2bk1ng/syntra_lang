@@ -188,22 +188,47 @@ fn sl_con_parse_001_public_parser_covers_every_binary_operator_variant() {
 }
 
 #[test]
-fn sl_con_parse_001_public_parser_rejects_unimplemented_annotation_statement() {
-    let source = "fn annotated() { ::trace(); }";
-    let tokens = Lexer::new(source)
-        .tokenize()
-        .expect("annotation tokens lex");
-    let error = Parser::new(&tokens)
-        .parse_program()
-        .expect_err("annotation statement syntax is not implemented");
+fn sl_con_parse_002_public_parser_rejects_reserved_lexical_tokens() {
+    let cases = [
+        ("fn bracket_open() { return [1]; }", "expression", "["),
+        ("fn bracket_close() { return 1]; }", ";", "]"),
+        ("fn pipe_operator() { return left | right; }", ";", "|"),
+        ("fn fat_arrow() { return left => right; }", ";", "=>"),
+        (
+            "fn standalone_underscore() { return _; }",
+            "expression",
+            "_",
+        ),
+        (
+            "fn annotation_statement() { ::trace(); }",
+            "expression",
+            "::",
+        ),
+    ];
 
-    assert!(matches!(
-        error,
-        ParseError::UnexpectedToken {
-            expected: "expression",
+    for (source, expected, rejected_lexeme) in cases {
+        let tokens = Lexer::new(source)
+            .tokenize()
+            .expect("reserved spelling should remain lexically recognized");
+        let error = Parser::new(&tokens)
+            .parse_program()
+            .expect_err("reserved lexical tokens must not imply parser support");
+        let ParseError::UnexpectedToken {
+            expected: actual_expected,
+            span,
             ..
-        }
-    ));
+        } = error
+        else {
+            panic!("expected an unexpected-token diagnostic for {rejected_lexeme}");
+        };
+
+        assert_eq!(actual_expected, expected, "source: {source}");
+        assert_eq!(
+            source.get(span.start..span.end),
+            Some(rejected_lexeme),
+            "source: {source}"
+        );
+    }
 }
 
 #[test]
