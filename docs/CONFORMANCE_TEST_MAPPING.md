@@ -132,3 +132,8 @@ This scratch result is historical and is not the current mainline test count or 
 ### Evidence-metadata non-laundering follow-up — 2026-12-23
 
 `tests/conformance_semantic_evidence_boundaries.rs` exercises an intent carrying an in-range confidence scalar, an assumption, an evidence expression referencing `telemetry_reading`, and a source label. A deterministic gate over that same identifier must still reject with `SYN2002`: current syntax does not bind these intent-wide metadata members to an authenticated, verified value or change the identifier's epistemic state. This is static non-laundering coverage only; the test does not validate the evidence, source, calibration, or provenance. The evidence/provenance conformance crosswalk remains **PARTIAL**.
+
+
+### Resolution-marker epistemic non-laundering follow-up — 2026-12-23
+
+`tests/conformance_semantic_resolution_markers.rs` verifies the public `compile_source` boundary for the resolution aliases. Unknown identifiers passed through `resolve` or `resolve_confidence` remain unknown and fail a goal deterministic admission check. `assert_confidence` is now itself a deterministic gate and rejects unknown or missing inputs. All deterministic literal forms remain admissible. This closes the specific syntax-marker promotion gap; it does not establish evidence-backed resolution, source-bound confidence, provenance authentication, or host authorization. The broader verifier-rule matrix remains **PARTIAL**.

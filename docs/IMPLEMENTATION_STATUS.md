@@ -1123,3 +1123,12 @@ Supply-chain work adds immutable SHA pins for the GitHub Actions used by CI, wee
 - Added a public-pipeline regression containing confidence, assumption, evidence, and source members while a goal gate consumes the same evidence-referenced identifier. The identifier must remain `Unknown` and the gate must fail with `SYN2002`.
 - This asserts the existing syntax boundary only. It does not authenticate the evidence/source, attach confidence to a binding, establish provenance trust, calibrate confidence, or authorize host effects.
 - Exact local verification (2026-12-23): `cargo test --offline --all-targets` **PASS (493 tests)**; `cargo clippy --offline --all-targets -- -D warnings` **PASS**; `cargo fmt --all -- --check` and `git diff --check` **PASS**. The pre-existing main-checkout untracked `Cargo.lock` SHA-256 remained unchanged; the generated worktree lockfile is not committed. Hosted checks for this follow-up branch remain pending.
+
+
+## Resolution marker epistemic-state boundary — 2026-12-23
+
+- `resolve` and `resolve_confidence` now preserve the combined inferred epistemic state of their arguments rather than unconditionally returning `Deterministic`. An unknown or sub-unit probabilistic input therefore remains non-deterministic through either syntax marker.
+- `assert_confidence` is now included in the deterministic gate set. Unknown or absent arguments produce `SYN2002`; it no longer acts as a state-promotion marker. Deterministic literal inputs remain accepted.
+- Public conformance covers unknown identifier propagation through both resolution markers, unknown/missing assert-confidence inputs, all existing deterministic gate spellings with missing arguments, and positive deterministic literal cases. Existing positive fixtures were narrowed to deterministic literal inputs rather than relying on implicit marker-based promotion.
+- Exact local verification (2026-12-23): full `cargo test --offline --all-targets` **PASS**; `cargo clippy --offline --all-targets -- -D warnings` **PASS**; `cargo fmt --all -- --check` and `git diff --check` **PASS**. The pre-existing main-checkout `Cargo.lock` SHA-256 remained unchanged; the generated worktree lockfile is not committed.
+- This is still not evidence-backed resolution: no evidence/source authenticity, calibration, confidence binding, provenance trust, or host authorization is inferred. Hosted checks remain pending until this follow-up is pushed.

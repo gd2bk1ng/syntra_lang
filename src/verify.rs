@@ -905,13 +905,18 @@ impl<'src> SemanticVerifier<'src> {
                     self.verify_effect_for_operation(name, *span);
 
                     if is_resolution_operation(name) {
-                        return ConfidenceState::Deterministic;
+                        // A syntax marker cannot prove that an unknown or
+                        // probabilistic value has been resolved. Preserve the
+                        // argument state until evidence-backed resolution is
+                        // represented by the language and verifier.
+                        return argument_state.unwrap_or(ConfidenceState::Unknown);
                     }
 
                     if is_deterministic_gate(name) {
-                        if let Some(argument_state) = argument_state {
-                            self.verify_deterministic_gate(argument_state, *span);
-                        }
+                        self.verify_deterministic_gate(
+                            argument_state.unwrap_or(ConfidenceState::Unknown),
+                            *span,
+                        );
                         return ConfidenceState::Deterministic;
                     }
                 }
@@ -1527,11 +1532,14 @@ fn binary_operator_name(operator: BinaryOp) -> &'static str {
 }
 
 fn is_resolution_operation(name: &str) -> bool {
-    matches!(name, "resolve" | "resolve_confidence" | "assert_confidence")
+    matches!(name, "resolve" | "resolve_confidence")
 }
 
 fn is_deterministic_gate(name: &str) -> bool {
-    matches!(name, "deterministic_gate" | "control_gate" | "assert")
+    matches!(
+        name,
+        "deterministic_gate" | "control_gate" | "assert" | "assert_confidence"
+    )
 }
 
 /// Translate an inferred semantic type into the epistemic binding type-name
