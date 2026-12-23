@@ -57,7 +57,9 @@ Intent members include generic identifier/string and identifier/block forms, plu
 
 ## Statements and expressions
 
-The current AST/parser subset includes let bindings, return statements, backtrack blocks, annotations, expression statements, identifiers and scalar literals, calls, unary operations, arithmetic/comparison/equality/logical binary operators, block expressions, symbolic(name), and modify(target, patch).
+The current parser accepts let bindings, return statements, backtrack blocks, and expression statements. Expressions include identifiers and scalar literals, calls, unary operations, arithmetic/comparison/equality/logical binary operators, block expressions, symbolic(name), and modify(target, patch).
+
+Statement-level annotations are not supported by the source parser. The AST contains a reserved Statement::Annotation variant, but the parser has no production that constructs it from source. The @grad prefix is a separate, supported top-level function-declaration modifier; it is not a general annotation syntax. The :: token is lexically recognized, but a form such as ::trace() is rejected by the parser. This boundary is covered by sl_con_parse_002_public_parser_rejects_reserved_lexical_tokens in tests/conformance_parser_matrix.rs and is also explicit in the grammar snapshot ../syntra_grammar.ebnf.
 
 The existence of a modify node does not authorize code modification.
 
