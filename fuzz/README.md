@@ -159,3 +159,28 @@ or runtime dependency graph.
 These are targeted deterministic regressions, not a proof of parser totality
 or a substitute for sustained fuzzing and broader grammar/semantic state-space
 coverage.
+
+
+## Deterministic epistemic scope/transition state model — 2026-12-23
+
+The integration test `tests/epistemic_state_machine_properties.rs` adds
+generated model-based assurance for `EpistemicEnvironment`. This is a
+deterministic operation-trace test, not a replacement for the byte-oriented
+fuzz target and not an additional dependency.
+
+- Eight fixed seeds each execute 1,000 generated operations.
+- Operations include nested scope entry/exit, root-scope exit attempts,
+  declarations and same-scope duplicates, inherited-name contract overlays,
+  contract replacement, empty/duplicate allow-lists, and successful/rejected
+  transitions across all six epistemic states.
+- An independent reference model predicts each operation's result. After every
+  operation, all visible names are checked for presence, binding state,
+  `EpistemicType` state synchronization, contract contents, type name, and
+  source span. Remaining scopes are explicitly unwound and compared too.
+- The targeted test passed. Final local gates on the full branch: **486 tests
+  passed across 47 test binaries, zero failures**; `cargo fmt --all -- --check`,
+  strict all-target Clippy (`-D warnings`), and `git diff --check` passed.
+
+The model verifies the public environment's scope/contract transition behavior;
+it does not establish completeness or soundness of all source-level semantic
+verifier rules, nor does it establish host authorization or execution safety.
