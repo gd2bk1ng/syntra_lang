@@ -103,3 +103,30 @@ generator rather than introducing a third-party property-testing dependency.
 The generator is deterministic and bounded for reproducibility, but it does
 not provide automatic shrinking. It is not a substitute for broader
 parser/semantic/runtime state-machine properties or sustained fuzz campaigns.
+
+## Complementary deterministic parser-recovery properties — 2026-12-22
+
+The integration suite tests/parser_recovery_property_invariants.rs complements
+the byte-oriented source-pipeline fuzzer and lexer properties with bounded
+parser recovery/state invariants. It uses a fixed-seed, dependency-free
+generator; no property-testing or runtime dependency was added.
+
+- 256 generated mixed declaration sequences place valid declarations before
+  and after malformed declarations. Six malformed declaration patterns and
+  Unicode/comment separators are exercised.
+- Recovery must consume through EOF, produce one bounded diagnostic for each
+  malformed declaration, preserve every valid declaration in source order,
+  and produce a partial AST accepted by the public structural invariant
+  validator.
+- 512 additional generated valid programs must produce no recovery errors and
+  exactly the same AST through strict parsing and recovering parsing.
+- Diagnostic offsets must remain within the original UTF-8 source and both
+  endpoints must be character boundaries; line/column must match source text.
+- The suite adds two tests. The complete local suite on the PR branch passed
+  482 tests with zero failures; formatting and strict all-target Clippy also
+  passed.
+
+This deterministic generator is bounded and reproducible but does not shrink
+failing inputs automatically. It tests parser recovery properties, not all
+parser grammar or semantic state-space combinations. Broader state-machine
+properties and sustained fuzz campaigns remain open.
