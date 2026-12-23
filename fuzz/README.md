@@ -103,3 +103,52 @@ generator rather than introducing a third-party property-testing dependency.
 The generator is deterministic and bounded for reproducibility, but it does
 not provide automatic shrinking. It is not a substitute for broader
 parser/semantic/runtime state-machine properties or sustained fuzz campaigns.
+
+
+## Current-mainline bounded smoke checkpoint — 2026-12-22
+
+The current main source revision 0cab8c80ebbee5ca1cea075e5a7b52f2a9e0b9ab
+was exercised with the existing source_pipeline target and four tracked
+seed files. The run used Rust 1.102.0-nightly (995a63205, 2026-12-14),
+cargo-fuzz 0.13.2, offline dependency resolution, one Cargo build job, and
+an AddressSanitizer-instrumented target.
+
+- The existing isolated fuzz build cache was reused; the current library and
+  fuzz target were rebuilt against the exact main worktree.
+- The four tracked seeds were copied to a temporary corpus directory; the
+  fuzzer added inputs only to that copy.
+- Run bounds: 10 seconds, 16 KiB maximum input, 512 MiB RSS limit, and
+  2-second per-input timeout.
+- Result: **27,288 executions in 11 seconds**, process exit code 0, with no
+  crash or sanitizer finding.
+- The temporary corpus was removed after the run. Tracked seed files were not
+  changed and no crash artifacts were produced.
+
+This is a short, bounded current-mainline smoke test only. It is not a
+sustained fuzz campaign, coverage-completion claim, or proof that defects are
+absent. Longer campaigns and broader property-based coverage remain open.
+
+
+## Current-mainline 30-second bounded fuzz checkpoint — 2026-12-22
+
+The same exact main source revision, 0cab8c80ebbee5ca1cea075e5a7b52f2a9e0b9ab,
+was exercised again with the source_pipeline target and the four tracked
+seed files. This second run used Rust 1.102.0-nightly
+(995a63205, 2026-12-14), cargo-fuzz 0.13.2, offline dependency resolution,
+one Cargo build job, and the AddressSanitizer-instrumented target.
+
+- Run bounds: 30 seconds, deterministic libFuzzer seed 20261222, 16 KiB
+  maximum input, 512 MiB RSS limit, and 2-second per-input timeout.
+- Result: **62,179 executions in 32.58 seconds**; final libFuzzer coverage
+  counter value 2,189, feature count 6,182, and peak RSS 274 MiB. The process
+  exited with code 0; no crash or sanitizer finding was reported.
+- The four tracked seeds were copied to a temporary corpus. The fuzzer's
+  generated corpus entries were confined to that temporary directory, which
+  was removed after the run. Tracked seed files were unchanged and no crash
+  artifacts were produced.
+
+This remains a bounded 30-second maintainer smoke test on one target and one
+source revision. The counter/feature values are libFuzzer instrumentation
+metrics, not percentages of project-wide line or branch coverage. This does
+not close sustained fuzzing or broader property-based testing, and is not
+independent assurance or proof that defects are absent.
