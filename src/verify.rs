@@ -909,16 +909,8 @@ impl<'src> SemanticVerifier<'src> {
                     }
 
                     if is_deterministic_gate(name) {
-                        if let Some(ConfidenceState::Probabilistic { confidence }) = argument_state
-                            && confidence < 1.0
-                        {
-                            self.error(
-                                CODE_EPISTEMIC_GATE,
-                                format!(
-                                    "probabilistic argument with confidence {confidence:.3} cannot enter deterministic gate '{name}' without explicit resolution"
-                                ),
-                                *span,
-                            );
+                        if let Some(argument_state) = argument_state {
+                            self.verify_deterministic_gate(argument_state, *span);
                         }
                         return ConfidenceState::Deterministic;
                     }
@@ -1221,16 +1213,24 @@ impl<'src> SemanticVerifier<'src> {
     }
 
     fn verify_deterministic_gate(&mut self, state: ConfidenceState, span: Span) {
-        if let ConfidenceState::Probabilistic { confidence } = state
-            && confidence < 1.0
-        {
-            self.error(
-                CODE_EPISTEMIC_GATE,
-                format!(
-                    "probabilistic value with confidence {confidence:.3} cannot enter a deterministic gate without explicit resolution"
-                ),
-                span,
-            );
+        match state {
+            ConfidenceState::Probabilistic { confidence } if confidence < 1.0 => {
+                self.error(
+                    CODE_EPISTEMIC_GATE,
+                    format!(
+                        "probabilistic value with confidence {confidence:.3} cannot enter a deterministic gate without explicit resolution"
+                    ),
+                    span,
+                );
+            }
+            ConfidenceState::Unknown => {
+                self.error(
+                    CODE_EPISTEMIC_GATE,
+                    "value with unknown epistemic state cannot enter a deterministic gate without explicit resolution",
+                    span,
+                );
+            }
+            ConfidenceState::Deterministic | ConfidenceState::Probabilistic { .. } => {}
         }
     }
 
@@ -1848,5 +1848,35 @@ mod adversarial_type_propagation_tests {
                 .epistemic_state,
             EpistemicState::Uncertain
         );
+    }
+}
+
+#[cfg(test)]
+mod deterministic_gate_tests {
+    use super::*;
+
+    #[test]
+    fn deterministic_gate_rejects_unknown_and_subunit_probabilistic_states() {
+        let mut verifier = SemanticVerifier::new("value");
+        let span = Span::new(0, 5);
+
+        verifier.verify_deterministic_gate(ConfidenceState::Unknown, span);
+        assert_eq!(verifier.diagnostics.len(), 1);
+        assert_eq!(verifier.diagnostics[0].code, CODE_EPISTEMIC_GATE);
+        assert!(
+            verifier.diagnostics[0]
+                .message
+                .contains("unknown epistemic state")
+        );
+
+        verifier
+            .verify_deterministic_gate(ConfidenceState::Probabilistic { confidence: 0.95 }, span);
+        assert_eq!(verifier.diagnostics.len(), 2);
+        assert!(verifier.diagnostics[1].message.contains("0.950"));
+
+        verifier.verify_deterministic_gate(ConfidenceState::Deterministic, span);
+        verifier
+            .verify_deterministic_gate(ConfidenceState::Probabilistic { confidence: 1.0 }, span);
+        assert_eq!(verifier.diagnostics.len(), 2);
     }
 }

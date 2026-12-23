@@ -158,6 +158,8 @@ At minimum, the design must distinguish:
 - probabilistic or model-derived conclusions;
 - unresolved alternatives.
 A deterministic policy decision must not silently treat an exploratory or uncertain result as an established fact.
+
+**Current first-layer verifier behavior (2026-12-23):** direct unknown goal condition/target values and unknown arguments to `deterministic_gate`, `control_gate`, and `assert` are rejected with `SYN2002`; deterministic literal inputs remain admissible, and sub-unit probabilistic state is rejected by the same gate contract. This is a narrow static-verifier rule, not a complete probabilistic type system. The current source grammar does not bind an intent-level confidence scalar to a particular local value. The recognized `resolve` / `assert_confidence` operations are syntax-level resolution markers only; they do not independently verify evidence quality, source provenance, calibration, or host authorization. Those evidence-backed admission requirements remain open.
 ## 6. Capability, effect, and authority
 SyntraLang already distinguishes static capability/effect concepts from the production runtime capability ledger.
 The intended long-term authority chain is:

@@ -45,7 +45,7 @@ fn valid_epistemic_resolution_and_declared_effects_pass() {
 }
 
 #[test]
-fn unbound_confidence_metadata_does_not_leak_into_unrelated_identifiers() {
+fn unbound_confidence_metadata_does_not_make_unknown_values_gate_ready() {
     let source = concat!(
         "intent mission {\n",
         "  uncertainty { confidence 0.95 }\n",
@@ -56,11 +56,20 @@ fn unbound_confidence_metadata_does_not_leak_into_unrelated_identifiers() {
     );
 
     let report = verify(source);
+    let diagnostic = report
+        .diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic.code == "SYN2002")
+        .expect("unknown values must not enter deterministic gates");
 
+    assert!(diagnostic.message.contains("unknown epistemic state"));
+    assert_eq!(
+        source.get(diagnostic.span.start..diagnostic.span.end),
+        Some("control_gate(signal)")
+    );
     assert!(
-        report.is_success(),
-        "unassociated confidence metadata must not become verifier-global state: {:?}",
-        report.diagnostics
+        !diagnostic.message.contains("0.95"),
+        "intent-wide confidence metadata must not be assigned to an unrelated identifier"
     );
 }
 

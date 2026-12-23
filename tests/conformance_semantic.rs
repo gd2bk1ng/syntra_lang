@@ -36,6 +36,80 @@ fn sl_con_sem_001_public_pipeline_accepts_declared_effect_and_epistemic_fixture(
 }
 
 #[test]
+fn sl_con_sem_002_public_pipeline_rejects_unknown_goal_gate_inputs() {
+    let source = concat!(
+        "intent mission {\n",
+        "  goal condition_gate { condition unresolved_condition }\n",
+        "  goal target_gate { target unresolved_target }\n",
+        "}\n",
+    );
+    let diagnostics = semantic_diagnostics(source);
+    let gate_errors: Vec<_> = diagnostics
+        .iter()
+        .filter(|diagnostic| diagnostic.code == "SYN2002")
+        .collect();
+
+    assert_eq!(
+        gate_errors.len(),
+        2,
+        "unknown goal inputs must fail closed: {diagnostics:?}"
+    );
+    assert_eq!(
+        source.get(gate_errors[0].span.start..gate_errors[0].span.end),
+        Some("condition unresolved_condition")
+    );
+    assert_eq!(
+        source.get(gate_errors[1].span.start..gate_errors[1].span.end),
+        Some("target unresolved_target")
+    );
+    assert!(
+        gate_errors
+            .iter()
+            .all(|diagnostic| { diagnostic.message.contains("unknown epistemic state") })
+    );
+}
+
+#[test]
+fn sl_con_sem_002_public_pipeline_rejects_unknown_deterministic_gate_call_arguments() {
+    let gates = ["deterministic_gate", "control_gate", "assert"];
+    let goals = gates
+        .iter()
+        .enumerate()
+        .map(|(index, gate)| {
+            format!("goal gate_{index} {{ condition {gate}(unresolved_{index}) }}")
+        })
+        .collect::<Vec<_>>()
+        .join("\n  ");
+    let source = format!("intent mission {{\n  {goals}\n}}");
+    let diagnostics = semantic_diagnostics(&source);
+    let gate_errors: Vec<_> = diagnostics
+        .iter()
+        .filter(|diagnostic| diagnostic.code == "SYN2002")
+        .collect();
+
+    assert_eq!(
+        gate_errors.len(),
+        gates.len(),
+        "all deterministic gate spellings must reject unknown inputs: {diagnostics:?}"
+    );
+    for (index, diagnostic) in gate_errors.iter().enumerate() {
+        assert_eq!(
+            source.get(diagnostic.span.start..diagnostic.span.end),
+            Some(format!("{}(unresolved_{index})", gates[index]).as_str())
+        );
+        assert!(diagnostic.message.contains("unknown epistemic state"));
+    }
+}
+
+#[test]
+fn sl_con_sem_002_public_pipeline_accepts_deterministic_gate_inputs() {
+    let source = "intent mission { goal ready { condition control_gate(true) target deterministic_gate(1) } }";
+    let verified =
+        compile_source(source).expect("deterministic literal values may enter deterministic gates");
+    assert!(verified.report().is_success());
+}
+
+#[test]
 fn sl_con_sem_001_public_pipeline_rejects_effect_without_declaration() {
     let source = "fn unsafe_action() { dispatch_network_command(); }";
     let diagnostics = semantic_diagnostics(source);
