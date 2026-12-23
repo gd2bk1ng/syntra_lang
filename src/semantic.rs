@@ -9,7 +9,10 @@
 //! callable declarations. It does not invent syntax for concepts that are not
 //! yet represented by the parser.
 
-use crate::ast::{Expression, GoalMember, GovernanceMember, IntentValue, UncertaintyMember};
+use crate::ast::{
+    Claim, ClaimMember, Expression, GoalMember, GovernanceMember, IntentValue, TypeRef,
+    UncertaintyMember,
+};
 use crate::provenance::{AstArtifactKind, AstProvenanceRecord};
 use crate::tokens::Span;
 use crate::verify::VerifiedProgram;
@@ -327,6 +330,8 @@ pub struct SemanticUncertainty<'src> {
     pub assumptions: Vec<SemanticText<'src>>,
     pub evidence: Vec<SemanticExpression<'src>>,
     pub sources: Vec<SemanticText<'src>>,
+    /// Named claims remain asserted metadata; this collection carries no trust proof.
+    pub claims: Vec<SemanticClaim<'src>>,
 }
 
 impl<'src> SemanticUncertainty<'src> {
@@ -376,6 +381,9 @@ impl<'src> SemanticUncertainty<'src> {
                         value,
                         span: *span,
                     });
+                }
+                UncertaintyMember::Claim(claim) => {
+                    self.claims.push(SemanticClaim::from_ast(claim, provenance));
                 }
             }
         }
@@ -470,6 +478,91 @@ impl<'src> SemanticExpression<'src> {
             provenance: ast_provenance(provenance, AstArtifactKind::Expression, span),
             source: expression_source,
             span,
+        }
+    }
+}
+
+/// A verified-syntax claim retained in semantic IR without a trust transition.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SemanticClaim<'src> {
+    pub provenance: AstProvenanceRecord,
+    pub name: &'src str,
+    pub name_span: Span,
+    pub declared_type: SemanticTypeRef<'src>,
+    pub confidence: Option<f64>,
+    pub confidence_provenance: Option<AstProvenanceRecord>,
+    pub evidence: Vec<SemanticText<'src>>,
+    pub sources: Vec<SemanticText<'src>>,
+    pub span: Span,
+}
+
+impl<'src> SemanticClaim<'src> {
+    fn from_ast(claim: &Claim<'src>, provenance: &crate::provenance::AstProvenanceIndex) -> Self {
+        let mut confidence = None;
+        let mut confidence_provenance = None;
+        let mut evidence = Vec::new();
+        let mut sources = Vec::new();
+        for member in &claim.members {
+            match member {
+                ClaimMember::Confidence { value, span } => {
+                    if confidence.is_none() {
+                        confidence = Some(*value);
+                        confidence_provenance = Some(ast_provenance(
+                            provenance,
+                            AstArtifactKind::ClaimMember,
+                            *span,
+                        ));
+                    }
+                }
+                ClaimMember::Evidence { name, span } => evidence.push(SemanticText {
+                    provenance: ast_provenance(provenance, AstArtifactKind::ClaimMember, *span),
+                    value: name,
+                    span: *span,
+                }),
+                ClaimMember::Source { value, span } => sources.push(SemanticText {
+                    provenance: ast_provenance(provenance, AstArtifactKind::ClaimMember, *span),
+                    value,
+                    span: *span,
+                }),
+            }
+        }
+        Self {
+            provenance: ast_provenance(provenance, AstArtifactKind::Claim, claim.span),
+            name: claim.name,
+            name_span: claim.name_span,
+            declared_type: SemanticTypeRef::from_ast(&claim.declared_type, provenance),
+            confidence,
+            confidence_provenance,
+            evidence,
+            sources,
+            span: claim.span,
+        }
+    }
+}
+
+/// Borrowed, provenance-preserving declared type syntax retained for a claim.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SemanticTypeRef<'src> {
+    pub provenance: AstProvenanceRecord,
+    pub name: &'src str,
+    pub arguments: Vec<SemanticTypeRef<'src>>,
+    pub span: Span,
+}
+
+impl<'src> SemanticTypeRef<'src> {
+    fn from_ast(
+        type_ref: &TypeRef<'src>,
+        provenance: &crate::provenance::AstProvenanceIndex,
+    ) -> Self {
+        Self {
+            provenance: ast_provenance(provenance, AstArtifactKind::TypeRef, type_ref.span),
+            name: type_ref.name,
+            arguments: type_ref
+                .arguments
+                .iter()
+                .map(|argument| Self::from_ast(argument, provenance))
+                .collect(),
+            span: type_ref.span,
         }
     }
 }

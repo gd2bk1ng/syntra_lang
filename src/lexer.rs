@@ -172,16 +172,15 @@ impl<'a> Lexer<'a> {
                     TokenKind::GreaterThan
                 }
             }
+            '&' if self.next_is('&') => {
+                self.bump();
+                TokenKind::AndAnd
+            }
             '&' => {
-                if self.next_is('&') {
-                    self.bump();
-                    TokenKind::AndAnd
-                } else {
-                    return Err(LexError::UnexpectedCharacter {
-                        ch,
-                        span: self.make_span(start, start + ch.len_utf8(), line, column),
-                    });
-                }
+                return Err(LexError::UnexpectedCharacter {
+                    ch,
+                    span: self.make_span(start, start + ch.len_utf8(), line, column),
+                });
             }
             '_' => TokenKind::Underscore,
             _ => {

@@ -57,6 +57,8 @@ pub enum AstArtifactKind {
     EffectItem,
     Uncertainty,
     UncertaintyMember,
+    Claim,
+    ClaimMember,
     Governance,
     GovernanceMember,
     Rule,
@@ -277,6 +279,7 @@ impl AstProvenanceIndex {
                 | crate::ast::UncertaintyMember::Assumption { span, .. }
                 | crate::ast::UncertaintyMember::Evidence { span, .. }
                 | crate::ast::UncertaintyMember::Source { span, .. } => *span,
+                crate::ast::UncertaintyMember::Claim(claim) => claim.span,
             };
             Self::index_record(records, context, AstArtifactKind::UncertaintyMember, span);
             match member {
@@ -286,7 +289,27 @@ impl AstProvenanceIndex {
                 }
                 crate::ast::UncertaintyMember::Assumption { .. }
                 | crate::ast::UncertaintyMember::Source { .. } => {}
+                crate::ast::UncertaintyMember::Claim(claim) => {
+                    Self::index_claim(records, context, claim)
+                }
             }
+        }
+    }
+
+    fn index_claim(
+        records: &mut Vec<AstProvenanceRecord>,
+        context: ProvenanceContextId,
+        claim: &crate::ast::Claim<'_>,
+    ) {
+        Self::index_record(records, context, AstArtifactKind::Claim, claim.span);
+        Self::index_type_ref(records, context, &claim.declared_type);
+        for member in &claim.members {
+            let span = match member {
+                crate::ast::ClaimMember::Confidence { span, .. }
+                | crate::ast::ClaimMember::Evidence { span, .. }
+                | crate::ast::ClaimMember::Source { span, .. } => *span,
+            };
+            Self::index_record(records, context, AstArtifactKind::ClaimMember, span);
         }
     }
 

@@ -63,6 +63,7 @@ fn sl_con_parse_001_public_parser_accepts_optional_semicolons_in_cognitive_membe
             | UncertaintyMember::Assumption { span, .. }
             | UncertaintyMember::Evidence { span, .. }
             | UncertaintyMember::Source { span, .. } => *span,
+            UncertaintyMember::Claim(claim) => claim.span,
         };
         assert_eq!(source.as_bytes().get(span.end), Some(&b';'));
         assert!(source.get(span.start..span.end).is_some());
