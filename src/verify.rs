@@ -1223,7 +1223,7 @@ impl<'src> SemanticVerifier<'src> {
                 self.error(
                     CODE_EPISTEMIC_GATE,
                     format!(
-                        "probabilistic value with confidence {confidence:.3} cannot enter a deterministic gate without explicit resolution"
+                        "probabilistic value with confidence {confidence:.3} cannot enter a deterministic gate"
                     ),
                     span,
                 );
@@ -1231,7 +1231,7 @@ impl<'src> SemanticVerifier<'src> {
             ConfidenceState::Unknown => {
                 self.error(
                     CODE_EPISTEMIC_GATE,
-                    "value with unknown epistemic state cannot enter a deterministic gate without explicit resolution",
+                    "value with unknown epistemic state cannot enter a deterministic gate",
                     span,
                 );
             }
