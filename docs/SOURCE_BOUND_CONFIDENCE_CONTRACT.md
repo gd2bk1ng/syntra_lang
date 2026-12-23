@@ -1,8 +1,8 @@
 # Source-Bound Confidence Contract
 
-**Status: PROPOSED — design checkpoint only; not implemented.**
+**Status: PARTIALLY IMPLEMENTED — parser/AST/structural validation/same-intent claim-reference validation/provenance/semantic retention are implemented in draft PR #57; not yet merged. Host-authenticated resolution remains unimplemented.**
 **Date:** 2026-12-23
-**Scope:** SyntraLang Stage 3 semantic soundness; no grammar, AST, public API, or runtime change is made by this document.
+**Scope:** SyntraLang Stage 3 source-bound claim syntax and semantic soundness. The first implementation slice changes grammar, public AST, provenance, and semantic representation; it does not change trusted host/runtime admission or authorize effects.
 
 ## Problem
 
@@ -12,7 +12,7 @@ The verifier must not infer that a value is known, resolved, deterministic, or a
 
 A further invariant is now enforced in the verifier: **all probabilistic values remain probabilistic, including an asserted confidence of `1.0`.** A program-authored number is not an authenticated host verification result.
 
-## Proposed source form (illustrative only)
+## Implemented declarative source form (draft PR #57)
 
 ```syntra
 intent mission {
@@ -30,27 +30,27 @@ intent mission {
 }
 ```
 
-This example is a proposed shape, not supported syntax today. It illustrates a named, typed claim whose confidence, evidence references, and source labels are attached to the same claim rather than accumulated at intent scope.
+This form is accepted by the parser in draft PR #57. Claim names and member values are retained with exact source spans and compilation-context-scoped provenance. Evidence references are identifier-only and resolve within the same intent, including forward references. The declared TypeRef is syntax metadata only; a source label is not authentication, and confidence does not change trust.
 
-## Required semantics
+## Implemented first-slice semantics and remaining requirements
 
-1. **Explicit identity.** A claim has a name and declared semantic type. Claim names are unique within one intent and cannot silently collide with another claim. The verifier must define and test their interaction with local bindings and shadowing before implementation.
-2. **Bound confidence.** A confidence literal belongs to exactly one claim. It is validated in `[0, 1]`; duplicate or non-literal confidence is rejected. Missing confidence remains distinct from explicit `0.0`. Confidence never changes trust by itself.
-3. **Evidence association.** One or more evidence references are children of the claim. They are declarative references, not calls to execute. The first source-level version should reject executable/effectful evidence expressions and preserve exact AST provenance for every reference.
-4. **Source association.** Source labels are descriptive metadata attached to the same claim. A string label is not a signature, origin proof, attestation, or authorization.
-5. **Conservative state.** A claim without a confidence value is `Unknown`/`Uncertain` according to the final type-state mapping. A claim with any declared confidence is `Probabilistic { confidence }`, including `1.0`. Neither state is deterministic.
-6. **No source-level promotion.** `resolve` and `resolve_confidence` preserve state. `assert_confidence` and all deterministic gates reject `Unknown` and every `Probabilistic` state. No source statement may self-assert `Known` or `Resolved`.
-7. **Host-owned resolution.** Deterministic admission of a claim requires a separately authenticated host resolution receipt bound to the exact claim identity/digest, evidence digest set, verifier/policy version, trust domain, validity interval, and replay-prevention value. The receipt must not be constructible or forgeable by untrusted source text. Receipt verification and audit belong to a trusted host/runtime boundary, not the parser or a metadata string.
-8. **Provenance and isolation.** Claim records retain compilation-context-scoped AST provenance. Claim identities from different compilation contexts cannot be substituted. Cross-intent access and lexical shadowing rules are explicit and tested.
-9. **Failure atomicity.** Duplicate names, invalid confidence, invalid evidence references, type mismatch, and invalid trust receipts fail without mutating verifier state, runtime state, or audit state.
+1. **Explicit identity — implemented.** Claim names are unique within one intent, permit forward references among claims in that intent, reject unknown/cross-intent references, and cannot collide with intent-local let bindings.
+2. **Bound confidence — implemented syntactically.** A claim may contain at most one numeric-token confidence in [0, 1]; non-literals and out-of-range values are rejected. Missing confidence remains distinct from explicit 0.0. This slice retains the numeric value as metadata; it does not bind confidence to a runtime value or change trust.
+3. **Evidence association — partially implemented.** Claim evidence entries are identifier-only, non-executable references with exact spans and provenance. Resolution is limited to named claims in the same intent. External artifacts, evidence authenticity/truth, and reference-cycle detection are not implemented.
+4. **Source association — implemented as metadata only.** Source labels are declarative string values. They are not signatures, origin proof, attestations, or authorization.
+5. **Conservative state — not yet mapped to runtime state.** The semantic claim stores optional confidence metadata. No claim-specific Unknown/Uncertain state machine or runtime-value binding is provided by this slice. In particular, confidence 1.0 is not deterministic proof.
+6. **No source-level promotion — existing verifier boundary preserved.** resolve and resolve_confidence preserve argument state; assert_confidence and deterministic gates reject Unknown and all Probabilistic states. Claims do not provide a promotion path.
+7. **Host-owned resolution — not implemented.** A future deterministic admission design requires a separately authenticated receipt bound to exact claim identity/digest, evidence digest set, verifier/policy version, trust domain, validity interval, and replay-prevention value. No receipt is issued or verified here.
+8. **Provenance and isolation — partially implemented.** Claim and member spans plus AST provenance are retained. References are intent-scoped. Cross-compilation semantic identity mapping and host receipt mapping remain future work.
+9. **Failure atomicity — parser/verifier slice only.** Invalid claim declarations are rejected before a verified semantic model is produced. No claim-specific runtime, audit, or effect transition exists to mutate; type mismatch and invalid host receipts are not evaluated here.
 
 ## Backward compatibility
 
 The existing intent-wide `confidence` member remains legacy unbound metadata until a versioned migration is approved. It must not be copied to local bindings or used to satisfy a deterministic gate. Existing `assumption`, `evidence`, and `source` members also remain descriptive metadata and must not be reinterpreted as attached to a value by positional coincidence.
 
-The proposed `claim` form is additive only after grammar subset/versioning policy is agreed. Adding an AST enum variant and semantic claim collection is a public API change and must be handled deliberately; it must not be hidden as a test-only public interface.
+The claim form is now present in the implemented grammar snapshot and public AST in draft PR #57. This is source-breaking for some downstream Rust consumers: UncertaintyMember gains Claim, AstArtifactKind gains Claim and ClaimMember, and SemanticUncertainty gains a public claims field. New public Claim, ClaimMember, SemanticClaim, and SemanticTypeRef types are exported. SyntraLang is pre-1.0 (0.1.0); external exhaustive matches and struct literals must be updated. The PR documents this migration surface and does not claim source compatibility.
 
-## Required conformance matrix before implementation is considered complete
+## Remaining conformance and host-resolution matrix
 
 - claim identity: duplicate, forward reference, scope isolation, cross-intent reference, local-name collision, nested shadow attempt;
 - type contract: supported scalar types, unknown/unsupported types, condition type mismatch, target use, unsupported evidence expression;
@@ -60,13 +60,14 @@ The proposed `claim` form is additive only after grammar subset/versioning polic
 - host receipt: wrong claim digest, altered evidence set, wrong policy version, wrong trust domain, expired receipt, replayed receipt, missing receipt, and valid receipt; all rejected cases preserve state and audit snapshots;
 - provenance: exact source spans and context identity retained through AST, semantic representation, Cognitive IR, and any host receipt mapping.
 
-## Implementation sequence
+## Remaining implementation sequence
 
-1. Freeze the contract and grammar shape; decide whether claims live in `uncertainty` or a separate declaration section.
-2. Define AST and semantic claim types plus provenance mapping; do not yet add host receipts.
-3. Implement public-pipeline parsing/validation/conformance for identity, type, confidence, metadata, and fail-closed gate behavior.
-4. Define a separate host-owned receipt interface and threat model; require independent review before any resolved state can affect effects or dispatch.
-5. Only then integrate with runtime policy/authorization. Keep untrusted execution disabled until host enforcement and adversarial review are complete.
+1. Add a bounded claim-reference cycle policy and tests before any recursive graph evaluation is introduced.
+2. Define a type registry / host type-checking boundary; source TypeRef declarations must not be mistaken for runtime type proofs.
+3. Define external evidence identity, retrieval, validation, and integrity rules. Source labels alone must never establish origin or truth.
+4. Define a separate host-owned receipt interface and threat model; bind it to claim identity/digest, validated evidence digests, policy/verifier version, trust domain, validity interval, and replay-prevention value.
+5. Require independent review of receipt creation, verification, expiry, replay prevention, durable audit, and failure atomicity before any resolved state can affect effects or dispatch.
+6. Only then integrate with runtime policy/authorization. Keep untrusted execution disabled until host enforcement and adversarial review are complete.
 
 ## Explicit non-goals
 

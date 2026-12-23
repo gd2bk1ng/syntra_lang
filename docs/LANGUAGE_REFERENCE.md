@@ -55,9 +55,35 @@ intent deployment {
 
 Intent members include generic identifier/string and identifier/block forms, plus structured goal, effects, uncertainty, and governance blocks. These are syntax and semantic-model structures. A parsed approval label does not authenticate approval, and an effect name does not grant OS permission. Repeated-block aggregation, uniqueness, and contradiction rules are defined in [Repeated Cognitive-Block Semantics](REPEATED_COGNITIVE_BLOCK_SEMANTICS.md).
 
+### Named uncertainty claims (pre-alpha)
+
+The parser accepts named claims inside an existing uncertainty block:
+
+~~~syntra
+intent mission {
+    uncertainty {
+        claim completion: Outcome<Evidence> {
+            confidence 1.0;
+            evidence foundation;
+            source "operator supplied label";
+        }
+        claim foundation: Boolean {
+            confidence 0.75
+            source "synthetic source label"
+        }
+    }
+}
+~~~
+
+A claim has an identifier, a declared TypeRef, and optional confidence, evidence-reference, and source-label members. Claim names are unique within the intent and may not collide with an intent-local let binding. Evidence references are identifiers resolved only against claims in the same intent; forward references are permitted, while unknown and cross-intent references are rejected. Confidence must be one numeric token in the inclusive range 0–1 and may appear at most once per claim.
+
+**This is declarative metadata, not a trust or type proof.** The declared TypeRef is retained syntax and is not checked against a runtime type registry or value. Confidence 1.0 remains probabilistic/untrusted. Source strings are descriptive labels, not signatures or provenance authentication. External evidence validation, reference-cycle handling, authenticated host resolution receipts, deterministic admission, and claim use in effects or dispatch are not implemented. See [Source-Bound Confidence Contract](SOURCE_BOUND_CONFIDENCE_CONTRACT.md) for the implemented boundary and remaining work.
+
 ## Statements and expressions
 
-The current AST/parser subset includes let bindings, return statements, backtrack blocks, annotations, expression statements, identifiers and scalar literals, calls, unary operations, arithmetic/comparison/equality/logical binary operators, block expressions, symbolic(name), and modify(target, patch).
+The current parser accepts let bindings, return statements, backtrack blocks, and expression statements. Expressions include identifiers and scalar literals, calls, unary operations, arithmetic/comparison/equality/logical binary operators, block expressions, symbolic(name), and modify(target, patch).
+
+Statement-level annotations are not supported by the source parser. The AST contains a reserved Statement::Annotation variant, but the parser has no production that constructs it from source. The @grad prefix is a separate, supported top-level function-declaration modifier; it is not a general annotation syntax. The :: token is lexically recognized, but a form such as ::trace() is rejected by the parser. This boundary is covered by sl_con_parse_002_public_parser_rejects_reserved_lexical_tokens in tests/conformance_parser_matrix.rs and is also explicit in the grammar snapshot ../syntra_grammar.ebnf.
 
 The existence of a modify node does not authorize code modification.
 
