@@ -150,10 +150,85 @@ generator; no property-testing or runtime dependency was added.
   stacked on the lexer-property branch, passed 482 tests with zero failures;
   formatting and strict all-target Clippy also passed.
 
+## Complementary deterministic lexer property tests — 2026-12-22
+
+The integration suite tests/lexer_property_invariants.rs complements the
+byte-oriented source_pipeline fuzzer with deterministic generated-input
+properties and stable regression checks. It uses a fixed-seed, dependency-free
+generator rather than introducing a third-party property-testing dependency.
+
+- 1,024 bounded arbitrary Unicode/operator strings and 512 structured
+  token/comment-fragment sources are generated on every test run.
+- All five lexical-error variants are exercised explicitly.
+- Successful tokenization checks UTF-8 boundary safety, source-bounded and
+  monotonic spans, line/column provenance, exact source-slice contents and
+  pointer identity for borrowed non-EOF lexemes, and exactly one final EOF.
+- The collecting tokenize() API is compared with the streaming next_token()
+  API for both successful inputs and the first lexical error.
+- This suite adds three tests and was included in the full local all-target
+  run for PR #47 (480 passed, zero failed). Its exact-head hosted checks passed
+  before the contribution was merged.
+
+The lexer generator is deterministic and bounded for reproducibility, but it
+does not provide automatic shrinking. It is not a substitute for broader
+parser/semantic/runtime state-machine properties or sustained fuzz campaigns.
+
+
+## Complementary deterministic parser-recovery properties — 2026-12-22
+
+The integration suite tests/parser_recovery_property_invariants.rs complements
+the byte-oriented source-pipeline fuzzer and lexer properties with bounded
+parser recovery/state invariants. It uses a fixed-seed, dependency-free
+generator; no property-testing or runtime dependency was added.
+
+- 256 generated mixed declaration sequences place valid declarations before
+  and after malformed declarations. Six malformed declaration patterns and
+  Unicode/comment separators are exercised.
+- Recovery must consume through EOF, produce one bounded diagnostic for each
+  malformed declaration, preserve every valid declaration in source order,
+  and produce a partial AST accepted by the public structural invariant
+  validator.
+- 512 additional generated valid programs must produce no recovery errors and
+  exactly the same AST through strict parsing and recovering parsing.
+- Diagnostic offsets must remain within the original UTF-8 source and both
+  endpoints must be character boundaries; line/column must match source text.
+- The suite adds two tests. The full local suite on the PR #48 branch, stacked
+  on the lexer-property branch, passed 482 tests with zero failures;
+  formatting and strict all-target Clippy also passed.
+
 These deterministic generators are bounded and reproducible but do not shrink
-failing inputs automatically. They test lexer and parser properties, not all
-semantic state-space combinations. Broader state-machine properties and
-sustained fuzz campaigns remain open.
+failing inputs automatically. They test parser recovery properties, not all
+parser grammar or semantic state-space combinations. Broader state-machine
+properties and sustained fuzz campaigns remain open.
+
+
+## Adversarial parser-recovery brace-boundary properties — 2026-12-23
+
+The integration suite tests/parser_recovery_brace_boundary_properties.rs
+adds deterministic recovery-boundary regressions beyond the generated balanced
+declaration corpus. It is dependency-free and does not change the fuzz target
+or runtime dependency graph.
+
+- Thirty-two cases build progressively nested block-expression failures (one
+  through 32 nested blocks) and require recovery to consume the failed outer
+  declaration without leaking a closing brace or swallowing the following
+  valid declaration.
+- An unterminated failed block contains text that resembles a nested function
+  declaration; recovery must consume it as part of the failed block rather than
+  promote it to a top-level declaration.
+- Stray top-level closing braces and separators must each make progress while
+  valid declarations on either side remain parseable.
+- All three focused tests passed. The complete local all-target suite then
+  passed **485 tests across 46 test binaries**, with zero failures. Rustfmt
+  check, strict all-target Clippy (-D warnings), and git diff --check also
+  passed on the final formatted worktree.
+- The tests check EOF consumption, expected diagnostics/declaration
+  preservation, whole-source program spans, and the public structural AST
+  validator where applicable.
+
+These are targeted deterministic regressions, not a proof of parser totality
+or a substitute for sustained fuzzing and broader grammar/semantic state-space
+coverage.
 
 
 ## Current-mainline bounded smoke checkpoint — 2026-12-22
