@@ -130,3 +130,32 @@ This deterministic generator is bounded and reproducible but does not shrink
 failing inputs automatically. It tests parser recovery properties, not all
 parser grammar or semantic state-space combinations. Broader state-machine
 properties and sustained fuzz campaigns remain open.
+
+
+## Adversarial parser-recovery brace-boundary properties — 2026-12-23
+
+The integration suite `tests/parser_recovery_brace_boundary_properties.rs`
+adds deterministic recovery-boundary regressions beyond the generated balanced
+declaration corpus. It is dependency-free and does not change the fuzz target
+or runtime dependency graph.
+
+- Thirty-two cases build progressively nested block-expression failures (one
+  through 32 nested blocks) and require recovery to consume the failed outer
+  declaration without leaking a closing brace or swallowing the following
+  valid declaration.
+- An unterminated failed block contains text that resembles a nested function
+  declaration; recovery must consume it as part of the failed block rather than
+  promote it to a top-level declaration.
+- Stray top-level closing braces and separators must each make progress while
+  valid declarations on either side remain parseable.
+- All three focused tests passed. The complete local all-target suite then
+  passed **485 tests across 46 test binaries**, with zero failures. Rustfmt
+  check, strict all-target Clippy (`-D warnings`), and `git diff --check` also
+  passed on the final formatted worktree.
+- The tests check EOF consumption, expected diagnostics/declaration
+  preservation, whole-source program spans, and the public structural AST
+  validator where applicable.
+
+These are targeted deterministic regressions, not a proof of parser totality
+or a substitute for sustained fuzzing and broader grammar/semantic state-space
+coverage.
