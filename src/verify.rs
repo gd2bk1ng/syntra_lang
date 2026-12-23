@@ -869,10 +869,7 @@ impl<'src> SemanticVerifier<'src> {
                 };
 
                 match binding.confidence() {
-                    Some(confidence) if confidence < 1.0 => {
-                        ConfidenceState::Probabilistic { confidence }
-                    }
-                    Some(_) => ConfidenceState::Deterministic,
+                    Some(confidence) => ConfidenceState::Probabilistic { confidence },
                     None => match binding.epistemic_state {
                         EpistemicState::Known | EpistemicState::Resolved => {
                             ConfidenceState::Deterministic
@@ -1219,11 +1216,11 @@ impl<'src> SemanticVerifier<'src> {
 
     fn verify_deterministic_gate(&mut self, state: ConfidenceState, span: Span) {
         match state {
-            ConfidenceState::Probabilistic { confidence } if confidence < 1.0 => {
+            ConfidenceState::Probabilistic { confidence } => {
                 self.error(
                     CODE_EPISTEMIC_GATE,
                     format!(
-                        "probabilistic value with confidence {confidence:.3} cannot enter a deterministic gate"
+                        "probabilistic value with confidence {confidence:.3} cannot enter a deterministic gate without a trusted resolution"
                     ),
                     span,
                 );
@@ -1235,7 +1232,7 @@ impl<'src> SemanticVerifier<'src> {
                     span,
                 );
             }
-            ConfidenceState::Deterministic | ConfidenceState::Probabilistic { .. } => {}
+            ConfidenceState::Deterministic => {}
         }
     }
 
@@ -1864,7 +1861,7 @@ mod deterministic_gate_tests {
     use super::*;
 
     #[test]
-    fn deterministic_gate_rejects_unknown_and_subunit_probabilistic_states() {
+    fn deterministic_gate_rejects_unknown_and_all_probabilistic_states() {
         let mut verifier = SemanticVerifier::new("value");
         let span = Span::new(0, 5);
 
@@ -1882,9 +1879,12 @@ mod deterministic_gate_tests {
         assert_eq!(verifier.diagnostics.len(), 2);
         assert!(verifier.diagnostics[1].message.contains("0.950"));
 
-        verifier.verify_deterministic_gate(ConfidenceState::Deterministic, span);
         verifier
             .verify_deterministic_gate(ConfidenceState::Probabilistic { confidence: 1.0 }, span);
-        assert_eq!(verifier.diagnostics.len(), 2);
+        assert_eq!(verifier.diagnostics.len(), 3);
+        assert!(verifier.diagnostics[2].message.contains("1.000"));
+
+        verifier.verify_deterministic_gate(ConfidenceState::Deterministic, span);
+        assert_eq!(verifier.diagnostics.len(), 3);
     }
 }

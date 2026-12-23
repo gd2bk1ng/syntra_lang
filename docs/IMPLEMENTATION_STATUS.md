@@ -1132,3 +1132,12 @@ Supply-chain work adds immutable SHA pins for the GitHub Actions used by CI, wee
 - Public conformance covers unknown identifier propagation through both resolution markers, unknown/missing assert-confidence inputs, all existing deterministic gate spellings with missing arguments, and positive deterministic literal cases. Existing positive fixtures were narrowed to deterministic literal inputs rather than relying on implicit marker-based promotion.
 - Exact local verification (2026-12-23): full `cargo test --offline --all-targets` **PASS**; `cargo clippy --offline --all-targets -- -D warnings` **PASS**; `cargo fmt --all -- --check` and `git diff --check` **PASS**. The pre-existing main-checkout `Cargo.lock` SHA-256 remained unchanged; the generated worktree lockfile is not committed.
 - This is still not evidence-backed resolution: no evidence/source authenticity, calibration, confidence binding, provenance trust, or host authorization is inferred. Hosted checks remain pending until this follow-up is pushed.
+
+
+## Probabilistic confidence remains non-deterministic — 2026-12-23
+
+- Tightened `verify_deterministic_gate`: every `ConfidenceState::Probabilistic` value is rejected, including confidence `1.0`. An asserted probability of one is not a trusted evidence-verification receipt.
+- `infer_expression` now preserves any confidence attached to a binding as `Probabilistic`, including `Some(1.0)`, rather than mapping that scalar to `Deterministic`.
+- The internal gate regression now covers unknown, confidence `0.95`, confidence `1.0`, and deterministic acceptance.
+- Source-bound claim syntax and evidence/provenance attachment are still proposed only; see `docs/SOURCE_BOUND_CONFIDENCE_CONTRACT.md`. No grammar change or source-level claim representation is made in this checkpoint.
+- Exact local verification (2026-12-23): full `cargo test --offline --all-targets` **PASS (493 tests)**; `cargo clippy --offline --all-targets -- -D warnings` **PASS**; `cargo fmt --all -- --check` and `git diff --check` **PASS**; pre-existing main-checkout `Cargo.lock` SHA-256 unchanged. Hosted checks for the follow-up branch remain pending until GitHub completes them.
