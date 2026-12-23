@@ -81,6 +81,30 @@ lexing succeeds; and the public `validate_source` and `compile_source` paths.
 Malformed input and ordinary diagnostics are expected. A panic, sanitizer
 finding, hang, or unbounded resource behavior is a failure.
 
+## Complementary deterministic lexer property tests — 2026-12-22
+
+The integration suite tests/lexer_property_invariants.rs complements the
+byte-oriented source_pipeline fuzzer with deterministic generated-input
+properties and stable regression checks. It uses a fixed-seed, dependency-free
+generator rather than introducing a third-party property-testing dependency.
+
+- 1,024 bounded arbitrary Unicode/operator strings and 512 structured
+  token/comment-fragment sources are generated on every test run.
+- All five lexical-error variants are exercised explicitly.
+- Successful tokenization checks UTF-8 boundary safety, source-bounded and
+  monotonic spans, line/column provenance, exact source-slice contents and
+  pointer identity for borrowed non-EOF lexemes, and exactly one final EOF.
+- The collecting tokenize() API is compared with the streaming next_token()
+  API for both successful inputs and the first lexical error.
+- The property test contains three tests and completed as part of a full
+  current-mainline run with 480 passing tests, no failures. Formatting and
+  strict all-target Clippy also passed.
+
+The generator is deterministic and bounded for reproducibility, but it does
+not provide automatic shrinking. It is not a substitute for broader
+parser/semantic/runtime state-machine properties or sustained fuzz campaigns.
+
+
 ## Current-mainline bounded smoke checkpoint — 2026-12-22
 
 The current main source revision 0cab8c80ebbee5ca1cea075e5a7b52f2a9e0b9ab
@@ -110,7 +134,7 @@ absent. Longer campaigns and broader property-based coverage remain open.
 The same exact main source revision, 0cab8c80ebbee5ca1cea075e5a7b52f2a9e0b9ab,
 was exercised again with the source_pipeline target and the four tracked
 seed files. This second run used Rust 1.102.0-nightly
-(995a63205 2026-12-14), cargo-fuzz 0.13.2, offline dependency resolution,
+(995a63205, 2026-12-14), cargo-fuzz 0.13.2, offline dependency resolution,
 one Cargo build job, and the AddressSanitizer-instrumented target.
 
 - Run bounds: 30 seconds, deterministic libFuzzer seed 20261222, 16 KiB
