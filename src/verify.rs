@@ -15,7 +15,7 @@ use crate::epistemic::{EpistemicBinding, EpistemicEnvironment, EpistemicState};
 use crate::tokens::Span;
 use crate::validated::ValidatedProgram;
 use std::cmp::Ordering;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 const CODE_EPISTEMIC_RANGE: &str = "SYN2001";
 const CODE_EPISTEMIC_GATE: &str = "SYN2002";
@@ -845,16 +845,17 @@ impl<'src> SemanticVerifier<'src> {
             }
         }
 
-        let mut name_index: Vec<(&'src str, usize)> = Vec::with_capacity(claim_count);
+        // Hashing is used only for name-to-index lookup. All graph traversal,
+        // edge construction, and diagnostics remain in source order; map iteration
+        // order is never observed.
+        let mut name_to_index: HashMap<&'src str, usize> =
+            HashMap::with_capacity(claim_count);
         for (index, claim) in claims.iter().enumerate() {
-            name_index.push((claim.name, index));
-        }
-        name_index.sort_unstable_by(|left, right| left.0.cmp(right.0));
-
-        // A duplicate name is already reported by the ordinary verifier. Do not
-        // choose one duplicate as a graph target or suppress that diagnostic.
-        if name_index.windows(2).any(|pair| pair[0].0 == pair[1].0) {
-            return;
+            if name_to_index.insert(claim.name, index).is_some() {
+                // A duplicate name is already reported by the ordinary verifier.
+                // Do not choose one duplicate as a graph target.
+                return;
+            }
         }
 
         let mut out_degrees = vec![0usize; claim_count];
@@ -865,11 +866,11 @@ impl<'src> SemanticVerifier<'src> {
         for (source_index, claim) in claims.iter().enumerate() {
             for claim_member in &claim.members {
                 if let ClaimMember::Evidence { name, .. } = claim_member {
-                    let Ok(position) = name_index.binary_search_by(|entry| entry.0.cmp(name))
-                    else {
+                    let Some(target_index) = name_to_index.get(name).copied() else {
+                        // Unknown references are already diagnosed by the ordinary
+                        // verifier. Do not analyze an incomplete graph.
                         return;
                     };
-                    let target_index = name_index[position].1;
                     out_degrees[source_index] += 1;
                     in_degrees[target_index] += 1;
                 }
@@ -886,10 +887,10 @@ impl<'src> SemanticVerifier<'src> {
         for (source_index, claim) in claims.iter().enumerate() {
             for claim_member in &claim.members {
                 if let ClaimMember::Evidence { name, span } = claim_member {
-                    let position = name_index
-                        .binary_search_by(|entry| entry.0.cmp(name))
+                    let target_index = name_to_index
+                        .get(name)
+                        .copied()
                         .expect("all evidence references were resolved in the preflight pass");
-                    let target_index = name_index[position].1;
                     forward[source_index].push(ClaimReferenceEdge {
                         target_index,
                         span: *span,
@@ -924,12 +925,17 @@ impl<'src> SemanticVerifier<'src> {
             }
         }
 
-        // Second pass: iterative DFS over reverse edges. Component members are
-        // sorted by declaration index before diagnostics are constructed.
+        // Second pass: iterative DFS over reverse edges. Component IDs let us
+        // test edge membership in O(1) and collect names later in declaration order
+        // without sorting or depending on hash-map iteration.
         let mut assigned = vec![0u8; claim_count];
+        let mut component_ids = vec![usize::MAX; claim_count];
+        let mut cycle_index_by_component: Vec<Option<usize>> =
+            Vec::with_capacity(claim_count);
         let mut component_stack = Vec::with_capacity(claim_count);
         let mut component = Vec::with_capacity(claim_count);
         let mut cycles = Vec::with_capacity(claim_count / 2);
+        let mut next_component_id = 0usize;
 
         for start in finish_order.iter().rev().copied() {
             if assigned[start] != 0 {
@@ -949,45 +955,63 @@ impl<'src> SemanticVerifier<'src> {
                 }
             }
 
+            for vertex in &component {
+                component_ids[*vertex] = next_component_id;
+            }
+
             let cyclic = component.len() > 1
                 || forward[component[0]]
                     .iter()
                     .any(|edge| edge.target_index == component[0]);
-            if !cyclic {
-                continue;
-            }
-
-            component.sort_unstable();
-            let mut first_edge_span: Option<Span> = None;
-            for source in &component {
-                for edge in &forward[*source] {
-                    if component.binary_search(&edge.target_index).is_ok()
-                        && first_edge_span.is_none_or(|current| edge.span.start < current.start)
-                    {
-                        first_edge_span = Some(edge.span);
+            if cyclic {
+                let mut first_edge_span: Option<Span> = None;
+                for source in &component {
+                    for edge in &forward[*source] {
+                        if component_ids[edge.target_index] == next_component_id
+                            && first_edge_span
+                                .is_none_or(|current| edge.span.start < current.start)
+                        {
+                            first_edge_span = Some(edge.span);
+                        }
                     }
                 }
-            }
 
-            if let Some(first_edge_span) = first_edge_span {
-                cycles.push(ClaimReferenceCycle {
-                    first_edge_span,
-                    member_indices: component.clone(),
-                });
+                if let Some(first_edge_span) = first_edge_span {
+                    let cycle_index = cycles.len();
+                    cycles.push(ClaimReferenceCycle {
+                        first_edge_span,
+                        member_indices: Vec::new(),
+                    });
+                    cycle_index_by_component.push(Some(cycle_index));
+                } else {
+                    cycle_index_by_component.push(None);
+                }
+            } else {
+                cycle_index_by_component.push(None);
             }
+            next_component_id += 1;
         }
 
-        cycles.sort_unstable_by_key(|cycle| cycle.first_edge_span.start);
+        // One declaration-order scan produces stable member names for each cycle.
+        for (vertex, component_id) in component_ids.iter().copied().enumerate() {
+            if let Some(cycle_index) = cycle_index_by_component[component_id] {
+                cycles[cycle_index].member_indices.push(vertex);
+            }
+        }
 
         // Account for all graph-owned Vec buffers at their actual capacities.
         // Allocator metadata is excluded; no claim names or source text are cloned.
         let mut workspace_bytes = claims
             .capacity()
             .saturating_mul(std::mem::size_of::<&Claim<'src>>());
+        // HashMap capacity is expressed in buckets. Account conservatively for
+        // the key/value pair plus eight control/alignment bytes per bucket.
         workspace_bytes = workspace_bytes.saturating_add(
-            name_index
+            name_to_index
                 .capacity()
-                .saturating_mul(std::mem::size_of::<(&'src str, usize)>()),
+                .saturating_mul(
+                    std::mem::size_of::<(&'src str, usize)>() + 8,
+                ),
         );
         workspace_bytes = workspace_bytes.saturating_add(
             out_degrees
@@ -1032,6 +1056,16 @@ impl<'src> SemanticVerifier<'src> {
         workspace_bytes = workspace_bytes
             .saturating_add(visited.capacity())
             .saturating_add(assigned.capacity())
+            .saturating_add(
+                component_ids
+                    .capacity()
+                    .saturating_mul(std::mem::size_of::<usize>()),
+            )
+            .saturating_add(
+                cycle_index_by_component
+                    .capacity()
+                    .saturating_mul(std::mem::size_of::<Option<usize>>()),
+            )
             .saturating_add(
                 finish_order
                     .capacity()
