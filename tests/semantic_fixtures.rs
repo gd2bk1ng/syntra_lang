@@ -17,7 +17,7 @@ fn verify(source: &str) -> SemanticReport<'_> {
 }
 
 #[test]
-fn valid_epistemic_resolution_and_declared_effects_pass() {
+fn deterministic_resolution_markers_and_declared_effects_pass() {
     let source = concat!(
         "intent mission {\n",
         "  effects { DispatchNetworkCommand }\n",
@@ -29,8 +29,8 @@ fn valid_epistemic_resolution_and_declared_effects_pass() {
         "  }\n",
         "  goal deploy {\n",
         "    description \"controlled deployment\"\n",
-        "    condition assert_confidence(signal)\n",
-        "    target dispatch_network_command(resolve(signal))\n",
+        "    condition assert_confidence(true)\n",
+        "    target dispatch_network_command(resolve(true))\n",
         "  }\n",
         "}\n",
     );

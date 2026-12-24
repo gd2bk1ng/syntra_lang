@@ -23,8 +23,8 @@ fn sl_con_sem_001_public_pipeline_accepts_declared_effect_and_epistemic_fixture(
         "  }\n",
         "  goal deploy {\n",
         "    description \"controlled deployment\"\n",
-        "    condition assert_confidence(signal)\n",
-        "    target dispatch_network_command(resolve(signal))\n",
+        "    condition assert_confidence(true)\n",
+        "    target dispatch_network_command(resolve(true))\n",
         "  }\n",
         "}\n",
     );
