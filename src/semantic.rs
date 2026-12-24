@@ -15,7 +15,7 @@ use crate::ast::{
 };
 use crate::provenance::{AstArtifactKind, AstProvenanceRecord};
 use crate::tokens::Span;
-use crate::verify::VerifiedProgram;
+use crate::verify::{SemanticVerificationProfile, VerifiedProgram};
 
 /// A verified, normalized semantic view of a SyntraLang program.
 ///
@@ -52,6 +52,7 @@ pub struct SemanticProgram<'src> {
     provenance: AstProvenanceRecord,
     callables: Vec<SemanticCallable<'src>>,
     intents: Vec<SemanticIntent<'src>>,
+    verification_profile: SemanticVerificationProfile,
 }
 
 impl<'src> SemanticProgram<'src> {
@@ -68,6 +69,11 @@ impl<'src> SemanticProgram<'src> {
     /// Read-only intents derived from the verified program.
     pub fn intents(&self) -> &[SemanticIntent<'src>] {
         &self.intents
+    }
+
+    /// Semantic verification profile recorded by the verified source pipeline.
+    pub fn verification_profile(&self) -> SemanticVerificationProfile {
+        self.verification_profile
     }
 
     /// Lower a verified program into the semantic model.
@@ -168,6 +174,7 @@ impl<'src> SemanticProgram<'src> {
             provenance,
             callables,
             intents,
+            verification_profile: program.profile(),
         }
     }
 }
