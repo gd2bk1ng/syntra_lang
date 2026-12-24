@@ -15,7 +15,7 @@ use crate::lexer::{LexError, Lexer};
 use crate::parser::{ParseError, Parser};
 use crate::semantic::SemanticProgram;
 use crate::validated::ValidatedProgram;
-use crate::verify::{SemanticVerifier, VerifiedProgram};
+use crate::verify::{SemanticVerificationProfile, SemanticVerifier, VerifiedProgram};
 
 /// Failure produced by the canonical source pipeline.
 #[derive(Debug, PartialEq)]
@@ -74,6 +74,18 @@ impl<'src> PipelineError<'src> {
 pub fn compile_source<'src>(
     source: &'src str,
 ) -> Result<VerifiedProgram<'src>, PipelineError<'src>> {
+    compile_source_with_profile(source, SemanticVerificationProfile::Current)
+}
+
+/// Compile source using an explicitly selected semantic-verification profile.
+///
+/// The selected profile is retained in the resulting VerifiedProgram and
+/// downstream SemanticProgram. Existing callers should continue using
+/// compile_source unless they intentionally opt into a versioned profile.
+pub fn compile_source_with_profile<'src>(
+    source: &'src str,
+    profile: SemanticVerificationProfile,
+) -> Result<VerifiedProgram<'src>, PipelineError<'src>> {
     let tokens = Lexer::new(source)
         .tokenize()
         .map_err(|error| PipelineError::Lex { source, error })?;
@@ -89,7 +101,7 @@ pub fn compile_source<'src>(
     let validated = validate_program_invariants(program, source)
         .map_err(|report| PipelineError::Invariants { source, report })?;
 
-    SemanticVerifier::new(source)
+    SemanticVerifier::with_profile(source, profile)
         .verify(validated)
         .map_err(PipelineError::Semantic)
 }
@@ -101,7 +113,15 @@ pub fn compile_source<'src>(
 pub fn compile_cognitive_ir<'src>(
     source: &'src str,
 ) -> Result<CognitiveIrProgram<'src>, PipelineError<'src>> {
-    let verified = compile_source(source)?;
+    compile_cognitive_ir_with_profile(source, SemanticVerificationProfile::Current)
+}
+
+/// Compile and lower source with an explicitly selected semantic profile.
+pub fn compile_cognitive_ir_with_profile<'src>(
+    source: &'src str,
+    profile: SemanticVerificationProfile,
+) -> Result<CognitiveIrProgram<'src>, PipelineError<'src>> {
+    let verified = compile_source_with_profile(source, profile)?;
     let semantic = SemanticProgram::from_verified(&verified);
     Ok(CognitiveIrProgram::from_semantic(semantic))
 }
