@@ -998,6 +998,9 @@ impl<'src> SemanticVerifier<'src> {
                 cycles[cycle_index].member_indices.push(vertex);
             }
         }
+        // Component discovery order is an implementation detail; diagnostics
+        // are emitted in source order for a stable user-facing result.
+        cycles.sort_unstable_by_key(|cycle| cycle.first_edge_span.start);
 
         // Account for all graph-owned Vec buffers at their actual capacities.
         // Allocator metadata is excluded; no claim names or source text are cloned.
