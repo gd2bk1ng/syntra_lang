@@ -930,12 +930,10 @@ impl<'src> SemanticVerifier<'src> {
         }
 
         // Second pass: iterative DFS over reverse edges. Component IDs let us
-        // test edge membership in O(1) and collect names later in declaration order
-        // without sorting or depending on hash-map iteration.
+        // test edge membership in O(1) and collect names later in declaration order.
         let mut assigned = vec![0u8; claim_count];
         let mut component_ids = vec![usize::MAX; claim_count];
-        let mut cycle_index_by_component: Vec<Option<usize>> =
-            Vec::with_capacity(claim_count);
+        let mut cycle_index_by_component: Vec<Option<usize>> = Vec::with_capacity(claim_count);
         let mut component_stack = Vec::with_capacity(claim_count);
         let mut component = Vec::with_capacity(claim_count);
         let mut cycles = Vec::with_capacity(claim_count / 2);
@@ -972,8 +970,7 @@ impl<'src> SemanticVerifier<'src> {
                 for source in &component {
                     for edge in &forward[*source] {
                         if component_ids[edge.target_index] == next_component_id
-                            && first_edge_span
-                                .is_none_or(|current| edge.span.start < current.start)
+                            && first_edge_span.is_none_or(|current| edge.span.start < current.start)
                         {
                             first_edge_span = Some(edge.span);
                         }
