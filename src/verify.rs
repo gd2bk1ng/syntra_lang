@@ -64,6 +64,36 @@ fn collect_block_bindings<'src>(block: &Block<'src>, names: &mut BTreeSet<&'src 
     }
 }
 
+fn collect_intent_value_bindings<'src>(value: &IntentValue<'src>, names: &mut BTreeSet<&'src str>) {
+    match value {
+        IntentValue::Block(block) => collect_block_bindings(block, names),
+        IntentValue::Goal(goal) => {
+            for member in &goal.members {
+                match member {
+                    GoalMember::Priority { value, .. }
+                    | GoalMember::Condition { value, .. }
+                    | GoalMember::Target { value, .. } => collect_expression_bindings(value, names),
+                    GoalMember::Description { .. } => {}
+                }
+            }
+        }
+        IntentValue::Uncertainty(uncertainty) => {
+            for member in &uncertainty.members {
+                match member {
+                    UncertaintyMember::Confidence { value, .. }
+                    | UncertaintyMember::Evidence { value, .. } => {
+                        collect_expression_bindings(value, names);
+                    }
+                    UncertaintyMember::Assumption { .. }
+                    | UncertaintyMember::Source { .. }
+                    | UncertaintyMember::Claim(_) => {}
+                }
+            }
+        }
+        IntentValue::String(_) | IntentValue::Effects(_) | IntentValue::Governance(_) => {}
+    }
+}
+
 fn collect_expression_bindings<'src>(
     expression: &Expression<'src>,
     names: &mut BTreeSet<&'src str>,
@@ -612,25 +642,22 @@ impl<'src> SemanticVerifier<'src> {
         let mut claim_names = BTreeSet::new();
         let mut local_bindings = BTreeSet::new();
         for member in &intent.members {
-            match &member.value {
-                IntentValue::Uncertainty(uncertainty) => {
-                    for item in &uncertainty.members {
-                        if let UncertaintyMember::Claim(claim) = item
-                            && !claim_names.insert(claim.name)
-                        {
-                            self.error(
-                                CODE_CLAIM_DUPLICATE,
-                                format!(
-                                    "claim '{}' is declared more than once in this intent",
-                                    claim.name
-                                ),
-                                claim.span,
-                            );
-                        }
+            collect_intent_value_bindings(&member.value, &mut local_bindings);
+            if let IntentValue::Uncertainty(uncertainty) = &member.value {
+                for item in &uncertainty.members {
+                    if let UncertaintyMember::Claim(claim) = item
+                        && !claim_names.insert(claim.name)
+                    {
+                        self.error(
+                            CODE_CLAIM_DUPLICATE,
+                            format!(
+                                "claim '{}' is declared more than once in this intent",
+                                claim.name
+                            ),
+                            claim.span,
+                        );
                     }
                 }
-                IntentValue::Block(block) => collect_block_bindings(block, &mut local_bindings),
-                _ => {}
             }
         }
         for name in &claim_names {
