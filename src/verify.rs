@@ -32,7 +32,35 @@ const CODE_CLAIM_DUPLICATE: &str = "SYN2205";
 const CODE_CLAIM_EVIDENCE_UNKNOWN: &str = "SYN2206";
 const CODE_CLAIM_CONFIDENCE_DUPLICATE: &str = "SYN2207";
 const CODE_CLAIM_SHADOW_BINDING: &str = "SYN2208";
+const CODE_CLAIM_GRAPH_LIMIT: &str = "SYN2209";
+const CODE_CLAIM_REFERENCE_CYCLE: &str = "SYN2210";
 const CODE_TYPE_MISMATCH: &str = "SYN2301";
+
+const MAX_CLAIM_GRAPH_DECLARATIONS: usize = 1_024;
+const MAX_CLAIM_GRAPH_REFERENCES: usize = 4_096;
+const MAX_CLAIM_GRAPH_WORKSPACE_BYTES: usize = 1_048_576;
+
+/// Selects a versioned semantic-verification contract.
+///
+/// The default verifier remains Current; graph validation requires an
+/// explicit opt-in to ClaimReferenceGraphV1.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SemanticVerificationProfile {
+    Current,
+    ClaimReferenceGraphV1,
+}
+
+#[derive(Debug)]
+struct ClaimReferenceEdge {
+    target_index: usize,
+    span: Span,
+}
+
+#[derive(Debug)]
+struct ClaimReferenceCycle {
+    first_edge_span: Span,
+    member_indices: Vec<usize>,
+}
 const CODE_CALLABLE_DUPLICATE: &str = "SYN2401";
 const CODE_CALL_ARITY: &str = "SYN2402";
 const CODE_CALL_ARGUMENT_TYPE: &str = "SYN2403";
@@ -227,6 +255,8 @@ impl<'a> SemanticReport<'a> {
 pub struct VerifiedProgram<'src> {
     validated: ValidatedProgram<'src>,
     report: SemanticReport<'src>,
+    profile: SemanticVerificationProfile,
+    max_claim_graph_workspace_bytes: usize,
 }
 
 impl<'src> VerifiedProgram<'src> {
@@ -244,6 +274,18 @@ impl<'src> VerifiedProgram<'src> {
 
     pub fn report(&self) -> &SemanticReport<'src> {
         &self.report
+    }
+
+    /// Semantic acceptance profile used to verify this program.
+    pub fn profile(&self) -> SemanticVerificationProfile {
+        self.profile
+    }
+
+    /// Peak measured capacity of graph-owned vector buffers for this run.
+    ///
+    /// This is zero for the Current profile and excludes allocator metadata.
+    pub fn max_claim_graph_workspace_bytes(&self) -> usize {
+        self.max_claim_graph_workspace_bytes
     }
 }
 
@@ -367,6 +409,8 @@ struct NumericConstraint {
 #[derive(Debug)]
 pub struct SemanticVerifier<'src> {
     source: &'src str,
+    profile: SemanticVerificationProfile,
+    max_claim_graph_workspace_bytes: usize,
     diagnostics: Vec<Diagnostic<'src>>,
     declared_effects: BTreeSet<&'src str>,
     epistemic_environment: EpistemicEnvironment<'src>,
@@ -375,9 +419,20 @@ pub struct SemanticVerifier<'src> {
 }
 
 impl<'src> SemanticVerifier<'src> {
+    /// Construct the existing semantic verifier without claim-cycle rejection.
     pub fn new(source: &'src str) -> Self {
+        Self::with_profile(source, SemanticVerificationProfile::Current)
+    }
+
+    /// Construct a verifier under an explicitly selected semantic profile.
+    pub fn with_profile(
+        source: &'src str,
+        profile: SemanticVerificationProfile,
+    ) -> Self {
         Self {
             source,
+            profile,
+            max_claim_graph_workspace_bytes: 0,
             diagnostics: Vec::new(),
             declared_effects: BTreeSet::new(),
             epistemic_environment: EpistemicEnvironment::new(),
@@ -386,18 +441,24 @@ impl<'src> SemanticVerifier<'src> {
         }
     }
 
+    pub fn profile(&self) -> SemanticVerificationProfile {
+        self.profile
+    }
+
     /// Verify a structurally validated program in an isolated semantic run.
     pub fn verify(
         &self,
         program: ValidatedProgram<'src>,
     ) -> Result<VerifiedProgram<'src>, Vec<Diagnostic<'src>>> {
-        let mut run = SemanticVerifier::new(program.source());
+        let mut run = SemanticVerifier::with_profile(program.source(), self.profile);
         let report = run.verify_validated_program(&program);
 
         if report.is_success() {
             Ok(VerifiedProgram {
                 validated: program,
                 report,
+                profile: self.profile,
+                max_claim_graph_workspace_bytes: run.max_claim_graph_workspace_bytes,
             })
         } else {
             Err(report.diagnostics)
@@ -696,6 +757,10 @@ impl<'src> SemanticVerifier<'src> {
             }
         }
 
+        if self.profile == SemanticVerificationProfile::ClaimReferenceGraphV1 {
+            self.verify_claim_reference_graph(intent);
+        }
+
         // Numeric governance constraints form one conjunction across every
         // governance block in this intent.
         let mut governance_constraints: BTreeMap<&'src str, NumericConstraint> = BTreeMap::new();
@@ -718,6 +783,302 @@ impl<'src> SemanticVerifier<'src> {
         }
 
         self.declared_effects = previous_effects;
+    }
+
+
+    /// Validate intent-local claim references as a bounded directed graph.
+    ///
+    /// The initial count pass runs before any graph adjacency allocation. Existing
+    /// duplicate/unknown-reference diagnostics remain authoritative; ambiguous
+    /// graphs are not normalized into a cycle-free result.
+    fn verify_claim_reference_graph(&mut self, intent: &Intent<'src>) {
+        let mut claim_count = 0usize;
+        let mut reference_count = 0usize;
+
+        for member in &intent.members {
+            let IntentValue::Uncertainty(uncertainty) = &member.value else {
+                continue;
+            };
+            for item in &uncertainty.members {
+                let UncertaintyMember::Claim(claim) = item else {
+                    continue;
+                };
+                if claim_count == MAX_CLAIM_GRAPH_DECLARATIONS {
+                    self.error(
+                        CODE_CLAIM_GRAPH_LIMIT,
+                        format!(
+                            "claim-reference-graph-v1 permits at most {MAX_CLAIM_GRAPH_DECLARATIONS} claim declarations per intent"
+                        ),
+                        claim.span,
+                    );
+                    return;
+                }
+                claim_count += 1;
+
+                for claim_member in &claim.members {
+                    if let ClaimMember::Evidence { span, .. } = claim_member {
+                        if reference_count == MAX_CLAIM_GRAPH_REFERENCES {
+                            self.error(
+                                CODE_CLAIM_GRAPH_LIMIT,
+                                format!(
+                                    "claim-reference-graph-v1 permits at most {MAX_CLAIM_GRAPH_REFERENCES} evidence references per intent"
+                                ),
+                                *span,
+                            );
+                            return;
+                        }
+                        reference_count += 1;
+                    }
+                }
+            }
+        }
+
+        if claim_count == 0 {
+            return;
+        }
+
+        let mut claims: Vec<&Claim<'src>> = Vec::with_capacity(claim_count);
+        for member in &intent.members {
+            let IntentValue::Uncertainty(uncertainty) = &member.value else {
+                continue;
+            };
+            for item in &uncertainty.members {
+                if let UncertaintyMember::Claim(claim) = item {
+                    claims.push(claim);
+                }
+            }
+        }
+
+        let mut name_index: Vec<(&'src str, usize)> = Vec::with_capacity(claim_count);
+        for (index, claim) in claims.iter().enumerate() {
+            name_index.push((claim.name, index));
+        }
+        name_index.sort_unstable_by(|left, right| left.0.cmp(right.0));
+
+        // A duplicate name is already reported by the ordinary verifier. Do not
+        // choose one duplicate as a graph target or suppress that diagnostic.
+        if name_index.windows(2).any(|pair| pair[0].0 == pair[1].0) {
+            return;
+        }
+
+        let mut out_degrees = vec![0usize; claim_count];
+        let mut in_degrees = vec![0usize; claim_count];
+
+        // Resolve every edge before constructing adjacency. Unknown references
+        // are already reported by verify_claim; an ambiguous graph is not analyzed.
+        for (source_index, claim) in claims.iter().enumerate() {
+            for claim_member in &claim.members {
+                if let ClaimMember::Evidence { name, .. } = claim_member {
+                    let Ok(position) = name_index.binary_search_by(|entry| entry.0.cmp(name))
+                    else {
+                        return;
+                    };
+                    let target_index = name_index[position].1;
+                    out_degrees[source_index] += 1;
+                    in_degrees[target_index] += 1;
+                }
+            }
+        }
+
+        let mut forward: Vec<Vec<ClaimReferenceEdge>> = Vec::with_capacity(claim_count);
+        let mut reverse: Vec<Vec<usize>> = Vec::with_capacity(claim_count);
+        for index in 0..claim_count {
+            forward.push(Vec::with_capacity(out_degrees[index]));
+            reverse.push(Vec::with_capacity(in_degrees[index]));
+        }
+
+        for (source_index, claim) in claims.iter().enumerate() {
+            for claim_member in &claim.members {
+                if let ClaimMember::Evidence { name, span } = claim_member {
+                    let position = name_index
+                        .binary_search_by(|entry| entry.0.cmp(name))
+                        .expect("all evidence references were resolved in the preflight pass");
+                    let target_index = name_index[position].1;
+                    forward[source_index].push(ClaimReferenceEdge {
+                        target_index,
+                        span: *span,
+                    });
+                    reverse[target_index].push(source_index);
+                }
+            }
+        }
+
+        // First Kosaraju pass: iterative DFS over forward edges.
+        let mut visited = vec![0u8; claim_count];
+        let mut finish_order = Vec::with_capacity(claim_count);
+        let mut dfs_stack = Vec::with_capacity(claim_count);
+        for start in 0..claim_count {
+            if visited[start] != 0 {
+                continue;
+            }
+            visited[start] = 1;
+            dfs_stack.push((start, 0usize));
+
+            while let Some((vertex, next_edge)) = dfs_stack.pop() {
+                if next_edge < forward[vertex].len() {
+                    dfs_stack.push((vertex, next_edge + 1));
+                    let target = forward[vertex][next_edge].target_index;
+                    if visited[target] == 0 {
+                        visited[target] = 1;
+                        dfs_stack.push((target, 0));
+                    }
+                } else {
+                    finish_order.push(vertex);
+                }
+            }
+        }
+
+        // Second pass: iterative DFS over reverse edges. Component members are
+        // sorted by declaration index before diagnostics are constructed.
+        let mut assigned = vec![0u8; claim_count];
+        let mut component_stack = Vec::with_capacity(claim_count);
+        let mut component = Vec::with_capacity(claim_count);
+        let mut cycles = Vec::with_capacity(claim_count / 2);
+
+        for start in finish_order.iter().rev().copied() {
+            if assigned[start] != 0 {
+                continue;
+            }
+            assigned[start] = 1;
+            component_stack.push(start);
+            component.clear();
+
+            while let Some(vertex) = component_stack.pop() {
+                component.push(vertex);
+                for target in reverse[vertex].iter().rev().copied() {
+                    if assigned[target] == 0 {
+                        assigned[target] = 1;
+                        component_stack.push(target);
+                    }
+                }
+            }
+
+            let cyclic = component.len() > 1
+                || forward[component[0]]
+                    .iter()
+                    .any(|edge| edge.target_index == component[0]);
+            if !cyclic {
+                continue;
+            }
+
+            component.sort_unstable();
+            let mut first_edge_span: Option<Span> = None;
+            for source in &component {
+                for edge in &forward[*source] {
+                    if component.binary_search(&edge.target_index).is_ok()
+                        && first_edge_span.is_none_or(|current| edge.span.start < current.start)
+                    {
+                        first_edge_span = Some(edge.span);
+                    }
+                }
+            }
+
+            if let Some(first_edge_span) = first_edge_span {
+                cycles.push(ClaimReferenceCycle {
+                    first_edge_span,
+                    member_indices: component.clone(),
+                });
+            }
+        }
+
+        cycles.sort_unstable_by_key(|cycle| cycle.first_edge_span.start);
+
+        // Account for all graph-owned Vec buffers at their actual capacities.
+        // Allocator metadata is excluded; no claim names or source text are cloned.
+        let mut workspace_bytes = claims
+            .capacity()
+            .saturating_mul(std::mem::size_of::<&Claim<'src>>());
+        workspace_bytes = workspace_bytes.saturating_add(
+            name_index
+                .capacity()
+                .saturating_mul(std::mem::size_of::<(&'src str, usize)>()),
+        );
+        workspace_bytes = workspace_bytes.saturating_add(
+            out_degrees
+                .capacity()
+                .saturating_mul(std::mem::size_of::<usize>()),
+        );
+        workspace_bytes = workspace_bytes.saturating_add(
+            in_degrees
+                .capacity()
+                .saturating_mul(std::mem::size_of::<usize>()),
+        );
+        workspace_bytes = workspace_bytes.saturating_add(
+            forward
+                .capacity()
+                .saturating_mul(std::mem::size_of::<Vec<ClaimReferenceEdge>>()),
+        );
+        workspace_bytes = workspace_bytes.saturating_add(
+            forward
+                .iter()
+                .map(|edges| {
+                    edges
+                        .capacity()
+                        .saturating_mul(std::mem::size_of::<ClaimReferenceEdge>())
+                })
+                .sum::<usize>(),
+        );
+        workspace_bytes = workspace_bytes.saturating_add(
+            reverse
+                .capacity()
+                .saturating_mul(std::mem::size_of::<Vec<usize>>()),
+        );
+        workspace_bytes = workspace_bytes.saturating_add(
+            reverse
+                .iter()
+                .map(|edges| edges.capacity().saturating_mul(std::mem::size_of::<usize>()))
+                .sum::<usize>(),
+        );
+        workspace_bytes = workspace_bytes
+            .saturating_add(visited.capacity())
+            .saturating_add(assigned.capacity())
+            .saturating_add(finish_order.capacity().saturating_mul(std::mem::size_of::<usize>()))
+            .saturating_add(dfs_stack.capacity().saturating_mul(std::mem::size_of::<(usize, usize)>()))
+            .saturating_add(component_stack.capacity().saturating_mul(std::mem::size_of::<usize>()))
+            .saturating_add(component.capacity().saturating_mul(std::mem::size_of::<usize>()))
+            .saturating_add(cycles.capacity().saturating_mul(std::mem::size_of::<ClaimReferenceCycle>()));
+        workspace_bytes = workspace_bytes.saturating_add(
+            cycles
+                .iter()
+                .map(|cycle| {
+                    cycle
+                        .member_indices
+                        .capacity()
+                        .saturating_mul(std::mem::size_of::<usize>())
+                })
+                .sum::<usize>(),
+        );
+
+        self.max_claim_graph_workspace_bytes =
+            self.max_claim_graph_workspace_bytes.max(workspace_bytes);
+        if workspace_bytes > MAX_CLAIM_GRAPH_WORKSPACE_BYTES {
+            self.error(
+                CODE_CLAIM_GRAPH_LIMIT,
+                format!(
+                    "claim-reference-graph-v1 graph workspace used {workspace_bytes} bytes, exceeding the {MAX_CLAIM_GRAPH_WORKSPACE_BYTES}-byte limit"
+                ),
+                intent.span,
+            );
+            return;
+        }
+
+        for cycle in cycles {
+            let mut names = String::new();
+            for index in cycle.member_indices {
+                if !names.is_empty() {
+                    names.push_str(", ");
+                }
+                names.push_str(claims[index].name);
+            }
+            self.error(
+                CODE_CLAIM_REFERENCE_CYCLE,
+                format!(
+                    "claim-reference-graph-v1 found a reference cycle in intent '{}': {names}",
+                    intent.name
+                ),
+                cycle.first_edge_span,
+            );
+        }
     }
 
     fn verify_goal(&mut self, goal: &Goal<'src>) {
