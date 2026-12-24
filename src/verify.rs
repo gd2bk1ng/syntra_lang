@@ -425,10 +425,7 @@ impl<'src> SemanticVerifier<'src> {
     }
 
     /// Construct a verifier under an explicitly selected semantic profile.
-    pub fn with_profile(
-        source: &'src str,
-        profile: SemanticVerificationProfile,
-    ) -> Self {
+    pub fn with_profile(source: &'src str, profile: SemanticVerificationProfile) -> Self {
         Self {
             source,
             profile,
@@ -785,7 +782,6 @@ impl<'src> SemanticVerifier<'src> {
         self.declared_effects = previous_effects;
     }
 
-
     /// Validate intent-local claim references as a bounded directed graph.
     ///
     /// The initial count pass runs before any graph adjacency allocation. Existing
@@ -1026,17 +1022,41 @@ impl<'src> SemanticVerifier<'src> {
         workspace_bytes = workspace_bytes.saturating_add(
             reverse
                 .iter()
-                .map(|edges| edges.capacity().saturating_mul(std::mem::size_of::<usize>()))
+                .map(|edges| {
+                    edges
+                        .capacity()
+                        .saturating_mul(std::mem::size_of::<usize>())
+                })
                 .sum::<usize>(),
         );
         workspace_bytes = workspace_bytes
             .saturating_add(visited.capacity())
             .saturating_add(assigned.capacity())
-            .saturating_add(finish_order.capacity().saturating_mul(std::mem::size_of::<usize>()))
-            .saturating_add(dfs_stack.capacity().saturating_mul(std::mem::size_of::<(usize, usize)>()))
-            .saturating_add(component_stack.capacity().saturating_mul(std::mem::size_of::<usize>()))
-            .saturating_add(component.capacity().saturating_mul(std::mem::size_of::<usize>()))
-            .saturating_add(cycles.capacity().saturating_mul(std::mem::size_of::<ClaimReferenceCycle>()));
+            .saturating_add(
+                finish_order
+                    .capacity()
+                    .saturating_mul(std::mem::size_of::<usize>()),
+            )
+            .saturating_add(
+                dfs_stack
+                    .capacity()
+                    .saturating_mul(std::mem::size_of::<(usize, usize)>()),
+            )
+            .saturating_add(
+                component_stack
+                    .capacity()
+                    .saturating_mul(std::mem::size_of::<usize>()),
+            )
+            .saturating_add(
+                component
+                    .capacity()
+                    .saturating_mul(std::mem::size_of::<usize>()),
+            )
+            .saturating_add(
+                cycles
+                    .capacity()
+                    .saturating_mul(std::mem::size_of::<ClaimReferenceCycle>()),
+            );
         workspace_bytes = workspace_bytes.saturating_add(
             cycles
                 .iter()
