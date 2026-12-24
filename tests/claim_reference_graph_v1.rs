@@ -98,7 +98,6 @@ fn graph_v1_reports_disconnected_cycles_once_in_deterministic_order() {
     assert!(cycles[0].message.ends_with(": a, b"));
     assert!(cycles[1].message.ends_with(": c"));
     assert!(cycles[0].span.start < cycles[1].span.start);
-
 }
 
 #[test]
