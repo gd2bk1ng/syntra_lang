@@ -51,6 +51,33 @@ The repository does not yet provide production workload telemetry proving that e
 
 The ceilings are **not retroactive** to the already-merged source-bound syntax slice. Applying them changes semantic-verifier acceptance for a claim graph that was previously accepted syntactically.
 
+### Proposed public profile-selection contract
+
+The current implementation has no semantic-profile selector: `SemanticVerifier::new(source)` constructs the existing verifier behavior. The implementation PR must therefore add an explicit API selection mechanism before any graph ceiling or cycle diagnostic becomes active.
+
+Proposed API shape (names may be adjusted only with equivalent compatibility guarantees):
+
+```rust
+pub enum SemanticVerificationProfile {
+    Current,
+    ClaimReferenceGraphV1,
+}
+
+impl<'src> SemanticVerifier<'src> {
+    pub fn new(source: &'src str) -> Self; // remains Current
+    pub fn with_profile(
+        source: &'src str,
+        profile: SemanticVerificationProfile,
+    ) -> Self;
+}
+```
+
+- `SemanticVerifier::new(source)` remains behaviorally equivalent to the PR #57 verifier. It continues the existing structural/name/same-intent reference checks and does not newly reject cycles or apply the proposed graph ceilings.
+- `SemanticVerifier::with_profile(source, SemanticVerificationProfile::ClaimReferenceGraphV1)` explicitly opts a caller into the new graph contract. Only this profile performs cycle rejection and enforces the 1,024 / 4,096 ceilings.
+- The selected profile must be retained in the verification result/report or an equivalent immutable build record so two hosts cannot silently claim equivalent verification while using different acceptance rules.
+- The profile selector is an API/configuration choice made by the compiling host; this policy does not invent a source directive or change the grammar. A project must explicitly select and record the profile as a compatibility migration.
+- The broader language/API/IR versioning policy is not yet established in the repository. Before implementation is merged, maintainers must either ratify this named verifier-profile API as the compatibility boundary or complete the broader versioned-language policy and map this profile to it. Do not treat Rust's `edition = "2024"` as a SyntraLang semantic edition.
+
 - The limits are normative and non-configurable within `claim-reference-graph-v1`; compiler flags, host memory, or machine class must not change whether the same source passes this profile.
 - The already-merged source-bound claim profile from PR #57 is unchanged: it continues same-intent reference/name validation, but it does not claim acyclicity. `claim-reference-graph-v1` must be an explicit verifier conformance-profile/edition selection and must not silently become the default for existing projects.
 - A project opts into `claim-reference-graph-v1` as a versioned compatibility change. Within that profile the caps are unconditional; no local configuration setting can expand them. An input over either cap receives a deterministic diagnostic and no verified graph result under that profile.
