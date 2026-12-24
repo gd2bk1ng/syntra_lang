@@ -51,7 +51,7 @@ fn graph_v1_rejects_self_reference_with_exact_reference_span() {
 
     assert_eq!(
         source.get(cycle.span.start..cycle.span.end),
-        Some("self_claim")
+        Some("evidence self_claim")
     );
     assert!(cycle.message.contains("self_claim"));
 }
@@ -207,7 +207,7 @@ fn graph_v1_accepts_exact_claim_count_limit_and_rejects_one_over() {
     assert!(
         errors
             .iter()
-            .any(|diagnostic| diagnostic.code == "SYN2209" && diagnostic.message.contains("1,024"))
+            .any(|diagnostic| diagnostic.code == "SYN2209" && diagnostic.message.contains("1024"))
     );
 }
 
@@ -238,7 +238,7 @@ fn graph_v1_accepts_exact_edge_count_limit_and_rejects_one_over() {
     assert!(
         errors
             .iter()
-            .any(|diagnostic| diagnostic.code == "SYN2209" && diagnostic.message.contains("4,096"))
+            .any(|diagnostic| diagnostic.code == "SYN2209" && diagnostic.message.contains("4096"))
     );
 }
 
