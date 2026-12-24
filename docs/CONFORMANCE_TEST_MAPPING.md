@@ -128,3 +128,7 @@ This scratch result is historical and is not the current mainline test count or 
 ### Deterministic-gate unknown propagation follow-up — 2026-12-23
 
 `tests/conformance_semantic_unknown_propagation.rs` adds public `compile_source` coverage for an unknown operand on either side of arithmetic, an unknown nested inside an ordinary function call, and an unknown among multiple gate arguments. Each case must produce exactly one `SYN2002` diagnostic at the gate expression. A companion positive case confirms that arithmetic over deterministic literals remains admissible. This extends the fail-closed unknown-value gate coverage without changing inference rules or implying evidence-backed resolution, calibrated confidence, provenance authentication, or host authorization. The broader semantic/evidence/provenance crosswalk remains **PARTIAL**.
+
+### Evidence-metadata non-laundering follow-up — 2026-12-23
+
+`tests/conformance_semantic_evidence_boundaries.rs` exercises an intent carrying an in-range confidence scalar, an assumption, an evidence expression referencing `telemetry_reading`, and a source label. A deterministic gate over that same identifier must still reject with `SYN2002`: current syntax does not bind these intent-wide metadata members to an authenticated, verified value or change the identifier's epistemic state. This is static non-laundering coverage only; the test does not validate the evidence, source, calibration, or provenance. The evidence/provenance conformance crosswalk remains **PARTIAL**.

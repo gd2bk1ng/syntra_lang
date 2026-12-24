@@ -1117,3 +1117,9 @@ Supply-chain work adds immutable SHA pins for the GitHub Actions used by CI, wee
 - Added a positive public-pipeline case for arithmetic composed solely from deterministic literals.
 - Test-only change: no verifier behavior, syntax, public API, effect model, runtime behavior, or dependencies changed. Evidence-backed resolution, source-bound confidence, provenance authentication, and host authorization remain separate incomplete boundaries.
 - Exact local verification (2026-12-23): `cargo test --offline --all-targets` **PASS (492 tests)**; `cargo clippy --offline --all-targets -- -D warnings` **PASS**; `cargo fmt --all -- --check` and `git diff --check` **PASS**. Offline dependency resolution generated a worktree-local `Cargo.lock`; the pre-existing main-checkout untracked lockfile remained byte-for-byte unchanged. Hosted checks for the follow-up branch remain pending until GitHub runs them.
+
+## Evidence metadata non-laundering test — 2026-12-23
+
+- Added a public-pipeline regression containing confidence, assumption, evidence, and source members while a goal gate consumes the same evidence-referenced identifier. The identifier must remain `Unknown` and the gate must fail with `SYN2002`.
+- This asserts the existing syntax boundary only. It does not authenticate the evidence/source, attach confidence to a binding, establish provenance trust, calibrate confidence, or authorize host effects.
+- Exact local verification (2026-12-23): `cargo test --offline --all-targets` **PASS (493 tests)**; `cargo clippy --offline --all-targets -- -D warnings` **PASS**; `cargo fmt --all -- --check` and `git diff --check` **PASS**. The pre-existing main-checkout untracked `Cargo.lock` SHA-256 remained unchanged; the generated worktree lockfile is not committed. Hosted checks for this follow-up branch remain pending.
