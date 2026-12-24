@@ -1139,13 +1139,13 @@ Supply-chain work adds immutable SHA pins for the GitHub Actions used by CI, wee
 - Tightened `verify_deterministic_gate`: every `ConfidenceState::Probabilistic` value is rejected, including confidence `1.0`. An asserted probability of one is not a trusted evidence-verification receipt.
 - `infer_expression` now preserves any confidence attached to a binding as `Probabilistic`, including `Some(1.0)`, rather than mapping that scalar to `Deterministic`.
 - The internal gate regression now covers unknown, confidence `0.95`, confidence `1.0`, and deterministic acceptance.
-- The first source-bound claim parser/AST slice is now implemented in draft PR #57, with scoped reference validation, exact provenance, and semantic retention. This does not add type-registry/runtime proof, external evidence authentication, a host resolution receipt, deterministic admission, or effect/dispatch integration; see docs/SOURCE_BOUND_CONFIDENCE_CONTRACT.md.
+- The first source-bound claim parser/AST slice was merged in PR #57 (`ab7916832d22630e2ce07d5f7aec22ddd98e7df2`), with scoped reference validation, exact provenance, and semantic retention. Claim-reference cycle detection is still not implemented; neither type-registry/runtime proof, external evidence authentication, a host resolution receipt, deterministic admission, nor effect/dispatch integration is added by that merge; see docs/SOURCE_BOUND_CONFIDENCE_CONTRACT.md and docs/CLAIM_REFERENCE_CYCLE_POLICY.md.
 - Exact local verification (2026-12-23): full `cargo test --offline --all-targets` **PASS (493 tests)**; `cargo clippy --offline --all-targets -- -D warnings` **PASS**; `cargo fmt --all -- --check` and `git diff --check` **PASS**; pre-existing main-checkout `Cargo.lock` SHA-256 unchanged. Hosted checks for the follow-up branch remain pending until GitHub completes them.
 
 
 ## Source-bound uncertainty claim parser checkpoint — 2026-12-23
 
-**Status: IMPLEMENTED IN DRAFT PR #57; local verification passed; both hosted SyntraLang CI toolchain lanes passed on the original implementation head. Separate CodeQL, dependency-policy, and fuzz runs were not reported for that original head. The PR remains unmerged at this checkpoint.**
+**Status: MERGED in PR #57 (`ab7916832d22630e2ce07d5f7aec22ddd98e7df2`). The original exact-head SyntraLang CI, Rust CodeQL, Supply Chain, and Fuzz checks all passed. Claim-reference cycle detection, TypeRef runtime proof, external evidence authentication, and host resolution receipts remain unimplemented.**
 
 The branch adds a claim declaration inside an existing intent uncertainty block. Claims retain an exact identifier span, declaration span, recursive declared-type syntax, member spans, compilation-context-scoped AST provenance, and semantic-IR records. Confidence is numeric-token-only, finite, within [0, 1], and at most once per claim. Evidence entries are identifier-only; references resolve after all claims in one intent are collected, allowing forward references but rejecting unknown/cross-intent references. Claim identities cannot collide with intent-local let bindings.
 
@@ -1154,3 +1154,11 @@ Ten tests in tests/source_bound_claims.rs cover parsing and exact spans, generic
 **Limitations:** TypeRef is retained source syntax, not type-registry resolution or proof of runtime-value type. Evidence references do not validate external artifacts, authenticate sources, or detect cycles. Source labels are untrusted metadata. No host receipt, deterministic admission, runtime state transition, effect, dispatch, or trust promotion is implemented. The public AST/semantic additions are source-breaking for some pre-1.0 downstream consumers; the migration surface is documented.
 
 This is a parser/AST and scoped-metadata milestone only, not completion of source-bound trust or semantic soundness. Untrusted execution remains disabled.
+
+
+## Bounded claim-reference cycle policy — 2026-12-23
+
+- Added `docs/CLAIM_REFERENCE_CYCLE_POLICY.md` as a proposed design-only follow-up to merged PR #57.
+- The proposal bounds each intent graph to 1,024 claim declarations and 4,096 evidence-reference occurrences, then uses an iterative SCC algorithm with deterministic source-span diagnostics. These are proposed contract limits, not implemented guarantees.
+- No verifier code, diagnostic code, runtime graph evaluation, TypeRef registry, external evidence authentication, host receipt, trust promotion, or effect/dispatch integration is implemented by this documentation checkpoint.
+- Status: PROPOSED / DESIGN ONLY; independent review and a separate implementation/test PR are required.
