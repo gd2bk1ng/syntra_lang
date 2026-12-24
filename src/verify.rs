@@ -15,7 +15,7 @@ use crate::epistemic::{EpistemicBinding, EpistemicEnvironment, EpistemicState};
 use crate::tokens::Span;
 use crate::validated::ValidatedProgram;
 use std::cmp::Ordering;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 
 const CODE_EPISTEMIC_RANGE: &str = "SYN2001";
 const CODE_EPISTEMIC_GATE: &str = "SYN2002";
@@ -845,17 +845,19 @@ impl<'src> SemanticVerifier<'src> {
             }
         }
 
-        // Hashing is used only for name-to-index lookup. All graph traversal,
-        // edge construction, and diagnostics remain in source order; map iteration
-        // order is never observed.
-        let mut name_to_index: HashMap<&'src str, usize> =
-            HashMap::with_capacity(claim_count);
+        // A sorted, source-borrowed index provides deterministic O(log V)
+        // lookup without cloning names or relying on allocator-specific hash
+        // table bucket accounting. Graph traversal remains independent of sort order.
+        let mut name_index: Vec<(&'src str, usize)> = Vec::with_capacity(claim_count);
         for (index, claim) in claims.iter().enumerate() {
-            if name_to_index.insert(claim.name, index).is_some() {
-                // A duplicate name is already reported by the ordinary verifier.
-                // Do not choose one duplicate as a graph target.
-                return;
-            }
+            name_index.push((claim.name, index));
+        }
+        name_index.sort_unstable_by(|left, right| left.0.cmp(right.0));
+
+        // A duplicate name is already reported by the ordinary verifier. Do not
+        // choose one duplicate as a graph target.
+        if name_index.windows(2).any(|pair| pair[0].0 == pair[1].0) {
+            return;
         }
 
         let mut out_degrees = vec![0usize; claim_count];
@@ -866,11 +868,13 @@ impl<'src> SemanticVerifier<'src> {
         for (source_index, claim) in claims.iter().enumerate() {
             for claim_member in &claim.members {
                 if let ClaimMember::Evidence { name, .. } = claim_member {
-                    let Some(target_index) = name_to_index.get(name).copied() else {
+                    let Ok(position) = name_index.binary_search_by(|entry| entry.0.cmp(name))
+                    else {
                         // Unknown references are already diagnosed by the ordinary
                         // verifier. Do not analyze an incomplete graph.
                         return;
                     };
+                    let target_index = name_index[position].1;
                     out_degrees[source_index] += 1;
                     in_degrees[target_index] += 1;
                 }
@@ -887,10 +891,10 @@ impl<'src> SemanticVerifier<'src> {
         for (source_index, claim) in claims.iter().enumerate() {
             for claim_member in &claim.members {
                 if let ClaimMember::Evidence { name, span } = claim_member {
-                    let target_index = name_to_index
-                        .get(name)
-                        .copied()
+                    let position = name_index
+                        .binary_search_by(|entry| entry.0.cmp(name))
                         .expect("all evidence references were resolved in the preflight pass");
+                    let target_index = name_index[position].1;
                     forward[source_index].push(ClaimReferenceEdge {
                         target_index,
                         span: *span,
@@ -1007,14 +1011,10 @@ impl<'src> SemanticVerifier<'src> {
         let mut workspace_bytes = claims
             .capacity()
             .saturating_mul(std::mem::size_of::<&Claim<'src>>());
-        // HashMap capacity is expressed in buckets. Account conservatively for
-        // the key/value pair plus eight control/alignment bytes per bucket.
         workspace_bytes = workspace_bytes.saturating_add(
-            name_to_index
+            name_index
                 .capacity()
-                .saturating_mul(
-                    std::mem::size_of::<(&'src str, usize)>() + 8,
-                ),
+                .saturating_mul(std::mem::size_of::<(&'src str, usize)>()),
         );
         workspace_bytes = workspace_bytes.saturating_add(
             out_degrees
