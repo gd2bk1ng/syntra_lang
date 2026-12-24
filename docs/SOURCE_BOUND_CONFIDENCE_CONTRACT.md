@@ -1,6 +1,6 @@
 # Source-Bound Confidence Contract
 
-**Status: PARTIALLY IMPLEMENTED — parser/AST/structural validation/same-intent claim-reference validation/provenance/semantic retention are implemented in draft PR #57; not yet merged. Host-authenticated resolution remains unimplemented.**
+**Status: FIRST SOURCE-BOUND CLAIM SLICE MERGED in PR #57 (`ab7916832d22630e2ce07d5f7aec22ddd98e7df2`). Parser/AST/structural validation, same-intent name resolution, provenance, and semantic retention are implemented. Claim-reference cycle detection and host-authenticated resolution remain unimplemented.**
 **Date:** 2026-12-23
 **Scope:** SyntraLang Stage 3 source-bound claim syntax and semantic soundness. The first implementation slice changes grammar, public AST, provenance, and semantic representation; it does not change trusted host/runtime admission or authorize effects.
 
@@ -12,7 +12,7 @@ The verifier must not infer that a value is known, resolved, deterministic, or a
 
 A further invariant is now enforced in the verifier: **all probabilistic values remain probabilistic, including an asserted confidence of `1.0`.** A program-authored number is not an authenticated host verification result.
 
-## Implemented declarative source form (draft PR #57)
+## Implemented declarative source form (merged PR #57)
 
 ```syntra
 intent mission {
@@ -30,13 +30,13 @@ intent mission {
 }
 ```
 
-This form is accepted by the parser in draft PR #57. Claim names and member values are retained with exact source spans and compilation-context-scoped provenance. Evidence references are identifier-only and resolve within the same intent, including forward references. The declared TypeRef is syntax metadata only; a source label is not authentication, and confidence does not change trust.
+This form is accepted by the parser on `main` after PR #57 merged. Claim names and member values are retained with exact source spans and compilation-context-scoped provenance. Evidence references are identifier-only and resolve within the same intent, including forward references. The declared TypeRef is syntax metadata only; a source label is not authentication, and confidence does not change trust.
 
 ## Implemented first-slice semantics and remaining requirements
 
 1. **Explicit identity — implemented.** Claim names are unique within one intent, permit forward references among claims in that intent, reject unknown/cross-intent references, and cannot collide with intent-local let bindings.
 2. **Bound confidence — implemented syntactically.** A claim may contain at most one numeric-token confidence in [0, 1]; non-literals and out-of-range values are rejected. Missing confidence remains distinct from explicit 0.0. This slice retains the numeric value as metadata; it does not bind confidence to a runtime value or change trust.
-3. **Evidence association — partially implemented.** Claim evidence entries are identifier-only, non-executable references with exact spans and provenance. Resolution is limited to named claims in the same intent. External artifacts, evidence authenticity/truth, and reference-cycle detection are not implemented.
+3. **Evidence association — partially implemented.** Claim evidence entries are identifier-only, non-executable references with exact spans and provenance. Resolution is limited to named claims in the same intent. External artifacts and evidence authenticity/truth are not implemented. Reference-cycle detection remains unimplemented; the proposed bounded policy is documented in `CLAIM_REFERENCE_CYCLE_POLICY.md` and is not yet code.
 4. **Source association — implemented as metadata only.** Source labels are declarative string values. They are not signatures, origin proof, attestations, or authorization.
 5. **Conservative state — not yet mapped to runtime state.** The semantic claim stores optional confidence metadata. No claim-specific Unknown/Uncertain state machine or runtime-value binding is provided by this slice. In particular, confidence 1.0 is not deterministic proof.
 6. **No source-level promotion — existing verifier boundary preserved.** resolve and resolve_confidence preserve argument state; assert_confidence and deterministic gates reject Unknown and all Probabilistic states. Claims do not provide a promotion path.
@@ -48,7 +48,7 @@ This form is accepted by the parser in draft PR #57. Claim names and member valu
 
 The existing intent-wide `confidence` member remains legacy unbound metadata until a versioned migration is approved. It must not be copied to local bindings or used to satisfy a deterministic gate. Existing `assumption`, `evidence`, and `source` members also remain descriptive metadata and must not be reinterpreted as attached to a value by positional coincidence.
 
-The claim form is now present in the implemented grammar snapshot and public AST in draft PR #57. This is source-breaking for some downstream Rust consumers: UncertaintyMember gains Claim, AstArtifactKind gains Claim and ClaimMember, and SemanticUncertainty gains a public claims field. New public Claim, ClaimMember, SemanticClaim, and SemanticTypeRef types are exported. SyntraLang is pre-1.0 (0.1.0); external exhaustive matches and struct literals must be updated. The PR documents this migration surface and does not claim source compatibility.
+The claim form is present in the implemented grammar snapshot and public AST on `main` after PR #57 merged. This is source-breaking for some downstream Rust consumers: UncertaintyMember gains Claim, AstArtifactKind gains Claim and ClaimMember, and SemanticUncertainty gains a public claims field. New public Claim, ClaimMember, SemanticClaim, and SemanticTypeRef types are exported. SyntraLang is pre-1.0 (0.1.0); external exhaustive matches and struct literals must be updated. The PR documents this migration surface and does not claim source compatibility.
 
 ## Remaining conformance and host-resolution matrix
 
@@ -62,7 +62,7 @@ The claim form is now present in the implemented grammar snapshot and public AST
 
 ## Remaining implementation sequence
 
-1. Add a bounded claim-reference cycle policy and tests before any recursive graph evaluation is introduced.
+1. Implement and test the proposed bounded claim-reference cycle policy in `CLAIM_REFERENCE_CYCLE_POLICY.md` before any recursive graph evaluation is introduced. The policy is design-only and not implemented by PR #57.
 2. Define a type registry / host type-checking boundary; source TypeRef declarations must not be mistaken for runtime type proofs.
 3. Define external evidence identity, retrieval, validation, and integrity rules. Source labels alone must never establish origin or truth.
 4. Define a separate host-owned receipt interface and threat model; bind it to claim identity/digest, validated evidence digests, policy/verifier version, trust domain, validity interval, and replay-prevention value.
