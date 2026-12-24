@@ -95,11 +95,10 @@ fn graph_v1_reports_disconnected_cycles_once_in_deterministic_order() {
         .collect();
 
     assert_eq!(cycles.len(), 2);
-    assert!(cycles[0].message.contains("a, b"));
-    assert!(cycles[1].message.contains("c"));
+    assert!(cycles[0].message.ends_with(": a, b"));
+    assert!(cycles[1].message.ends_with(": c"));
     assert!(cycles[0].span.start < cycles[1].span.start);
-    assert!(!cycles[0].message.contains("d"));
-    assert!(!cycles[1].message.contains("d"));
+
 }
 
 #[test]
