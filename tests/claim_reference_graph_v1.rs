@@ -17,11 +17,9 @@ fn source_for_claims(claims: &[(&str, Vec<&str>)]) -> String {
 }
 
 fn diagnostics(source: &str) -> Vec<syntra_lang::Diagnostic<'_>> {
-    let error = compile_source_with_profile(
-        source,
-        SemanticVerificationProfile::ClaimReferenceGraphV1,
-    )
-    .expect_err("invalid graph must not produce a verified program");
+    let error =
+        compile_source_with_profile(source, SemanticVerificationProfile::ClaimReferenceGraphV1)
+            .expect_err("invalid graph must not produce a verified program");
     match error {
         PipelineError::Semantic(diagnostics) => diagnostics,
         other => panic!("expected semantic diagnostics, got {other:?}"),
@@ -106,11 +104,7 @@ fn graph_v1_reports_disconnected_cycles_once_in_deterministic_order() {
 
 #[test]
 fn graph_v1_does_not_report_acyclic_tail_reaching_a_cycle() {
-    let source = source_for_claims(&[
-        ("a", vec!["b"]),
-        ("b", vec!["a"]),
-        ("tail", vec!["a"]),
-    ]);
+    let source = source_for_claims(&[("a", vec!["b"]), ("b", vec!["a"]), ("tail", vec!["a"])]);
     let diagnostics = diagnostics(&source);
     let cycles: Vec<_> = diagnostics
         .iter()
@@ -130,11 +124,9 @@ fn graph_v1_accepts_forward_chains_and_shared_targets() {
         ("shared", vec!["leaf"]),
         ("leaf", vec![]),
     ]);
-    let verified = compile_source_with_profile(
-        &source,
-        SemanticVerificationProfile::ClaimReferenceGraphV1,
-    )
-    .expect("acyclic forward references and shared targets are valid");
+    let verified =
+        compile_source_with_profile(&source, SemanticVerificationProfile::ClaimReferenceGraphV1)
+            .expect("acyclic forward references and shared targets are valid");
 
     assert_eq!(
         verified.profile(),
@@ -170,10 +162,7 @@ intent second {
 
 #[test]
 fn graph_v1_preserves_duplicate_and_unknown_reference_diagnostics() {
-    let duplicate = source_for_claims(&[
-        ("a", vec![]),
-        ("a", vec![]),
-    ]);
+    let duplicate = source_for_claims(&[("a", vec![]), ("a", vec![])]);
     let duplicate_diagnostics = diagnostics(&duplicate);
     assert!(
         duplicate_diagnostics
@@ -192,7 +181,9 @@ fn graph_v1_preserves_duplicate_and_unknown_reference_diagnostics() {
 
 #[test]
 fn graph_v1_accepts_exact_claim_count_limit_and_rejects_one_over() {
-    let exact_names: Vec<String> = (0..1_024).map(|index| format!("claim_{index:04}")).collect();
+    let exact_names: Vec<String> = (0..1_024)
+        .map(|index| format!("claim_{index:04}"))
+        .collect();
     let exact: Vec<(&str, Vec<&str>)> = exact_names
         .iter()
         .map(|name| (name.as_str(), Vec::new()))
@@ -204,7 +195,9 @@ fn graph_v1_accepts_exact_claim_count_limit_and_rejects_one_over() {
     )
     .expect("exactly 1,024 claims must pass the declaration-count gate");
 
-    let over_names: Vec<String> = (0..1_025).map(|index| format!("claim_{index:04}")).collect();
+    let over_names: Vec<String> = (0..1_025)
+        .map(|index| format!("claim_{index:04}"))
+        .collect();
     let over: Vec<(&str, Vec<&str>)> = over_names
         .iter()
         .map(|name| (name.as_str(), Vec::new()))
@@ -214,8 +207,7 @@ fn graph_v1_accepts_exact_claim_count_limit_and_rejects_one_over() {
     assert!(
         errors
             .iter()
-            .any(|diagnostic| diagnostic.code == "SYN2209"
-                && diagnostic.message.contains("1,024"))
+            .any(|diagnostic| diagnostic.code == "SYN2209" && diagnostic.message.contains("1,024"))
     );
 }
 
@@ -241,25 +233,18 @@ fn graph_v1_accepts_exact_edge_count_limit_and_rejects_one_over() {
     assert!(exact.max_claim_graph_workspace_bytes() <= 1_048_576);
 
     let over_references = vec!["target"; 4_097];
-    let over_source = source_for_claims(&[
-        ("root", over_references),
-        ("target", Vec::new()),
-    ]);
+    let over_source = source_for_claims(&[("root", over_references), ("target", Vec::new())]);
     let errors = diagnostics(&over_source);
     assert!(
         errors
             .iter()
-            .any(|diagnostic| diagnostic.code == "SYN2209"
-                && diagnostic.message.contains("4,096"))
+            .any(|diagnostic| diagnostic.code == "SYN2209" && diagnostic.message.contains("4,096"))
     );
 }
 
 #[test]
 fn cognitive_ir_retains_the_selected_semantic_profile() {
-    let source = source_for_claims(&[
-        ("root", vec!["leaf"]),
-        ("leaf", Vec::new()),
-    ]);
+    let source = source_for_claims(&[("root", vec!["leaf"]), ("leaf", Vec::new())]);
     let ir = compile_cognitive_ir_with_profile(
         &source,
         SemanticVerificationProfile::ClaimReferenceGraphV1,
