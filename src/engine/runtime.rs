@@ -791,15 +791,16 @@ impl RuntimeCoordinator {
                     self.validate_transfer_owner_bindings(*parent)?;
 
                     match event.kind() {
-                        RuntimeAuditEventKind::CapabilityTransferStarted => {
-                            if parent.state() != CapabilityTransferState::Active {
-                                return Err(RuntimeAuditError::TransferStateMismatch {
-                                    transfer: parent_transfer,
-                                    expected: CapabilityTransferState::Active,
-                                    actual: parent.state(),
-                                });
-                            }
+                        RuntimeAuditEventKind::CapabilityTransferStarted
+                            if parent.state() != CapabilityTransferState::Active =>
+                        {
+                            return Err(RuntimeAuditError::TransferStateMismatch {
+                                transfer: parent_transfer,
+                                expected: CapabilityTransferState::Active,
+                                actual: parent.state(),
+                            });
                         }
+                        RuntimeAuditEventKind::CapabilityTransferStarted => {}
                         RuntimeAuditEventKind::CapabilityTransferReturned
                         | RuntimeAuditEventKind::CapabilityTransferAbandoned
                             if parent.state() == CapabilityTransferState::Consumed =>

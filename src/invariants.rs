@@ -411,6 +411,46 @@ impl<'src> Validator<'src> {
                     );
                 }
                 UncertaintyMember::Assumption { .. } | UncertaintyMember::Source { .. } => {}
+                UncertaintyMember::Claim(claim) => {
+                    self.validate_claim(claim);
+                    self.check_containment(parent, claim.span, "claim", "uncertainty");
+                }
+            }
+            previous = Some(span);
+        }
+    }
+
+    fn validate_claim(&mut self, claim: &Claim<'src>) {
+        self.check_span(claim.span, "claim", true);
+        self.check_span(claim.name_span, "claim name", true);
+        self.check_source_text(claim.name, claim.name_span, "claim name");
+        self.check_containment(claim.span, claim.name_span, "claim name", "claim");
+        self.validate_type_ref(&claim.declared_type);
+        self.check_containment(
+            claim.span,
+            claim.declared_type.span,
+            "claim declared type",
+            "claim",
+        );
+        self.check_sibling_order(
+            Some(claim.name_span),
+            claim.declared_type.span,
+            "claim name and declared type",
+        );
+        let mut previous = Some(claim.declared_type.span);
+        for member in &claim.members {
+            let span = claim_member_span(member);
+            self.check_span(span, "claim member", true);
+            self.check_containment(claim.span, span, "claim member", "claim");
+            self.check_sibling_order(previous, span, "claim members");
+            match member {
+                ClaimMember::Confidence { .. } => {}
+                ClaimMember::Evidence { name, span } => {
+                    self.check_source_text(name, *span, "claim evidence reference");
+                }
+                ClaimMember::Source { value, span } => {
+                    self.check_source_text(value, *span, "claim source label");
+                }
             }
             previous = Some(span);
         }
@@ -573,6 +613,22 @@ impl<'src> Validator<'src> {
         }
     }
 
+    fn validate_claim_text(&mut self, claim: &Claim<'src>) {
+        self.check_source_text(claim.name, claim.name_span, "claim name");
+        self.validate_type_text(&claim.declared_type);
+        for member in &claim.members {
+            match member {
+                ClaimMember::Confidence { .. } => {}
+                ClaimMember::Evidence { name, span } => {
+                    self.check_source_text(name, *span, "claim evidence reference");
+                }
+                ClaimMember::Source { value, span } => {
+                    self.check_source_text(value, *span, "claim source label");
+                }
+            }
+        }
+    }
+
     fn validate_intent_value_text(&mut self, value: &IntentValue<'src>, parent: Span) {
         match value {
             IntentValue::String(text) => {
@@ -607,6 +663,9 @@ impl<'src> Validator<'src> {
                         UncertaintyMember::Assumption { value, span }
                         | UncertaintyMember::Source { value, span } => {
                             self.check_source_text(value, *span, "uncertainty text")
+                        }
+                        UncertaintyMember::Claim(claim) => {
+                            self.validate_claim_text(claim);
                         }
                     }
                 }
@@ -807,6 +866,15 @@ fn uncertainty_member_span(member: &UncertaintyMember<'_>) -> Span {
         | UncertaintyMember::Assumption { span, .. }
         | UncertaintyMember::Evidence { span, .. }
         | UncertaintyMember::Source { span, .. } => *span,
+        UncertaintyMember::Claim(claim) => claim.span,
+    }
+}
+
+fn claim_member_span(member: &ClaimMember<'_>) -> Span {
+    match member {
+        ClaimMember::Confidence { span, .. }
+        | ClaimMember::Evidence { span, .. }
+        | ClaimMember::Source { span, .. } => *span,
     }
 }
 

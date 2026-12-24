@@ -46,9 +46,14 @@ GoalMember           ::= ("description" StringLiteral
 
 EffectsBlock        ::= "effects" "{" [ Identifier { "," Identifier } [ "," ] ] "}"
 UncertaintyBlock    ::= "uncertainty" "{" { UncertaintyMember } "}"
-UncertaintyMember   ::= ("confidence" Expression
+UncertaintyMember   ::= ( "confidence" Expression
                        | "assumption" StringLiteral
                        | "evidence" Expression
+                       | "source" StringLiteral) [ ";" ]
+                       | ClaimDecl [ ";" ]
+ClaimDecl           ::= "claim" Identifier ":" TypeRef "{" { ClaimMember } "}"
+ClaimMember         ::= ("confidence" (IntegerLiteral | FloatLiteral)
+                       | "evidence" Identifier
                        | "source" StringLiteral) [ ";" ]
 
 GovernanceBlock     ::= "governance" "{" { GovernanceMember } "}"
@@ -107,6 +112,16 @@ SelfModifyExpression ::= "modify" "(" Identifier "," Expression ")"
 - Strings use double quotes; the lexer validates supported escapes while preserving raw contents.
 - Line comments begin with //; block comments use /* ... */.
 - Operators include arithmetic, comparison, logical, arrow, and annotation separators. Not every lexed operator is accepted in every parser context.
+
+## Claim-specific semantic constraints
+
+- Claim declarations are permitted only as members of an existing intent uncertainty block.
+- Claim names are unique within the intent and may not collide with an intent-local let binding.
+- Claim evidence identifiers resolve only against claim names in that same intent. Forward references are allowed; unknown and cross-intent references are rejected.
+- A claim may contain at most one confidence member. It must be a numeric token whose value is finite and in the inclusive range 0–1. The value 1.0 remains untrusted confidence metadata.
+- Claim source labels are descriptive string metadata, not authenticated provenance.
+- The declared TypeRef is retained source syntax. This grammar/parser slice does not resolve type names against a type registry or prove runtime values satisfy the declaration.
+- Legacy intent-wide confidence/assumption/evidence/source members retain their existing behavior and are not implicitly attached to a named claim.
 
 ## Deliberate exclusions
 

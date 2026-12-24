@@ -634,9 +634,10 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
                         ),
                     }
                 }
+                "claim" => UncertaintyMember::Claim(self.parse_claim(member_start)?),
                 _ => {
                     return Err(ParseError::unexpected(
-                        "confidence, assumption, evidence, or source",
+                        "confidence, assumption, evidence, source, or claim",
                         member_token,
                     ));
                 }
@@ -762,6 +763,117 @@ impl<'tokens, 'src> Parser<'tokens, 'src> {
                 close.span.end,
                 start_token.span.line,
                 start_token.span.column,
+            ),
+        })
+    }
+
+    fn parse_claim(&mut self, keyword_span: Span) -> Result<Claim<'src>, ParseError<'src>> {
+        let name_token = self.expect_identifier_token()?;
+        let (name, name_span) = match name_token.kind {
+            TokenKind::Identifier(name) => (name, name_token.span),
+            _ => unreachable!(),
+        };
+        self.expect(TokenKind::Colon, ":")?;
+        let declared_type = self.parse_type()?;
+        self.expect(TokenKind::LBrace, "{")?;
+        let mut members = Vec::new();
+
+        while !self.at(TokenKind::RBrace) {
+            if self.cursor.is_eof() {
+                return Err(ParseError::UnexpectedEof {
+                    expected: "}",
+                    span: keyword_span,
+                });
+            }
+
+            let member_token = self.current().ok_or(ParseError::UnexpectedEof {
+                expected: "claim member",
+                span: keyword_span,
+            })?;
+            let member_name = match member_token.kind {
+                TokenKind::Identifier(name) => name,
+                _ => return Err(ParseError::unexpected("claim member", member_token)),
+            };
+            let member_start = member_token.span;
+            self.bump();
+
+            let member = match member_name {
+                "confidence" => {
+                    let token = self.current().ok_or(ParseError::UnexpectedEof {
+                        expected: "numeric literal",
+                        span: member_start,
+                    })?;
+                    let value = match token.kind {
+                        TokenKind::IntLiteral(value) => value as f64,
+                        TokenKind::FloatLiteral(value) => value,
+                        _ => return Err(ParseError::unexpected("numeric literal", token)),
+                    };
+                    let token_span = token.span;
+                    self.bump();
+                    ClaimMember::Confidence {
+                        value,
+                        span: Span::with_pos(
+                            member_start.start,
+                            token_span.end,
+                            member_start.line,
+                            member_start.column,
+                        ),
+                    }
+                }
+                "evidence" => {
+                    let token = self.expect_identifier_token()?;
+                    let name = match token.kind {
+                        TokenKind::Identifier(name) => name,
+                        _ => unreachable!(),
+                    };
+                    ClaimMember::Evidence {
+                        name,
+                        span: Span::with_pos(
+                            member_start.start,
+                            token.span.end,
+                            member_start.line,
+                            member_start.column,
+                        ),
+                    }
+                }
+                "source" => {
+                    let token = self.expect_string_literal()?;
+                    let value = match token.kind {
+                        TokenKind::StringLiteral { raw } => raw,
+                        _ => unreachable!(),
+                    };
+                    ClaimMember::Source {
+                        value,
+                        span: Span::with_pos(
+                            member_start.start,
+                            token.span.end,
+                            member_start.line,
+                            member_start.column,
+                        ),
+                    }
+                }
+                _ => {
+                    return Err(ParseError::unexpected(
+                        "confidence, evidence, or source",
+                        member_token,
+                    ));
+                }
+            };
+            members.push(member);
+            self.consume_optional_semicolon();
+        }
+
+        let close = self.expect(TokenKind::RBrace, "}")?;
+        Ok(Claim {
+            name,
+            name_span,
+            declared_type,
+            members,
+            span: Span::with_pos(
+                keyword_span.start,
+                close.span.end,
+                keyword_span.line,
+                keyword_span.column,
             ),
         })
     }

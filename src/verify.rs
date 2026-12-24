@@ -28,12 +28,102 @@ const CODE_GOVERNANCE_CONTRADICTION: &str = "SYN2201";
 const CODE_GOVERNANCE_EMPTY: &str = "SYN2202";
 const CODE_GOAL_DUPLICATE: &str = "SYN2203";
 const CODE_GOAL_MEMBER_DUPLICATE: &str = "SYN2204";
+const CODE_CLAIM_DUPLICATE: &str = "SYN2205";
+const CODE_CLAIM_EVIDENCE_UNKNOWN: &str = "SYN2206";
+const CODE_CLAIM_CONFIDENCE_DUPLICATE: &str = "SYN2207";
+const CODE_CLAIM_SHADOW_BINDING: &str = "SYN2208";
 const CODE_TYPE_MISMATCH: &str = "SYN2301";
 const CODE_CALLABLE_DUPLICATE: &str = "SYN2401";
 const CODE_CALL_ARITY: &str = "SYN2402";
 const CODE_CALL_ARGUMENT_TYPE: &str = "SYN2403";
 const CODE_RETURN_TYPE_MISMATCH: &str = "SYN2501";
 const CODE_MISSING_RETURN: &str = "SYN2502";
+
+fn collect_block_bindings<'src>(block: &Block<'src>, names: &mut BTreeSet<&'src str>) {
+    for statement in &block.statements {
+        match statement {
+            Statement::Let { name, value, .. } => {
+                names.insert(name);
+                if let Some(value) = value {
+                    collect_expression_bindings(value, names);
+                }
+            }
+            Statement::Return { value, .. }
+            | Statement::Expression {
+                expression: value, ..
+            } => {
+                collect_expression_bindings(value, names);
+            }
+            Statement::Backtrack { body, .. } => collect_block_bindings(body, names),
+            Statement::Annotation(annotation) => {
+                for argument in &annotation.arguments {
+                    collect_expression_bindings(argument, names);
+                }
+            }
+        }
+    }
+}
+
+fn collect_intent_value_bindings<'src>(value: &IntentValue<'src>, names: &mut BTreeSet<&'src str>) {
+    match value {
+        IntentValue::Block(block) => collect_block_bindings(block, names),
+        IntentValue::Goal(goal) => {
+            for member in &goal.members {
+                match member {
+                    GoalMember::Priority { value, .. }
+                    | GoalMember::Condition { value, .. }
+                    | GoalMember::Target { value, .. } => collect_expression_bindings(value, names),
+                    GoalMember::Description { .. } => {}
+                }
+            }
+        }
+        IntentValue::Uncertainty(uncertainty) => {
+            for member in &uncertainty.members {
+                match member {
+                    UncertaintyMember::Confidence { value, .. }
+                    | UncertaintyMember::Evidence { value, .. } => {
+                        collect_expression_bindings(value, names);
+                    }
+                    UncertaintyMember::Assumption { .. }
+                    | UncertaintyMember::Source { .. }
+                    | UncertaintyMember::Claim(_) => {}
+                }
+            }
+        }
+        IntentValue::Governance(governance) => {
+            for member in &governance.members {
+                if let GovernanceMember::Constraint { value, .. } = member {
+                    collect_expression_bindings(value, names);
+                }
+            }
+        }
+        IntentValue::String(_) | IntentValue::Effects(_) => {}
+    }
+}
+
+fn collect_expression_bindings<'src>(
+    expression: &Expression<'src>,
+    names: &mut BTreeSet<&'src str>,
+) {
+    match expression {
+        Expression::Block(block) => collect_block_bindings(block, names),
+        Expression::Call {
+            callee, arguments, ..
+        } => {
+            collect_expression_bindings(callee, names);
+            for argument in arguments {
+                collect_expression_bindings(argument, names);
+            }
+        }
+        Expression::Unary { operand, .. } => collect_expression_bindings(operand, names),
+        Expression::Binary { left, right, .. } => {
+            collect_expression_bindings(left, names);
+            collect_expression_bindings(right, names);
+        }
+        Expression::SelfModify { patch, .. } => collect_expression_bindings(patch, names),
+        Expression::Identifier(_, _) | Expression::Literal(_, _) | Expression::Symbolic { .. } => {}
+    }
+}
 
 /// The semantic confidence attached to a value.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -553,12 +643,56 @@ impl<'src> SemanticVerifier<'src> {
             }
         }
 
+        // Claim identities are collected across the complete intent before
+        // references are checked, allowing forward references but never
+        // cross-intent lookup. Claim names also cannot shadow intent-local lets.
+        let mut claim_names = BTreeSet::new();
+        let mut local_bindings = BTreeSet::new();
+        for member in &intent.members {
+            collect_intent_value_bindings(&member.value, &mut local_bindings);
+            if let IntentValue::Uncertainty(uncertainty) = &member.value {
+                for item in &uncertainty.members {
+                    if let UncertaintyMember::Claim(claim) = item
+                        && !claim_names.insert(claim.name)
+                    {
+                        self.error(
+                            CODE_CLAIM_DUPLICATE,
+                            format!(
+                                "claim '{}' is declared more than once in this intent",
+                                claim.name
+                            ),
+                            claim.span,
+                        );
+                    }
+                }
+            }
+        }
+        for name in &claim_names {
+            if local_bindings.contains(name)
+                && let Some(claim) = intent.members.iter().find_map(|member| {
+                    let IntentValue::Uncertainty(uncertainty) = &member.value else {
+                        return None;
+                    };
+                    uncertainty.members.iter().find_map(|item| match item {
+                        UncertaintyMember::Claim(claim) if claim.name == *name => Some(claim),
+                        _ => None,
+                    })
+                })
+            {
+                self.error(
+                    CODE_CLAIM_SHADOW_BINDING,
+                    format!("claim '{}' cannot shadow an intent-local binding", name),
+                    claim.span,
+                );
+            }
+        }
+
         // Epistemic facts are checked before consumers, regardless of source
-        // order. Confidence is a single intent-wide scalar.
+        // order. Legacy confidence remains a single intent-wide scalar.
         let mut confidence_seen = false;
         for member in &intent.members {
             if let IntentValue::Uncertainty(uncertainty) = &member.value {
-                self.verify_uncertainty(uncertainty, &mut confidence_seen);
+                self.verify_uncertainty(uncertainty, &mut confidence_seen, &claim_names);
             }
         }
 
@@ -653,7 +787,12 @@ impl<'src> SemanticVerifier<'src> {
         }
     }
 
-    fn verify_uncertainty(&mut self, uncertainty: &Uncertainty<'src>, confidence_seen: &mut bool) {
+    fn verify_uncertainty(
+        &mut self,
+        uncertainty: &Uncertainty<'src>,
+        confidence_seen: &mut bool,
+        claim_names: &BTreeSet<&'src str>,
+    ) {
         for member in &uncertainty.members {
             match member {
                 UncertaintyMember::Confidence { value, span } => {
@@ -700,6 +839,53 @@ impl<'src> SemanticVerifier<'src> {
                 UncertaintyMember::Evidence { value, .. } => {
                     self.validate_expression_types(value);
                     let _ = self.infer_expression(value);
+                }
+                UncertaintyMember::Claim(claim) => self.verify_claim(claim, claim_names),
+            }
+        }
+    }
+
+    fn verify_claim(&mut self, claim: &Claim<'src>, claim_names: &BTreeSet<&'src str>) {
+        let mut confidence_seen = false;
+        for member in &claim.members {
+            match member {
+                ClaimMember::Confidence { value, span } => {
+                    if confidence_seen {
+                        self.error(
+                            CODE_CLAIM_CONFIDENCE_DUPLICATE,
+                            format!("claim '{}' may declare confidence only once", claim.name),
+                            *span,
+                        );
+                    }
+                    confidence_seen = true;
+                    if !value.is_finite() || !(0.0..=1.0).contains(value) {
+                        self.error(
+                            CODE_EPISTEMIC_RANGE,
+                            format!("claim confidence must be within [0, 1], found {value}"),
+                            *span,
+                        );
+                    }
+                }
+                ClaimMember::Evidence { name, span } => {
+                    if !claim_names.contains(name) {
+                        self.error(
+                            CODE_CLAIM_EVIDENCE_UNKNOWN,
+                            format!(
+                                "claim '{}' references unknown claim evidence '{}'",
+                                claim.name, name
+                            ),
+                            *span,
+                        );
+                    }
+                }
+                ClaimMember::Source { value, span } => {
+                    if value.trim().is_empty() {
+                        self.error(
+                            CODE_GOVERNANCE_EMPTY,
+                            "claim source label cannot be empty",
+                            *span,
+                        );
+                    }
                 }
             }
         }

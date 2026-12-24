@@ -44,9 +44,9 @@ pub use provenance::{
     ProvenanceTrust, ProvenanceTrustLevel,
 };
 pub use semantic::{
-    CallableKind, SemanticCallable, SemanticEffect, SemanticExpression, SemanticGoal,
-    SemanticGovernance, SemanticIntent, SemanticParameter, SemanticProgram, SemanticText,
-    SemanticUncertainty,
+    CallableKind, SemanticCallable, SemanticClaim, SemanticEffect, SemanticExpression,
+    SemanticGoal, SemanticGovernance, SemanticIntent, SemanticParameter, SemanticProgram,
+    SemanticText, SemanticTypeRef, SemanticUncertainty,
 };
 pub use tokens::{Span, Token, TokenKind};
 pub use validated::ValidatedProgram;

@@ -97,6 +97,28 @@ pub enum UncertaintyMember<'a> {
     Assumption { value: &'a str, span: Span },
     Evidence { value: Expression<'a>, span: Span },
     Source { value: &'a str, span: Span },
+    Claim(Claim<'a>),
+}
+
+/// A source-bound declarative claim within one intent's uncertainty namespace.
+///
+/// The declared type and source metadata are assertions from source text; they
+/// are not runtime type proofs, authenticated evidence, or trusted resolutions.
+#[derive(Debug, PartialEq)]
+pub struct Claim<'a> {
+    pub name: &'a str,
+    pub name_span: Span,
+    pub declared_type: TypeRef<'a>,
+    pub members: Vec<ClaimMember<'a>>,
+    pub span: Span,
+}
+
+/// Narrow claim metadata. Evidence references are identifiers, never expressions.
+#[derive(Debug, PartialEq)]
+pub enum ClaimMember<'a> {
+    Confidence { value: f64, span: Span },
+    Evidence { name: &'a str, span: Span },
+    Source { value: &'a str, span: Span },
 }
 
 /// Authority and policy metadata. An approval field is not proof of actual approval.

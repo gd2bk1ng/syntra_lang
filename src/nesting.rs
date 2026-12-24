@@ -18,6 +18,7 @@ enum AstNode<'node, 'src> {
     Goal(&'node Goal<'src>),
     GoalMember(&'node GoalMember<'src>),
     UncertaintyMember(&'node UncertaintyMember<'src>),
+    Claim(&'node Claim<'src>),
     GovernanceMember(&'node GovernanceMember<'src>),
 }
 
@@ -178,7 +179,11 @@ pub(crate) fn excessive_nesting_span<'src>(program: &Program<'src>) -> Option<Sp
                     pending.push((AstNode::Expression(value), depth + 1));
                 }
                 UncertaintyMember::Assumption { .. } | UncertaintyMember::Source { .. } => {}
+                UncertaintyMember::Claim(claim) => pending.push((AstNode::Claim(claim), depth)),
             },
+            AstNode::Claim(claim) => {
+                pending.push((AstNode::Type(&claim.declared_type), depth + 1));
+            }
             AstNode::GovernanceMember(member) => {
                 if let GovernanceMember::Constraint { value, .. } = member {
                     pending.push((AstNode::Expression(value), depth + 1));
