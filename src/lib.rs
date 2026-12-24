@@ -37,7 +37,10 @@ pub use epistemic::*;
 pub use invariants::*;
 pub use lexer::{LexError, Lexer};
 pub use parser::{ParseError, ParseReport, Parser, TokenCursor};
-pub use pipeline::{PipelineError, compile_cognitive_ir, compile_source, validate_source};
+pub use pipeline::{
+    PipelineError, compile_cognitive_ir, compile_cognitive_ir_with_profile, compile_source,
+    compile_source_with_profile, validate_source,
+};
 pub use provenance::{
     AstArtifactKind, AstProvenanceIndex, AstProvenanceRecord, LineageEdge, LineageRelation,
     ProvenanceContextId, ProvenanceError, ProvenanceId, ProvenanceNode, ProvenanceOrigin,
@@ -51,6 +54,6 @@ pub use semantic::{
 pub use tokens::{Span, Token, TokenKind};
 pub use validated::ValidatedProgram;
 pub use verify::{
-    Capability, CapabilityError, CapabilityLedger, SemanticReport, SemanticType, SemanticVerifier,
-    VerifiedProgram,
+    Capability, CapabilityError, CapabilityLedger, SemanticReport, SemanticType,
+    SemanticVerificationProfile, SemanticVerifier, VerifiedProgram,
 };
