@@ -254,3 +254,182 @@ fn cognitive_ir_retains_the_selected_semantic_profile() {
         SemanticVerificationProfile::ClaimReferenceGraphV1
     );
 }
+
+#[test]
+fn graph_v1_preserves_claim_metadata_type_and_source_provenance() {
+    let source = r#"
+intent mission {
+  uncertainty {
+    claim completion: Outcome<Evidence> {
+      confidence 0.8;
+      evidence foundation;
+      source "operator supplied label";
+    }
+    claim foundation: Boolean {
+      confidence 0.75;
+      source "synthetic source label";
+    }
+  }
+}
+"#;
+    let current = compile_source(source).expect("Current profile accepts the fixture");
+    let graph =
+        compile_source_with_profile(source, SemanticVerificationProfile::ClaimReferenceGraphV1)
+            .expect("GraphV1 accepts the acyclic fixture");
+    let current_semantic = SemanticProgram::from_verified(&current);
+    let graph_semantic = SemanticProgram::from_verified(&graph);
+    let current_claim = &current_semantic.intents()[0].uncertainty.claims[0];
+    let graph_claim = &graph_semantic.intents()[0].uncertainty.claims[0];
+
+    assert_eq!(current_claim.name, graph_claim.name);
+    assert_eq!(current_claim.name_span.start, graph_claim.name_span.start);
+    assert_eq!(current_claim.name_span.end, graph_claim.name_span.end);
+    assert_eq!(current_claim.confidence, graph_claim.confidence);
+    assert_eq!(current_claim.span.start, graph_claim.span.start);
+    assert_eq!(current_claim.span.end, graph_claim.span.end);
+    assert_eq!(
+        current_claim.declared_type.name,
+        graph_claim.declared_type.name
+    );
+    assert_eq!(
+        current_claim.declared_type.arguments[0].name,
+        graph_claim.declared_type.arguments[0].name
+    );
+    assert_eq!(
+        current_claim
+            .evidence
+            .iter()
+            .map(|item| (item.value, item.span.start, item.span.end))
+            .collect::<Vec<_>>(),
+        graph_claim
+            .evidence
+            .iter()
+            .map(|item| (item.value, item.span.start, item.span.end))
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(
+        current_claim
+            .sources
+            .iter()
+            .map(|item| (item.value, item.span.start, item.span.end))
+            .collect::<Vec<_>>(),
+        graph_claim
+            .sources
+            .iter()
+            .map(|item| (item.value, item.span.start, item.span.end))
+            .collect::<Vec<_>>()
+    );
+
+    assert_eq!(
+        graph_claim.provenance.kind(),
+        syntra_lang::AstArtifactKind::Claim
+    );
+    assert_eq!(
+        graph_claim.provenance.node().origin().span(),
+        graph_claim.span
+    );
+    assert_eq!(
+        graph_claim.declared_type.provenance.kind(),
+        syntra_lang::AstArtifactKind::TypeRef
+    );
+    assert_eq!(
+        graph_claim.declared_type.provenance.node().origin().span(),
+        graph_claim.declared_type.span
+    );
+    assert_eq!(
+        graph_claim
+            .confidence_provenance
+            .expect("confidence provenance")
+            .kind(),
+        syntra_lang::AstArtifactKind::ClaimMember
+    );
+    assert_eq!(
+        graph_claim.evidence[0].provenance.kind(),
+        syntra_lang::AstArtifactKind::ClaimMember
+    );
+    assert_eq!(
+        graph_claim.sources[0].provenance.kind(),
+        syntra_lang::AstArtifactKind::ClaimMember
+    );
+    assert_eq!(
+        source.get(graph_claim.declared_type.span.start..graph_claim.declared_type.span.end),
+        Some("Outcome<Evidence>")
+    );
+}
+
+#[test]
+fn graph_v1_does_not_change_existing_epistemic_gate_diagnostics() {
+    let source = r#"
+intent mission {
+  uncertainty { confidence 0.95 }
+  goal deploy {
+    condition control_gate(signal)
+  }
+}
+"#;
+    let current = compile_source(source).expect_err("unknown epistemic input remains blocked");
+    let graph =
+        compile_source_with_profile(source, SemanticVerificationProfile::ClaimReferenceGraphV1)
+            .expect_err("GraphV1 must preserve the same unrelated gate failure");
+    let current_diagnostics: Vec<_> = current
+        .diagnostics()
+        .iter()
+        .map(|diagnostic| (diagnostic.code, diagnostic.span.start, diagnostic.span.end))
+        .collect();
+    let graph_diagnostics: Vec<_> = graph
+        .diagnostics()
+        .iter()
+        .map(|diagnostic| (diagnostic.code, diagnostic.span.start, diagnostic.span.end))
+        .collect();
+
+    assert_eq!(current_diagnostics, graph_diagnostics);
+    assert!(
+        current_diagnostics
+            .iter()
+            .any(|(code, _, _)| *code == "SYN2002")
+    );
+    assert!(
+        !current_diagnostics
+            .iter()
+            .any(|(code, _, _)| *code == "SYN2210")
+    );
+}
+
+#[test]
+fn graph_v1_maximum_edge_dag_has_bounded_deterministic_workspace() {
+    let mut source = String::from("intent maximum { uncertainty {\n");
+    for source_index in 0..512 {
+        source.push_str(&format!("claim node_{source_index:04}: Boolean {{\n"));
+        for target_index in 512..520 {
+            source.push_str(&format!("evidence node_{target_index:04};\n"));
+        }
+        source.push_str("}\n");
+    }
+    for target_index in 512..1_024 {
+        source.push_str(&format!("claim node_{target_index:04}: Boolean {{}}\n"));
+    }
+    source.push_str("} }\n");
+
+    let first =
+        compile_source_with_profile(&source, SemanticVerificationProfile::ClaimReferenceGraphV1)
+            .expect("1,024-claim, 4,096-edge acyclic graph must pass");
+    let second =
+        compile_source_with_profile(&source, SemanticVerificationProfile::ClaimReferenceGraphV1)
+            .expect("repeated maximum graph must pass deterministically");
+    let workspace = first.max_claim_graph_workspace_bytes();
+
+    assert!(workspace > 0);
+    assert!(workspace <= 1_048_576);
+    assert_eq!(workspace, second.max_claim_graph_workspace_bytes());
+    assert_eq!(
+        first.profile(),
+        SemanticVerificationProfile::ClaimReferenceGraphV1
+    );
+    assert_eq!(
+        SemanticProgram::from_verified(&first).intents()[0]
+            .uncertainty
+            .claims
+            .len(),
+        1_024
+    );
+}
