@@ -47,6 +47,10 @@ For a compact 64-bit implementation, the existing `Span` has four `usize` fields
 
 The repository does not yet provide production workload telemetry proving that every existing claim-heavy source fits these ceilings. They are therefore a resource-budget proposal, not an empirically validated workload claim. Before implementation is merged, run the current conformance corpus and representative project fixtures, record their maximum per-intent vertex/edge counts, and add dense-graph/memory-bound tests. If any supported fixture exceeds the proposed ceilings, revise the limits before coding rather than silently making that fixture invalid.
 
+### Current in-repository conformance baseline (not production telemetry)
+
+An audit of the current dedicated source-bound claim fixtures on `main` found 12 raw-source fixtures in `tests/source_bound_claims.rs`. The largest single intent in those fixtures contains **2 claim declarations and 1 evidence-reference occurrence**. The current source-pipeline fuzz seed `fuzz/seeds/source_pipeline/cognitive-blocks.syntra` contains no named claim declarations. This confirms the proposed ceilings are far above the small claim examples presently checked into the repository, but it does **not** establish fit for downstream user programs or future claim-heavy workloads. The fixtures are conformance tests, not a representative production corpus. The implementation gate therefore still requires a separate scan of all supported project examples/fixtures and any maintainer-approved representative projects, with maximum per-intent counts recorded before activation.
+
 ### Compatibility and version policy
 
 The ceilings are **not retroactive** to the already-merged source-bound syntax slice. Applying them changes semantic-verifier acceptance for a claim graph that was previously accepted syntactically.
