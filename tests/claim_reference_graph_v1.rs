@@ -221,16 +221,23 @@ fn graph_v1_accepts_exact_claim_count_limit_and_rejects_one_over() {
 
 #[test]
 fn graph_v1_accepts_exact_edge_count_limit_and_rejects_one_over() {
-    let exact_references = vec!["target"; 4_096];
-    let exact_source = source_for_claims(&[
-        ("root", exact_references.clone()),
-        ("target", Vec::new()),
-    ]);
+    let exact_references = vec!["target_0000"; 4_096];
+    let mut exact_source = String::from("intent graph { uncertainty {\n");
+    exact_source.push_str("claim root: Boolean {\n");
+    for target in &exact_references {
+        exact_source.push_str(&format!("evidence {target};\n"));
+    }
+    exact_source.push_str("}\n");
+    for index in 0..1_023 {
+        exact_source.push_str(&format!("claim target_{index:04}: Boolean {{}}\n"));
+    }
+    exact_source.push_str("} }\n");
     let exact = compile_source_with_profile(
         &exact_source,
         SemanticVerificationProfile::ClaimReferenceGraphV1,
     )
-    .expect("exactly 4,096 evidence references must pass the edge-count gate");
+    .expect("exactly 4,096 edges and 1,024 claims must pass both count gates");
+    assert!(exact.max_claim_graph_workspace_bytes() > 0);
     assert!(exact.max_claim_graph_workspace_bytes() <= 1_048_576);
 
     let over_references = vec!["target"; 4_097];
@@ -248,39 +255,19 @@ fn graph_v1_accepts_exact_edge_count_limit_and_rejects_one_over() {
 }
 
 #[test]
-fn graph_v1_measures_maximum_bounded_graph_workspace() {
-    let mut claims = Vec::with_capacity(1_024);
-    for index in 0..1_024 {
-        let references = (1..=4)
-            .map(|offset| format!("claim_{:04}", (index + offset) % 1_024))
-            .collect::<Vec<_>>();
-        claims.push((format!("claim_{index:04}"), references));
-    }
-
-    let mut source = String::from("intent dense { uncertainty {\n");
-    for (name, references) in &claims {
-        source.push_str(&format!("claim {name}: Boolean {{\n"));
-        for target in references {
-            source.push_str(&format!("evidence {target};\n"));
-        }
-        source.push_str("}\n");
-    }
-    source.push_str("} }\n");
-
-    let verified = compile_source_with_profile(
+fn cognitive_ir_retains_the_selected_semantic_profile() {
+    let source = source_for_claims(&[
+        ("root", vec!["leaf"]),
+        ("leaf", Vec::new()),
+    ]);
+    let ir = compile_cognitive_ir_with_profile(
         &source,
         SemanticVerificationProfile::ClaimReferenceGraphV1,
     )
-    .expect_err("dense ring graph is strongly connected and must be rejected");
-    let PipelineError::Semantic(errors) = verified else {
-        panic!("expected cycle diagnostic");
-    };
-    assert!(
-        errors
-            .iter()
-            .any(|diagnostic| diagnostic.code == "SYN2210")
+    .expect("acyclic graph compiles under GraphV1");
+
+    assert_eq!(
+        ir.semantic().verification_profile(),
+        SemanticVerificationProfile::ClaimReferenceGraphV1
     );
-    // A cycle prevents VerifiedProgram creation, so the successful-path metric
-    // is covered by the exact 4,096-edge test. The implementation's deterministic
-    // 1 MiB cap still protects this maximum-density adversarial input.
 }
