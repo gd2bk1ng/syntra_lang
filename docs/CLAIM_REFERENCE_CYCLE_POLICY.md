@@ -27,14 +27,34 @@ A graph edge is a syntactic reference occurrence. Repeated references count sepa
 
 ## 3. Explicit resource bounds
 
-The first implementation should introduce and document these per-intent limits:
+The proposed `claim-reference-graph-v1` profile uses these unconditional per-intent ceilings:
 
 | Bound | Proposed maximum | Counting rule |
 |---|---:|---|
 | Claim declarations | 1,024 | Every declaration occurrence, including duplicates |
 | Evidence-reference occurrences | 4,096 | Every evidence member, including repeated and unresolved identifiers |
 
-The limits are proposed contract values, not existing implementation guarantees. They must be represented by named constants and covered at the exact boundary and one-over-boundary. They may be changed only through a reviewed contract update with resource and compatibility rationale.
+### Resource rationale
+
+These are conservative design ceilings for one intent-local semantic graph, not limits on the number of intents or the size of a source file.
+
+- The vertex ceiling permits a single intent with up to 1,024 named claims. That is intentionally far beyond the small claim sets expected for an ordinary declarative intent while still preventing one intent from behaving like an unbounded graph database.
+- The edge ceiling permits four evidence-reference occurrences per claim on average at the maximum vertex count, with sharing and higher fan-in supported. Repeated references count separately because each still consumes parse/validation and source-span bookkeeping.
+- The combined graph contains at most 5,120 vertices plus edge occurrences. Iterative Kosaraju performs a constant number of visits over those bounded structures; the algorithm therefore has a small, deterministic upper bound on graph work and does not depend on recursion depth.
+- The implementation must keep graph-specific auxiliary memory within a documented 1 MiB per intent, excluding the already-existing AST/source buffers. It must use integer vertex/edge indices and retain source spans without cloning claim names or source text. If the chosen span/adjacency representation cannot meet that budget at the proposed ceilings, the limits must be reduced or the representation changed before implementation is accepted.
+
+The repository does not yet provide production workload telemetry proving that every existing claim-heavy source fits these ceilings. They are therefore a resource-budget proposal, not an empirically validated workload claim. Before implementation is merged, run the current conformance corpus and representative project fixtures, record their maximum per-intent vertex/edge counts, and add dense-graph/memory-bound tests. If any supported fixture exceeds the proposed ceilings, revise the limits before coding rather than silently making that fixture invalid.
+
+### Compatibility and version policy
+
+The ceilings are **not retroactive** to the already-merged source-bound syntax slice. Applying them changes semantic-verifier acceptance for a claim graph that was previously accepted syntactically.
+
+- The limits are normative and non-configurable within `claim-reference-graph-v1`; compiler flags, host memory, or machine class must not change whether the same source passes this profile.
+- The implementation PR must introduce an explicit semantic-verification profile/version boundary (or a language minor-edition bump if that is the repository's chosen compatibility mechanism) before applying the limits. It must not silently change the acceptance behavior of the existing profile.
+- Under `claim-reference-graph-v1`, an over-limit intent receives the specified deterministic resource-limit diagnostic and produces no verified semantic object. No edge or claim may be dropped to fit the budget.
+- A future increase or decrease to either ceiling requires a reviewed profile/compatibility update, updated conformance boundaries, and resource rationale. A local configuration override cannot expand the normative maximum.
+
+The limits are proposed contract values, not existing implementation guarantees. They must be represented by named constants and covered at the exact boundary and one-over-boundary.
 
 Count declarations and evidence-member occurrences in a first pass before allocating adjacency structures or running cycle detection. If either limit is exceeded, emit one deterministic resource-limit diagnostic at the first excess declaration/reference in source order and skip cycle analysis for that intent. Do not truncate the graph, silently ignore edges, or return a partially verified semantic model.
 
