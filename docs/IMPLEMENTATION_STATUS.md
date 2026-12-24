@@ -1110,3 +1110,10 @@ The approved product direction is Rust-first and library-first, with Python bind
 Supply-chain work adds immutable SHA pins for the GitHub Actions used by CI, weekly Dependabot updates for Cargo and GitHub Actions, CODEOWNERS for sensitive paths, a dependency policy in deny.toml, and a dedicated workflow for RustSec cargo-audit and cargo-deny checks. The PR template and governance documentation are being strengthened. Exact-head CI and supply-chain results remain required before this audit can close.
 
 **Deferred by design:** a machine-readable SBOM will be generated and retained with the first supported distributable release. There is no supported CLI/release artifact yet. CODEOWNERS currently records the single maintainer but does not enforce review; required code-owner approval is deferred until independent maintainers/reviewers exist. The user's existing untracked Cargo.lock remains local and is not staged.
+
+## Deterministic-gate unknown propagation tests — 2026-12-23
+
+- Added public-pipeline cases proving that `Unknown` propagates through left- and right-side arithmetic operands, nested ordinary calls, and multi-argument deterministic gates; each composed case must reject with one `SYN2002` at the gate expression.
+- Added a positive public-pipeline case for arithmetic composed solely from deterministic literals.
+- Test-only change: no verifier behavior, syntax, public API, effect model, runtime behavior, or dependencies changed. Evidence-backed resolution, source-bound confidence, provenance authentication, and host authorization remain separate incomplete boundaries.
+- Exact local verification (2026-12-23): `cargo test --offline --all-targets` **PASS (492 tests)**; `cargo clippy --offline --all-targets -- -D warnings` **PASS**; `cargo fmt --all -- --check` and `git diff --check` **PASS**. Offline dependency resolution generated a worktree-local `Cargo.lock`; the pre-existing main-checkout untracked lockfile remained byte-for-byte unchanged. Hosted checks for the follow-up branch remain pending until GitHub runs them.
