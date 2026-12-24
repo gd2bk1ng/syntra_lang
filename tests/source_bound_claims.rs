@@ -176,6 +176,26 @@ intent x {
 }
 
 #[test]
+fn rejects_claim_names_that_shadow_governance_constraint_block_bindings() {
+    let source = r#"
+intent x {
+  governance {
+    constraint { let result = true; result; }
+  }
+  uncertainty { claim result: Boolean {} }
+}
+"#;
+    let error = compile_source(source)
+        .expect_err("a governance constraint block binding must share the intent claim namespace");
+    assert!(
+        error
+            .diagnostics()
+            .iter()
+            .any(|diagnostic| diagnostic.code == "SYN2208")
+    );
+}
+
+#[test]
 fn source_labels_and_confidence_do_not_create_a_trust_receipt() {
     let verified = compile_source(VALID).expect("declarative claims compile");
     let semantic = SemanticProgram::from_verified(&verified);

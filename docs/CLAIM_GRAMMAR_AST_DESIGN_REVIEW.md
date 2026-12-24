@@ -55,7 +55,7 @@ This is conceptual pseudocode, not compilable API. `ClaimType` and `NumericLiter
 
 1. Claim names are unique within an intent's uncertainty namespace. Duplicate declarations fail deterministically.
 2. Resolve claim references only after the complete intent declaration has been collected, allowing an explicit forward-reference policy. The recommended first version allows forward references among claims but not cross-intent references.
-3. Claim names do not shadow intent-local let bindings, including bindings nested in block expressions used by goal priority/condition/target or uncertainty confidence/evidence members. Any collision is a diagnostic, not precedence by declaration order. The current intent syntax has no parameter namespace; collision rules for future declaration forms remain to be specified.
+3. Claim names do not shadow intent-local let bindings, including bindings nested in block expressions used by goal priority/condition/target, governance constraints, or uncertainty confidence/evidence members. Any collision is a diagnostic, not precedence by declaration order. The current intent syntax has no parameter namespace; collision rules for future declaration forms remain to be specified.
 4. Claim evidence references are identifiers resolved in the documented claim/evidence namespace; no calls, property access, indexing, or effectful expressions in v1.
 5. `ClaimType` is a semantic declaration, not proof that a runtime value has that type. Runtime evidence must be checked by the host boundary before any trusted resolution.
 6. Confidence literals are parsed as numeric literals only, range-checked in `[0,1]`, and retained as probabilistic metadata for every value including `1.0`.

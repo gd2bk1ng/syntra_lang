@@ -90,7 +90,14 @@ fn collect_intent_value_bindings<'src>(value: &IntentValue<'src>, names: &mut BT
                 }
             }
         }
-        IntentValue::String(_) | IntentValue::Effects(_) | IntentValue::Governance(_) => {}
+        IntentValue::Governance(governance) => {
+            for member in &governance.members {
+                if let GovernanceMember::Constraint { value, .. } = member {
+                    collect_expression_bindings(value, names);
+                }
+            }
+        }
+        IntentValue::String(_) | IntentValue::Effects(_) => {}
     }
 }
 
