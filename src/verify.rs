@@ -47,11 +47,11 @@ const MAX_CLAIM_GRAPH_WORKSPACE_BYTES: usize = 1_048_576;
 
 /// Selects a versioned semantic-verification contract.
 ///
-/// The default verifier remains Current; graph validation requires an
+/// The default verifier remains BaselineV1; graph validation requires an
 /// explicit opt-in to ClaimReferenceGraphV1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SemanticVerificationProfile {
-    Current,
+    BaselineV1,
     ClaimReferenceGraphV1,
 }
 
@@ -427,7 +427,7 @@ pub struct SemanticVerifier<'src> {
 impl<'src> SemanticVerifier<'src> {
     /// Construct the existing semantic verifier without claim-cycle rejection.
     pub fn new(source: &'src str) -> Self {
-        Self::with_profile(source, SemanticVerificationProfile::Current)
+        Self::with_profile(source, SemanticVerificationProfile::BaselineV1)
     }
 
     /// Construct a verifier under an explicitly selected semantic profile.
