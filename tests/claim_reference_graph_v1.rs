@@ -431,6 +431,40 @@ fn graph_v1_bounds_cycle_diagnostic_storage_for_long_claim_names() {
 }
 
 #[test]
+fn graph_v1_reports_many_disconnected_cycles_without_exceeding_graph_limits() {
+    let mut source = String::from("intent many_cycles { uncertainty {\n");
+    for index in 0..512 {
+        source.push_str("claim c");
+        source.push_str(&index.to_string());
+        source.push_str(": Boolean { evidence c");
+        source.push_str(&index.to_string());
+        source.push_str("; }\n");
+    }
+    source.push_str("} }\n");
+
+    let error = compile_source_with_profile(
+        &source,
+        SemanticVerificationProfile::ClaimReferenceGraphV1,
+    )
+    .expect_err("self-cycles must be rejected by GraphV1");
+    let diagnostics = error.diagnostics();
+
+    assert_eq!(
+        diagnostics
+            .iter()
+            .filter(|diagnostic| diagnostic.code == "SYN2210")
+            .count(),
+        512
+    );
+    assert!(
+        !diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "SYN2209"),
+        "512 bounded cycle diagnostics must fit within GraphV1 limits"
+    );
+}
+
+#[test]
 fn graph_v1_maximum_edge_dag_has_bounded_deterministic_workspace() {
     let mut source = String::from("intent maximum { uncertainty {\n");
     for source_index in 0..512 {
