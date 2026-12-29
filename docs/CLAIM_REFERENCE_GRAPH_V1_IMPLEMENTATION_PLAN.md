@@ -32,19 +32,20 @@ The dedicated fixture count and maximum are from the existing merged policy audi
 
 Add a public \`SemanticVerificationProfile\` enum:
 
-- \`Current\`: the exact existing verifier behavior.
-- \`ClaimReferenceGraphV1\`: opt-in graph validation with the 1,024 declaration and 4,096 evidence-occurrence limits.
+- \`BaselineV1\`: the exact pre-GraphV1 semantic acceptance behavior. It preserves the existing verifier's accept/reject decisions for claim-reference cycles: cycles remain accepted when all other semantic checks pass.
+- \`ClaimReferenceGraphV1\`: the same baseline semantic checks plus opt-in graph validation with the 1,024 declaration and 4,096 evidence-occurrence limits; self-reference and multi-claim cycles are rejected.
 
 Compatibility requirements:
 
-- \`SemanticVerifier::new(source)\` remains exactly \`Current\`.
-- Add \`SemanticVerifier::with_profile(source, profile)\`; no default profile change.
-- Add \`compile_source_with_profile(source, profile)\` and \`compile_cognitive_ir_with_profile(source, profile)\`; existing convenience APIs remain \`Current\`.
-- Retain the selected profile in \`VerifiedProgram\` and \`SemanticProgram\`, with read-only getters, so downstream compilation can record which acceptance contract was used.
-- Do not add a source directive, change grammar, or reinterpret Cargo's Rust edition as SyntraLang's semantic version.
+- \`SemanticVerifier::new(source)\` defaults explicitly to \`BaselineV1\`.
+- Add \`SemanticVerifier::with_profile(source, profile)\`; no default acceptance change.
+- Add \`compile_source_with_profile(source, profile)\` and \`compile_cognitive_ir_with_profile(source, profile)\`; existing convenience APIs default to \`BaselineV1\`.
+- Retain the selected profile in \`VerifiedProgram\` and \`SemanticProgram\`, with read-only getters, so downstream compilation can record the exact semantic acceptance profile used.
+- Treat profile names as versioned semantic-verifier acceptance contracts. Changes that alter acceptance under an existing profile require an explicit compatibility decision and a new profile version where necessary; do not silently redefine a named profile.
+- This profile version is independent of the SyntraLang source grammar/edition, compiler package version, public API version, and semantic IR schema version. Do not add a source directive, change grammar, or reinterpret Cargo's Rust edition as SyntraLang's semantic version.
 - Keep \`ClaimReferenceGraphV1\` limits normative and non-configurable.
 
-This is the proposed public compatibility boundary from the merged policy. Before merge, maintainer documentation and API review must explicitly ratify this profile as the versioned semantic acceptance boundary or replace it with the repository's broader language/API/IR versioning policy. The current codebase does not yet define that broader policy. This PR does not claim that the language-wide versioning question is resolved.
+**Maintainer design decision:** The repository adopts \`SemanticVerificationProfile\` as the narrow, versioned semantic-verifier acceptance boundary for this feature. \`BaselineV1\` preserves the pre-GraphV1 acceptance behavior and remains the default for existing convenience APIs; \`ClaimReferenceGraphV1\` is explicit opt-in. This does not resolve or replace the broader language/API/IR versioning policy, and it does not claim to version the whole language.
 
 ## 4. Proposed graph validation
 
@@ -61,7 +62,7 @@ The implementation should use fixed-index adjacency structures and source-borrow
 
 ## 5. Required tests
 
-- Current profile preserves legacy behavior for self-reference and multi-claim cycles.
+- BaselineV1 preserves the pre-GraphV1 acceptance behavior for self-reference and multi-claim cycles.
 - Opt-in profile rejects self-reference, two-node and longer cycles.
 - Multiple disconnected cycles produce deterministic one-per-component diagnostics.
 - Acyclic downstream tail vertices are not named as cyclic.
@@ -87,4 +88,4 @@ Keep the implementation in draft until:
 - exact boundary/adversarial tests pass on supported toolchains;
 - independent semantic review finds no unresolved material issue.
 
-Until those gates pass, \`compile_source\` and \`SemanticVerifier::new\` remain unchanged, and consumers must not assume claim references are acyclic.
+Until the implementation and workload gates pass, \`compile_source\` and \`SemanticVerifier::new\` continue to default to \`BaselineV1\`; consumers must not assume claim references are acyclic unless they explicitly select \`ClaimReferenceGraphV1\`.
