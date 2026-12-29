@@ -74,7 +74,7 @@ impl<'src> PipelineError<'src> {
 pub fn compile_source<'src>(
     source: &'src str,
 ) -> Result<VerifiedProgram<'src>, PipelineError<'src>> {
-    compile_source_with_profile(source, SemanticVerificationProfile::Current)
+    compile_source_with_profile(source, SemanticVerificationProfile::BaselineV1)
 }
 
 /// Compile source using an explicitly selected semantic-verification profile.
@@ -113,7 +113,7 @@ pub fn compile_source_with_profile<'src>(
 pub fn compile_cognitive_ir<'src>(
     source: &'src str,
 ) -> Result<CognitiveIrProgram<'src>, PipelineError<'src>> {
-    compile_cognitive_ir_with_profile(source, SemanticVerificationProfile::Current)
+    compile_cognitive_ir_with_profile(source, SemanticVerificationProfile::BaselineV1)
 }
 
 /// Compile and lower source with an explicitly selected semantic profile.
