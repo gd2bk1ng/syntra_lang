@@ -44,7 +44,7 @@ Compatibility requirements:
 - Do not add a source directive, change grammar, or reinterpret Cargo's Rust edition as SyntraLang's semantic version.
 - Keep \`ClaimReferenceGraphV1\` limits normative and non-configurable.
 
-This is the proposed public compatibility boundary from the merged policy. Before merge, maintainer documentation and API review must explicitly ratify this profile as the versioned semantic acceptance boundary or replace it with the repository's broader language/API/IR versioning policy. The current codebase does not yet define that broader policy. This PR does not claim that the language-wide versioning question is resolved.
+**Maintainer design decision:** `SemanticVerificationProfile` is the narrow, versioned semantic-verifier acceptance boundary for this feature. `BaselineV1` preserves the pre-GraphV1 acceptance behavior and remains the default for existing convenience APIs; `ClaimReferenceGraphV1` is explicit opt-in. This profile version is independent of source grammar/edition, compiler package version, public API version, and semantic IR schema version. This does not resolve or replace the broader language/API/IR versioning policy, and it does not claim to version the whole language.
 
 ## 4. Proposed graph validation
 
@@ -61,7 +61,7 @@ The implementation should use fixed-index adjacency structures and source-borrow
 
 ## 5. Required tests
 
-- Current profile preserves legacy behavior for self-reference and multi-claim cycles.
+- BaselineV1 preserves pre-GraphV1 acceptance for self-reference and multi-claim cycles.
 - Opt-in profile rejects self-reference, two-node and longer cycles.
 - Multiple disconnected cycles produce deterministic one-per-component diagnostics.
 - Acyclic downstream tail vertices are not named as cyclic.
