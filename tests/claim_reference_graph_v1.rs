@@ -409,11 +409,9 @@ fn graph_v1_bounds_cycle_diagnostic_storage_for_long_claim_names() {
     }
     source.push_str("} }\n");
 
-    let error = compile_source_with_profile(
-        &source,
-        SemanticVerificationProfile::ClaimReferenceGraphV1,
-    )
-    .expect_err("unbounded cycle diagnostic text must fail before formatting");
+    let error =
+        compile_source_with_profile(&source, SemanticVerificationProfile::ClaimReferenceGraphV1)
+            .expect_err("unbounded cycle diagnostic text must fail before formatting");
     let diagnostics = error.diagnostics();
 
     assert_eq!(
