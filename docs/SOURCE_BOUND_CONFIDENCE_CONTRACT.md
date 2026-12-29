@@ -50,6 +50,8 @@ The existing intent-wide `confidence` member remains legacy unbound metadata unt
 
 The claim form is present in the implemented grammar snapshot and public AST on `main` after PR #57 merged. This is source-breaking for some downstream Rust consumers: UncertaintyMember gains Claim, AstArtifactKind gains Claim and ClaimMember, and SemanticUncertainty gains a public claims field. New public Claim, ClaimMember, SemanticClaim, and SemanticTypeRef types are exported. SyntraLang is pre-1.0 (0.1.0); external exhaustive matches and struct literals must be updated. The PR documents this migration surface and does not claim source compatibility.
 
+The separate host type-registry boundary is specified in [HOST_TYPE_REGISTRY_CONTRACT.md](HOST_TYPE_REGISTRY_CONTRACT.md). Its status is design-only; this source-bound contract does not claim an implemented type registry or receipt.
+
 ## Remaining conformance and host-resolution matrix
 
 - claim identity: duplicate, forward reference, scope isolation, cross-intent reference, local-name collision, nested shadow attempt;
@@ -63,7 +65,7 @@ The claim form is present in the implemented grammar snapshot and public AST on 
 ## Remaining implementation sequence
 
 1. **Completed:** implement and test the bounded claim-reference cycle policy under explicit `ClaimReferenceGraphV1` selection (PR #61). `BaselineV1` remains the compatibility default; no recursive evidence evaluation was introduced.
-2. Define a type registry / host type-checking boundary; source TypeRef declarations must not be mistaken for runtime type proofs.
+2. **Design contract defined; implementation pending:** `HOST_TYPE_REGISTRY_CONTRACT.md` defines adopter-owned canonical registry identity, host value-conformance validation, the separate type/evidence trust dimensions, and future authenticated receipt requirements. A public conformance test proves that declared TypeRef metadata and confidence 1.0 do not certify an identifier. No registry lookup or runtime type proof is implemented by SyntraLang.
 3. Define external evidence identity, retrieval, validation, and integrity rules. Source labels alone must never establish origin or truth.
 4. Define a separate host-owned receipt interface and threat model; bind it to claim identity/digest, validated evidence digests, policy/verifier version, trust domain, validity interval, and replay-prevention value.
 5. Require independent review of receipt creation, verification, expiry, replay prevention, durable audit, and failure atomicity before any resolved state can affect effects or dispatch.

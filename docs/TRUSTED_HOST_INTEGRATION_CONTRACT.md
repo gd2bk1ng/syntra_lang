@@ -108,7 +108,13 @@ SyntraLang has no model-provider adapter interface and no mandatory inference de
 
 A provider response is untrusted content. It may propose an operation, but it cannot directly invoke a host effect or create authority. Every tool/effect request returns to the trusted host for authorization and policy enforcement.
 
-### 3.5 Runtime and audit limitations
+### 3.5 Declared claim types are not host type proofs
+
+A source claim may declare a type name and generic arguments. SyntraLang preserves that `TypeRef` syntax and provenance, but does not resolve it through an adopter registry or inspect a runtime value. A claim declaration such as `reading: SensorReading<Metric>` does not prove that an external value exists, is well-formed, came from a trusted source, or is authorized for use.
+
+The adopter owns canonical type identity, registry revision/authentication, bounded value validation, schema compatibility rules, and any host-internal proof result. Unknown names, ambiguous aliases, unsupported generic arguments, revoked schemas, malformed values, and resource-limit failures must fail closed when type-dependent use is required. Type conformance and evidence authenticity remain separate; neither alone authorizes an effect. See [HOST_TYPE_REGISTRY_CONTRACT.md](HOST_TYPE_REGISTRY_CONTRACT.md) for the design contract. No type registry or receipt implementation is currently claimed.
+
+### 3.6 Runtime and audit limitations
 
 The current runtime coordinator and capability ledger provide bounded lifecycle, ownership, and in-memory audit bookkeeping. They do not sandbox the process, authenticate the host, restrict OS permissions, mediate arbitrary syscalls, or create durable/tamper-evident audit storage. A coordinator capability identifier is not an OS credential. An in-memory event is not proof that an external effect occurred.
 
