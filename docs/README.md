@@ -58,3 +58,8 @@ These pages are version-controlled wiki source. Publishing them to GitHub's sepa
 ## Documentation policy
 
 Every behavior claim must be traceable to implementation, tests, or a clearly labelled design decision. Distinguish implemented foundation, partial/experimental, planned, verified, and unverified. Update relevant documentation in the same change as public API, grammar, or behavior changes.
+
+## Claim-reference verification
+
+- [Claim Reference Cycle Policy](CLAIM_REFERENCE_CYCLE_POLICY.md) — implemented opt-in GraphV1 contract, resource ceilings, diagnostics, compatibility boundary, and remaining adoption gates.
+- [Claim Reference Graph V1 Implementation Plan](CLAIM_REFERENCE_GRAPH_V1_IMPLEMENTATION_PLAN.md) — implementation/API details, bounded-memory accounting, tests, and merge/verification record.
