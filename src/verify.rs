@@ -36,6 +36,11 @@ const CODE_CLAIM_GRAPH_LIMIT: &str = "SYN2209";
 const CODE_CLAIM_REFERENCE_CYCLE: &str = "SYN2210";
 const CODE_TYPE_MISMATCH: &str = "SYN2301";
 
+const CLAIM_REFERENCE_CYCLE_MESSAGE_PREFIX: &str =
+    "claim-reference-graph-v1 found a reference cycle in intent '";
+const CLAIM_REFERENCE_CYCLE_MESSAGE_SEPARATOR: &str = "': ";
+const CLAIM_REFERENCE_NAME_SEPARATOR: &str = ", ";
+
 const MAX_CLAIM_GRAPH_DECLARATIONS: usize = 1_024;
 const MAX_CLAIM_GRAPH_REFERENCES: usize = 4_096;
 const MAX_CLAIM_GRAPH_WORKSPACE_BYTES: usize = 1_048_576;
@@ -281,7 +286,8 @@ impl<'src> VerifiedProgram<'src> {
         self.profile
     }
 
-    /// Peak measured capacity of graph-owned vector buffers for this run.
+    /// Peak measured capacity of graph-owned vector buffers and cycle diagnostic
+    /// messages for this run.
     ///
     /// This is zero for the Current profile and excludes allocator metadata.
     pub fn max_claim_graph_workspace_bytes(&self) -> usize {
@@ -1103,35 +1109,117 @@ impl<'src> SemanticVerifier<'src> {
                 .sum::<usize>(),
         );
 
-        self.max_claim_graph_workspace_bytes =
-            self.max_claim_graph_workspace_bytes.max(workspace_bytes);
-        if workspace_bytes > MAX_CLAIM_GRAPH_WORKSPACE_BYTES {
+        // Preflight the complete diagnostic payload before allocating any
+        // per-cycle strings. Claim identifiers borrow the source and are not
+        // individually length-limited, so diagnostic text must consume the same
+        // per-intent workspace budget as the graph's adjacency and traversal data.
+        let diagnostic_message_bytes = cycles.iter().fold(0usize, |total, cycle| {
+            let names_bytes = cycle
+                .member_indices
+                .iter()
+                .map(|index| claims[*index].name.len())
+                .fold(0usize, usize::saturating_add);
+            let separators_bytes = cycle
+                .member_indices
+                .len()
+                .saturating_sub(1)
+                .saturating_mul(CLAIM_REFERENCE_NAME_SEPARATOR.len());
+            let message_bytes = CLAIM_REFERENCE_CYCLE_MESSAGE_PREFIX
+                .len()
+                .saturating_add(intent.name.len())
+                .saturating_add(CLAIM_REFERENCE_CYCLE_MESSAGE_SEPARATOR.len())
+                .saturating_add(names_bytes)
+                .saturating_add(separators_bytes);
+            total.saturating_add(message_bytes)
+        });
+        let diagnostic_record_bytes = cycles
+            .len()
+            .saturating_mul(std::mem::size_of::<Diagnostic<'src>>());
+        let diagnostic_buffer_bytes = cycles
+            .len()
+            .saturating_mul(std::mem::size_of::<(Span, String)>());
+
+        let minimum_workspace_bytes = workspace_bytes
+            .saturating_add(diagnostic_record_bytes)
+            .saturating_add(diagnostic_buffer_bytes)
+            .saturating_add(diagnostic_message_bytes);
+        self.max_claim_graph_workspace_bytes = self
+            .max_claim_graph_workspace_bytes
+            .max(minimum_workspace_bytes);
+        if minimum_workspace_bytes > MAX_CLAIM_GRAPH_WORKSPACE_BYTES {
             self.error(
                 CODE_CLAIM_GRAPH_LIMIT,
                 format!(
-                    "claim-reference-graph-v1 graph workspace used {workspace_bytes} bytes, exceeding the {MAX_CLAIM_GRAPH_WORKSPACE_BYTES}-byte limit"
+                    "claim-reference-graph-v1 graph workspace including cycle diagnostics would require at least {minimum_workspace_bytes} bytes, exceeding the {MAX_CLAIM_GRAPH_WORKSPACE_BYTES}-byte limit"
                 ),
                 intent.span,
             );
             return;
         }
 
+        // Construct each final diagnostic in one String allocation; do not
+        // build a second temporary names buffer or an additional format! result.
+        let mut cycle_diagnostics: Vec<(Span, String)> = Vec::with_capacity(cycles.len());
         for cycle in cycles {
-            let mut names = String::new();
-            for index in cycle.member_indices {
-                if !names.is_empty() {
-                    names.push_str(", ");
+            let names_bytes = cycle
+                .member_indices
+                .iter()
+                .map(|index| claims[*index].name.len())
+                .fold(0usize, usize::saturating_add);
+            let separators_bytes = cycle
+                .member_indices
+                .len()
+                .saturating_sub(1)
+                .saturating_mul(CLAIM_REFERENCE_NAME_SEPARATOR.len());
+            let message_bytes = CLAIM_REFERENCE_CYCLE_MESSAGE_PREFIX
+                .len()
+                .saturating_add(intent.name.len())
+                .saturating_add(CLAIM_REFERENCE_CYCLE_MESSAGE_SEPARATOR.len())
+                .saturating_add(names_bytes)
+                .saturating_add(separators_bytes);
+            let mut message = String::with_capacity(message_bytes);
+            message.push_str(CLAIM_REFERENCE_CYCLE_MESSAGE_PREFIX);
+            message.push_str(intent.name);
+            message.push_str(CLAIM_REFERENCE_CYCLE_MESSAGE_SEPARATOR);
+            for (position, index) in cycle.member_indices.into_iter().enumerate() {
+                if position > 0 {
+                    message.push_str(CLAIM_REFERENCE_NAME_SEPARATOR);
                 }
-                names.push_str(claims[index].name);
+                message.push_str(claims[index].name);
             }
+            cycle_diagnostics.push((cycle.first_edge_span, message));
+        }
+
+        // Include actual String/Vec capacities as well as the final Diagnostic
+        // records. The preflight above prevents unbounded names from being
+        // allocated before the budget decision.
+        let actual_diagnostic_bytes = cycle_diagnostics
+            .iter()
+            .map(|(_, message)| message.capacity())
+            .fold(0usize, usize::saturating_add);
+        let actual_buffer_bytes = cycle_diagnostics
+            .capacity()
+            .saturating_mul(std::mem::size_of::<(Span, String)>());
+        let actual_workspace_bytes = workspace_bytes
+            .saturating_add(diagnostic_record_bytes)
+            .saturating_add(actual_buffer_bytes)
+            .saturating_add(actual_diagnostic_bytes);
+        self.max_claim_graph_workspace_bytes = self
+            .max_claim_graph_workspace_bytes
+            .max(actual_workspace_bytes);
+        if actual_workspace_bytes > MAX_CLAIM_GRAPH_WORKSPACE_BYTES {
             self.error(
-                CODE_CLAIM_REFERENCE_CYCLE,
+                CODE_CLAIM_GRAPH_LIMIT,
                 format!(
-                    "claim-reference-graph-v1 found a reference cycle in intent '{}': {names}",
-                    intent.name
+                    "claim-reference-graph-v1 graph workspace including allocated cycle diagnostics used {actual_workspace_bytes} bytes, exceeding the {MAX_CLAIM_GRAPH_WORKSPACE_BYTES}-byte limit"
                 ),
-                cycle.first_edge_span,
+                intent.span,
             );
+            return;
+        }
+
+        for (span, message) in cycle_diagnostics {
+            self.error(CODE_CLAIM_REFERENCE_CYCLE, message, span);
         }
     }
 
