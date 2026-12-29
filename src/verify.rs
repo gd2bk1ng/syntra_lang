@@ -1167,8 +1167,8 @@ impl<'src> SemanticVerifier<'src> {
         let diagnostic_record_bytes = cycles
             .len()
             .saturating_mul(std::mem::size_of::<Diagnostic<'src>>());
-        let diagnostic_capacity_bytes = diagnostics_capacity_added
-            .saturating_mul(std::mem::size_of::<Diagnostic<'src>>());
+        let diagnostic_capacity_bytes =
+            diagnostics_capacity_added.saturating_mul(std::mem::size_of::<Diagnostic<'src>>());
         let diagnostic_record_storage_bytes =
             diagnostic_record_bytes.max(diagnostic_capacity_bytes);
         let diagnostic_buffer_bytes = cycles
