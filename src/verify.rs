@@ -49,10 +49,27 @@ const MAX_CLAIM_GRAPH_WORKSPACE_BYTES: usize = 1_048_576;
 ///
 /// The default verifier remains BaselineV1; graph validation requires an
 /// explicit opt-in to ClaimReferenceGraphV1.
+/// Stable identifier for a semantic-verifier acceptance contract.
+///
+/// The enum is non-exhaustive so future profiles can be added without requiring
+/// downstream users to match every known profile variant.
+#[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SemanticVerificationProfile {
+    /// Pre-GraphV1 acceptance behavior, retained as the default profile.
     BaselineV1,
+    /// Baseline checks plus bounded claim-reference cycle validation.
     ClaimReferenceGraphV1,
+}
+
+impl SemanticVerificationProfile {
+    /// Returns the stable identifier intended for audit records and persistence.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::BaselineV1 => "baseline-v1",
+            Self::ClaimReferenceGraphV1 => "claim-reference-graph-v1",
+        }
+    }
 }
 
 #[derive(Debug)]
