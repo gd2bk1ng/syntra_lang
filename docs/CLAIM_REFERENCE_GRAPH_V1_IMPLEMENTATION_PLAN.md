@@ -57,7 +57,7 @@ For each intent, independently:
 6. For each cyclic component, choose the earliest internal evidence-member span as the primary span and list claim names in declaration order. Sort component diagnostics by source position.
 7. Any cycle or graph-limit diagnostic prevents a verified result under \`ClaimReferenceGraphV1\`. No partial graph or dropped edge may be accepted.
 
-The implementation should use fixed-index adjacency structures and source-borrowed identifiers; it must not clone claim names or source buffers. Measure graph-specific buffer capacities/peak workspace in the graph builder and enforce a 1 MiB ceiling. The memory accounting must document whether allocator metadata is excluded and must conservatively account for all graph-owned vector buffers and per-component diagnostic storage.
+The implementation should use fixed-index adjacency structures and source-borrowed identifiers; graph indexes, adjacency lists, and traversal state must not clone claim names or source buffers. Final cycle-diagnostic messages may copy the names needed for deterministic diagnostics, but those message buffers and diagnostic records are graph-specific auxiliary storage and must be included in the 1 MiB ceiling before unbounded diagnostic allocation. Measure actual message/vector capacities in the graph builder. The memory accounting must document whether allocator metadata is excluded and must conservatively account for all graph-owned vector buffers and per-component diagnostic storage.
 
 ## 5. Required tests
 
