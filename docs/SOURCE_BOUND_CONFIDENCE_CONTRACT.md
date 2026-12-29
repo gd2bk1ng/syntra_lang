@@ -1,6 +1,6 @@
 # Source-Bound Confidence Contract
 
-**Status: FIRST SOURCE-BOUND CLAIM SLICE MERGED in PR #57 (`ab7916832d22630e2ce07d5f7aec22ddd98e7df2`). Parser/AST/structural validation, same-intent name resolution, provenance, and semantic retention are implemented. Claim-reference cycle detection and host-authenticated resolution remain unimplemented.**
+**Status: SOURCE-BOUND CLAIM FOUNDATION MERGED (PR #57); OPT-IN GRAPH VALIDATION IMPLEMENTED (PR #61); HOST-AUTHENTICATED RESOLUTION NOT IMPLEMENTED.** Parser/AST/structural validation, same-intent name resolution, provenance, semantic retention, and bounded intent-local cycle validation under `ClaimReferenceGraphV1` are implemented. Existing convenience APIs remain on `BaselineV1`; external evidence authentication and host receipts remain unimplemented.
 **Date:** 2026-12-23
 **Scope:** SyntraLang Stage 3 source-bound claim syntax and semantic soundness. The first implementation slice changes grammar, public AST, provenance, and semantic representation; it does not change trusted host/runtime admission or authorize effects.
 
@@ -36,7 +36,7 @@ This form is accepted by the parser on `main` after PR #57 merged. Claim names a
 
 1. **Explicit identity — implemented.** Claim names are unique within one intent, permit forward references among claims in that intent, reject unknown/cross-intent references, and cannot collide with intent-local let bindings.
 2. **Bound confidence — implemented syntactically.** A claim may contain at most one numeric-token confidence in [0, 1]; non-literals and out-of-range values are rejected. Missing confidence remains distinct from explicit 0.0. This slice retains the numeric value as metadata; it does not bind confidence to a runtime value or change trust.
-3. **Evidence association — partially implemented.** Claim evidence entries are identifier-only, non-executable references with exact spans and provenance. Resolution is limited to named claims in the same intent. External artifacts and evidence authenticity/truth are not implemented. Reference-cycle detection remains unimplemented; the proposed bounded policy is documented in `CLAIM_REFERENCE_CYCLE_POLICY.md` and is not yet code.
+3. **Evidence association — partially implemented.** Claim evidence entries are identifier-only, non-executable references with exact spans and provenance. Resolution is limited to named claims in the same intent. `ClaimReferenceGraphV1` adds bounded intent-local SCC validation and rejects self-reference and multi-claim cycles when explicitly selected; existing convenience APIs retain `BaselineV1` compatibility and do not reject cycles by default. External artifacts and evidence authenticity/truth are not implemented. See `CLAIM_REFERENCE_CYCLE_POLICY.md`.
 4. **Source association — implemented as metadata only.** Source labels are declarative string values. They are not signatures, origin proof, attestations, or authorization.
 5. **Conservative state — not yet mapped to runtime state.** The semantic claim stores optional confidence metadata. No claim-specific Unknown/Uncertain state machine or runtime-value binding is provided by this slice. In particular, confidence 1.0 is not deterministic proof.
 6. **No source-level promotion — existing verifier boundary preserved.** resolve and resolve_confidence preserve argument state; assert_confidence and deterministic gates reject Unknown and all Probabilistic states. Claims do not provide a promotion path.
@@ -62,7 +62,7 @@ The claim form is present in the implemented grammar snapshot and public AST on 
 
 ## Remaining implementation sequence
 
-1. Implement and test the proposed bounded claim-reference cycle policy in `CLAIM_REFERENCE_CYCLE_POLICY.md` before any recursive graph evaluation is introduced. The policy is design-only and not implemented by PR #57.
+1. **Completed:** implement and test the bounded claim-reference cycle policy under explicit `ClaimReferenceGraphV1` selection (PR #61). `BaselineV1` remains the compatibility default; no recursive evidence evaluation was introduced.
 2. Define a type registry / host type-checking boundary; source TypeRef declarations must not be mistaken for runtime type proofs.
 3. Define external evidence identity, retrieval, validation, and integrity rules. Source labels alone must never establish origin or truth.
 4. Define a separate host-owned receipt interface and threat model; bind it to claim identity/digest, validated evidence digests, policy/verifier version, trust domain, validity interval, and replay-prevention value.
