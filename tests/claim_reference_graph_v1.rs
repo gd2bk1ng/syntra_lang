@@ -396,6 +396,43 @@ intent mission {
 }
 
 #[test]
+fn graph_v1_bounds_cycle_diagnostic_storage_for_long_claim_names() {
+    let name_a = "a".repeat(600_000);
+    let name_b = "b".repeat(600_000);
+    let mut source = String::from("intent bounded { uncertainty {\n");
+    for name in [&name_a, &name_b] {
+        source.push_str("claim ");
+        source.push_str(name);
+        source.push_str(": Boolean { evidence ");
+        source.push_str(name);
+        source.push_str("; }\n");
+    }
+    source.push_str("} }\n");
+
+    let error = compile_source_with_profile(
+        &source,
+        SemanticVerificationProfile::ClaimReferenceGraphV1,
+    )
+    .expect_err("unbounded cycle diagnostic text must fail before formatting");
+    let diagnostics = error.diagnostics();
+
+    assert_eq!(
+        diagnostics
+            .iter()
+            .filter(|diagnostic| diagnostic.code == "SYN2209")
+            .count(),
+        1
+    );
+    assert!(
+        !diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "SYN2210"),
+        "oversized diagnostic names must not be copied into cycle messages"
+    );
+    assert!(diagnostics[0].message.len() < 256);
+}
+
+#[test]
 fn graph_v1_maximum_edge_dag_has_bounded_deterministic_workspace() {
     let mut source = String::from("intent maximum { uncertainty {\n");
     for source_index in 0..512 {
