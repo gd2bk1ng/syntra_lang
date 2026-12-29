@@ -4,6 +4,18 @@ All notable changes to SyntraLang are recorded here. The project is pre-1.0; ent
 
 ## Unreleased
 
+### Semantic verification — Claim Reference Graph v1 (PR #61)
+
+- Added public non-exhaustive `SemanticVerificationProfile` with stable audit identifiers `baseline-v1` and `claim-reference-graph-v1`.
+- Existing convenience APIs explicitly default to `BaselineV1`; `ClaimReferenceGraphV1` is a host-selected opt-in verifier profile and does not change source grammar.
+- Added iterative, intent-local strongly connected component validation that rejects self-reference and multi-claim cycles under GraphV1.
+- Enforced per-intent limits of 1,024 claim declarations, 4,096 evidence-reference occurrences, and 1 MiB measured graph workspace.
+- Added deterministic cycle diagnostics and compatibility, boundary, long-identifier, diagnostic-capacity, and many-cycle regressions.
+- Exact PR-head checks passed on stable and Rust 1.95: formatting, check, all tests, strict Clippy, Supply Chain, bounded front-end fuzz smoke, and CodeQL Rust/Actions. Merged as `ecc5e7b3abbba8b7ee8c975bf6b78382f8f60db8`.
+
+The feature is structural validation only; it does not authenticate evidence, establish claim truth, promote confidence/epistemic state, or enable grants, effects, or provider execution.
+
+
 ### Product architecture and supply-chain assurance (SYS-010 merged)
 - Established the Rust library as SyntraLang's canonical product interface; Python bindings and a first-party CLI are planned as consumers of the same Rust core, not separate implementations.
 - Moved the lexer demonstration to examples/lexer_demo.rs and disabled implicit Cargo binary discovery so no unfinished demonstration executable is accidentally presented as a shipped CLI.
