@@ -3,6 +3,15 @@ use syntra_lang::{
     compile_source, compile_source_with_profile,
 };
 
+#[test]
+fn semantic_verification_profiles_have_stable_ids() {
+    assert_eq!(SemanticVerificationProfile::BaselineV1.as_str(), "baseline-v1");
+    assert_eq!(
+        SemanticVerificationProfile::ClaimReferenceGraphV1.as_str(),
+        "claim-reference-graph-v1"
+    );
+}
+
 fn source_for_claims(claims: &[(&str, Vec<&str>)]) -> String {
     let mut source = String::from("intent graph { uncertainty {\n");
     for (name, references) in claims {
