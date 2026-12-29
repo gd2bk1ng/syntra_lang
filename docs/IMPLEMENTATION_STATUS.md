@@ -1156,9 +1156,24 @@ Ten tests in tests/source_bound_claims.rs cover parsing and exact spans, generic
 This is a parser/AST and scoped-metadata milestone only, not completion of source-bound trust or semantic soundness. Untrusted execution remains disabled.
 
 
-## Bounded claim-reference cycle policy — 2026-12-23
+## Bounded claim-reference cycle policy — historical design checkpoint (2026-12-23; superseded by PR #61)
 
 - Added `docs/CLAIM_REFERENCE_CYCLE_POLICY.md` as a proposed design-only follow-up to merged PR #57.
 - The proposal bounds each intent graph to 1,024 claim declarations and 4,096 evidence-reference occurrences, then uses an iterative SCC algorithm with deterministic source-span diagnostics. These are proposed contract limits, not implemented guarantees.
-- No verifier code, diagnostic code, runtime graph evaluation, TypeRef registry, external evidence authentication, host receipt, trust promotion, or effect/dispatch integration is implemented by this documentation checkpoint.
-- Status: PROPOSED / DESIGN ONLY; independent review and a separate implementation/test PR are required.
+- At that historical documentation checkpoint, no verifier implementation was present. PR #61 later added opt-in structural cycle validation; TypeRef registry, external evidence authentication, host receipts, trust promotion, and effect/dispatch integration remain outside scope.
+- Historical status on 2026-12-23: PROPOSED / DESIGN ONLY. This state was superseded by the opt-in implementation merged in PR #61.
+
+## Claim Reference Graph V1 — merged implementation checkpoint (2026-12-29)
+
+**Status: VERIFIED ON `main` — PR #61 merged as `ecc5e7b3abbba8b7ee8c975bf6b78382f8f60db8`.**
+
+- Added non-exhaustive public `SemanticVerificationProfile` with stable audit IDs `baseline-v1` and `claim-reference-graph-v1`.
+- Existing convenience APIs (`SemanticVerifier::new`, `compile_source`, and `compile_cognitive_ir`) explicitly retain `BaselineV1`; `ClaimReferenceGraphV1` is host-selected opt-in.
+- GraphV1 uses iterative intent-local SCC validation and rejects self-reference and multi-claim cycles with deterministic exact-span diagnostics.
+- Per-intent limits: 1,024 claim declarations, 4,096 evidence-reference occurrences, and 1 MiB measured graph workspace. Accounting includes graph vectors, component/member buffers, diagnostic messages, temporary diagnostic storage, and destination diagnostics-vector capacity growth. Allocator metadata and pre-existing AST/source buffers are excluded.
+- Tests cover profile compatibility and stable IDs, forward references, unknown/duplicate/cross-intent cases, self/multi-node cycles, acyclic tails, deterministic diagnostics, exact/one-over limits, oversized identifiers, and 512 disconnected cycles.
+- Exact PR-head verification passed stable and Rust 1.95 formatting, check, all tests, strict Clippy, Supply Chain, bounded front-end fuzz smoke, and CodeQL Rust/Actions. Post-merge CI, Supply Chain, Fuzz, and CodeQL push workflows also passed.
+
+**Scope limits:** GraphV1 is structural validation only. It does not prove claim truth, authenticate evidence, promote confidence/epistemic state, establish runtime TypeRef proof, issue grants, or enable effects/network/provider execution. The default remains `BaselineV1`.
+
+**Remaining adoption gates:** broader supported/downstream workload census and independent semantic review. No source grammar or language edition change was made.
