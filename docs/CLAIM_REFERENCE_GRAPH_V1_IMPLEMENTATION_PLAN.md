@@ -41,6 +41,8 @@ Compatibility requirements:
 - Add \`SemanticVerifier::with_profile(source, profile)\`; no default acceptance change.
 - Add \`compile_source_with_profile(source, profile)\` and \`compile_cognitive_ir_with_profile(source, profile)\`; existing convenience APIs default to \`BaselineV1\`.
 - Retain the selected profile in \`VerifiedProgram\` and \`SemanticProgram\`, with read-only getters, so downstream compilation can record the exact semantic acceptance profile used.
+- Mark the public enum `#[non_exhaustive]` so future profile variants do not force downstream exhaustive-match changes.
+- Provide a stable `as_str()` identifier for each profile (`baseline-v1`, `claim-reference-graph-v1`) so audit records do not depend on Rust debug formatting.
 - Treat profile names as versioned semantic-verifier acceptance contracts. Changes that alter acceptance under an existing profile require an explicit compatibility decision and a new profile version where necessary; do not silently redefine a named profile.
 - This profile version is independent of the SyntraLang source grammar/edition, compiler package version, public API version, and semantic IR schema version. Do not add a source directive, change grammar, or reinterpret Cargo's Rust edition as SyntraLang's semantic version.
 - Keep \`ClaimReferenceGraphV1\` limits normative and non-configurable.
