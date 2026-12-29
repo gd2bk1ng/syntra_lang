@@ -29,14 +29,14 @@ fn diagnostics(source: &str) -> Vec<syntra_lang::Diagnostic<'_>> {
 #[test]
 fn current_profile_preserves_existing_cycle_acceptance() {
     let source = source_for_claims(&[("a", vec!["a"])]);
-    let verified = compile_source(&source).expect("Current keeps existing acceptance behavior");
+    let verified = compile_source(&source).expect("BaselineV1 keeps existing acceptance behavior");
 
-    assert_eq!(verified.profile(), SemanticVerificationProfile::Current);
+    assert_eq!(verified.profile(), SemanticVerificationProfile::BaselineV1);
     assert_eq!(verified.max_claim_graph_workspace_bytes(), 0);
     let semantic = SemanticProgram::from_verified(&verified);
     assert_eq!(
         semantic.verification_profile(),
-        SemanticVerificationProfile::Current
+        SemanticVerificationProfile::BaselineV1
     );
 }
 
@@ -272,7 +272,7 @@ intent mission {
   }
 }
 "#;
-    let current = compile_source(source).expect("Current profile accepts the fixture");
+    let current = compile_source(source).expect("BaselineV1 accepts the fixture");
     let graph =
         compile_source_with_profile(source, SemanticVerificationProfile::ClaimReferenceGraphV1)
             .expect("GraphV1 accepts the acyclic fixture");
