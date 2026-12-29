@@ -89,7 +89,7 @@ The following remain adoption gates before recommending GraphV1 as a general dow
 - an independent semantic review finds no unresolved material issue;
 - downstream compatibility impact is assessed before any proposal to change the default;
 
-- independent semantic review finds no unresolved material issue.
+
 
 `compile_source` and `SemanticVerifier::new` remain compatibility-defaulted to `BaselineV1`; consumers requiring cycle rejection must explicitly select `ClaimReferenceGraphV1`.
 
