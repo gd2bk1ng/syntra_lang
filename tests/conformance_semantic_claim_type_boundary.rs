@@ -60,9 +60,7 @@ fn semantic_model_retains_declared_type_as_provenance_bearing_syntax_only() {
     assert_eq!(claim.declared_type.arguments.len(), 1);
     assert_eq!(claim.declared_type.arguments[0].name, "Metric");
     assert_eq!(
-        source.get(
-            claim.declared_type.span.start..claim.declared_type.span.end
-        ),
+        source.get(claim.declared_type.span.start..claim.declared_type.span.end),
         Some("SensorReading<Metric>")
     );
     assert_eq!(
