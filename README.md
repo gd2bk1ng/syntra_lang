@@ -20,7 +20,7 @@ It is designed to remain independently useful and cooperate with the wider Syntr
 - **Knowledge and uncertainty:** what is known, assumed, observed, or unresolved.
 - **Effects and capabilities:** what operations may affect and what authority execution requires.
 - **Governance:** policy, approval requirements, constraints, and audit expectations.
-- **Verification:** staged checks that reject malformed or semantically inadmissible programs.
+- **Verification:** staged checks for malformed or semantically inadmissible programs, including explicit opt-in bounded claim-reference cycle validation.
 - **Cognitive IR:** a provider-neutral contract describing model capabilities, execution mechanisms, and resource/privacy constraints.
 
 The long-term design is model-agnostic. OpenAI, Anthropic, Gemini, local models, Ollama, llama.cpp, OpenAI-compatible services, and future providers are possible integrations at the infrastructure layer—not dependencies of the language or its application logic.
@@ -33,7 +33,7 @@ The lexer demonstration lives in examples/lexer_demo.rs; it is not a shipped exe
 
 ## Current implementation
 
-The latest locally reported implementation checkpoint before SYS-009 integration recorded **362 tests passed, 0 failed** (176 library + 186 integration), plus all-target check, Clippy with warnings denied, scoped rustfmt, and `git diff --check` at SYS-008 documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288`. SYS-009 integrated protected-main governance and dual-toolchain CI. SYS-010 product architecture and supply-chain assurance merged through PR #10 (merge commit 6295e8c8b6144f3ff8a2ef899ec85b29538d087e). SEC-02 CodeQL SAST merged through PR #12 (merge commit `77ff133675e05e4072b0be144c4203e18521ae56`). Exact-head CodeQL analyses for Rust and GitHub Actions, CI, and supply-chain checks passed; the maintainer reviewed the Code Scanning findings view and reported no findings. The repository remains pre-alpha; CI and bounded audits do not establish production readiness, trusted-host enforcement, or independent security review.
+A historical local implementation checkpoint before SYS-009 integration recorded **362 tests passed, 0 failed** (176 library + 186 integration), plus all-target check, Clippy with warnings denied, scoped rustfmt, and `git diff --check` at SYS-008 documentation checkpoint `10cc7bef726e4d943012a5f339997dd835aa2288`. SYS-009 integrated protected-main governance and dual-toolchain CI. SYS-010 product architecture and supply-chain assurance merged through PR #10 (merge commit 6295e8c8b6144f3ff8a2ef899ec85b29538d087e). SEC-02 CodeQL SAST merged through PR #12 (merge commit `77ff133675e05e4072b0be144c4203e18521ae56`). Exact-head CodeQL analyses for Rust and GitHub Actions, CI, and supply-chain checks passed; the maintainer reviewed the Code Scanning findings view and reported no findings. The repository remains pre-alpha; CI and bounded audits do not establish production readiness, trusted-host enforcement, or independent security review.
 
 | Area | Status | Meaning |
 |---|---|---|
@@ -41,7 +41,7 @@ The latest locally reported implementation checkpoint before SYS-009 integration
 | Parser and AST | Partial foundation | Functions, rules, intents, goals, effects, uncertainty, governance, blocks, bounded expressions/statements |
 | Parser recovery and diagnostics | Implemented foundation | Fail-fast/recovering parsing; terminal rendering escapes control characters, uses display-width-aware caret alignment, and avoids copying identifier/string token payloads into unexpected-token messages |
 | Structural validation | Implemented foundation | AST invariant validation and ValidatedProgram proof-state |
-| Semantic verification | Partial foundation | Callable/type/return-flow, epistemic, selected effect/capability, and governance checks |
+| Semantic verification | Implemented foundation + opt-in GraphV1 | `BaselineV1` preserves existing acceptance by default; `ClaimReferenceGraphV1` adds bounded intent-local cycle validation when explicitly selected |
 | Canonical source pipeline | Implemented foundation | validate_source, compile_source, compile_cognitive_ir |
 | Semantic model | Implemented foundation | Normalized view derived from verified intents, goals, effects, uncertainty, governance, and callables |
 | Cognitive IR | Implemented contract | Provider-neutral capabilities, execution mechanisms, resource budgets, network/cost/audit constraints, versioned structural policy validation and immutable validated snapshots; trusted-host enforcement remains downstream |
@@ -52,6 +52,12 @@ The latest locally reported implementation checkpoint before SYS-009 integration
 | Complete compiler backend/interpreter/CLI/LSP | Not implemented | Future engineering stages |
 
 See [Implementation Status](docs/IMPLEMENTATION_STATUS.md) for the detailed boundary and verification record.
+
+### Claim-reference cycle validation (opt-in)
+
+PR #61 is merged on `main` (`ecc5e7b3abbba8b7ee8c975bf6b78382f8f60db8`). Existing convenience APIs (`compile_source`, `compile_cognitive_ir`, and `SemanticVerifier::new`) retain the `BaselineV1` acceptance profile for compatibility. Hosts that require claim-reference acyclicity can explicitly select `ClaimReferenceGraphV1` with `compile_source_with_profile` or `compile_cognitive_ir_with_profile`.
+
+`ClaimReferenceGraphV1` validates each intent's claim-reference graph using iterative strongly connected component analysis. Its per-intent limits are 1,024 claim declarations, 4,096 evidence-reference occurrences, and 1 MiB of measured graph workspace. It rejects self-reference and multi-claim cycles. This check is structural only; it does not prove claim truth, authenticate evidence, promote epistemic state, or authorize effects. See [Claim Reference Cycle Policy](docs/CLAIM_REFERENCE_CYCLE_POLICY.md) and [Claim Reference Graph V1 Implementation Plan](docs/CLAIM_REFERENCE_GRAPH_V1_IMPLEMENTATION_PLAN.md).
 
 ## Quick start
 
@@ -94,6 +100,7 @@ Public entry points:
 - `validate_source(source)`: lex, parse, and structurally validate.
 - `compile_source(source)`: validate and semantically verify.
 - `compile_cognitive_ir(source)`: lower verified source into provider-neutral Cognitive IR.
+- `compile_source_with_profile(source, profile)` and `compile_cognitive_ir_with_profile(source, profile)`: select an explicit `SemanticVerificationProfile`; existing convenience APIs remain `BaselineV1`.
 
 Successful verification is not an authorization grant and does not execute a program.
 
