@@ -1010,7 +1010,9 @@ impl<'src> SemanticVerifier<'src> {
         cycles.sort_unstable_by_key(|cycle| cycle.first_edge_span.start);
 
         // Account for all graph-owned Vec buffers at their actual capacities.
-        // Allocator metadata is excluded; no claim names or source text are cloned.
+        // Names/source stay borrowed in graph indexes and edges; only bounded final
+        // cycle diagnostics copy names, and those message buffers are counted below.
+        // Allocator metadata is excluded.
         let mut workspace_bytes = claims
             .capacity()
             .saturating_mul(std::mem::size_of::<&Claim<'src>>());
