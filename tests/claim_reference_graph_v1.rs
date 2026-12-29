@@ -5,7 +5,10 @@ use syntra_lang::{
 
 #[test]
 fn semantic_verification_profiles_have_stable_ids() {
-    assert_eq!(SemanticVerificationProfile::BaselineV1.as_str(), "baseline-v1");
+    assert_eq!(
+        SemanticVerificationProfile::BaselineV1.as_str(),
+        "baseline-v1"
+    );
     assert_eq!(
         SemanticVerificationProfile::ClaimReferenceGraphV1.as_str(),
         "claim-reference-graph-v1"
@@ -451,11 +454,9 @@ fn graph_v1_reports_many_disconnected_cycles_without_exceeding_graph_limits() {
     }
     source.push_str("} }\n");
 
-    let error = compile_source_with_profile(
-        &source,
-        SemanticVerificationProfile::ClaimReferenceGraphV1,
-    )
-    .expect_err("self-cycles must be rejected by GraphV1");
+    let error =
+        compile_source_with_profile(&source, SemanticVerificationProfile::ClaimReferenceGraphV1)
+            .expect_err("self-cycles must be rejected by GraphV1");
     let diagnostics = error.diagnostics();
 
     assert_eq!(
