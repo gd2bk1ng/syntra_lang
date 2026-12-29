@@ -1134,15 +1134,32 @@ impl<'src> SemanticVerifier<'src> {
                 .saturating_add(separators_bytes);
             total.saturating_add(message_bytes)
         });
+        // Reserve the destination diagnostic slots before constructing their
+        // messages. Include the actual growth of the verifier's Vec capacity,
+        // not only the number of records that will be appended. One extra slot
+        // keeps the bounded resource-limit diagnostic from triggering another
+        // allocation if the preflight rejects this graph.
+        let diagnostics_capacity_before = self.diagnostics.capacity();
+        if !cycles.is_empty() {
+            self.diagnostics.reserve(cycles.len().saturating_add(1));
+        }
+        let diagnostics_capacity_added = self
+            .diagnostics
+            .capacity()
+            .saturating_sub(diagnostics_capacity_before);
         let diagnostic_record_bytes = cycles
             .len()
             .saturating_mul(std::mem::size_of::<Diagnostic<'src>>());
+        let diagnostic_capacity_bytes = diagnostics_capacity_added
+            .saturating_mul(std::mem::size_of::<Diagnostic<'src>>());
+        let diagnostic_record_storage_bytes =
+            diagnostic_record_bytes.max(diagnostic_capacity_bytes);
         let diagnostic_buffer_bytes = cycles
             .len()
             .saturating_mul(std::mem::size_of::<(Span, String)>());
 
         let minimum_workspace_bytes = workspace_bytes
-            .saturating_add(diagnostic_record_bytes)
+            .saturating_add(diagnostic_record_storage_bytes)
             .saturating_add(diagnostic_buffer_bytes)
             .saturating_add(diagnostic_message_bytes);
         self.max_claim_graph_workspace_bytes = self
@@ -1192,9 +1209,9 @@ impl<'src> SemanticVerifier<'src> {
             cycle_diagnostics.push((cycle.first_edge_span, message));
         }
 
-        // Include actual String/Vec capacities as well as the final Diagnostic
-        // records. The preflight above prevents unbounded names from being
-        // allocated before the budget decision.
+        // Include actual String/temporary-Vec capacities and the destination
+        // diagnostic-vector capacity growth. The preflight above prevents
+        // unbounded names from being allocated before the budget decision.
         let actual_diagnostic_bytes = cycle_diagnostics
             .iter()
             .map(|(_, message)| message.capacity())
@@ -1203,7 +1220,7 @@ impl<'src> SemanticVerifier<'src> {
             .capacity()
             .saturating_mul(std::mem::size_of::<(Span, String)>());
         let actual_workspace_bytes = workspace_bytes
-            .saturating_add(diagnostic_record_bytes)
+            .saturating_add(diagnostic_record_storage_bytes)
             .saturating_add(actual_buffer_bytes)
             .saturating_add(actual_diagnostic_bytes);
         self.max_claim_graph_workspace_bytes = self
